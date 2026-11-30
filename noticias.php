@@ -170,7 +170,7 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
             $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null;
             if ($items) { @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
             elseif (is_file($pend[$k])) { $out[$k] = json_decode(file_get_contents($pend[$k]), true) ?: []; }   // mejor algo viejo que nada
-            else $out[$k] = [];
+            else { $out[$k] = []; @file_put_contents($pend[$k], '[]', LOCK_EX); }   // así un medio caído no obliga a esperar en cada visita
         }
         curl_multi_close($mh);
     }
@@ -178,6 +178,18 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
 }
 
 if (isset($_GET['todo'])) {
+    // Respuesta inmediata con lo guardado (aunque esté un poco vieja) y renovación después de enviarla,
+    // para que nadie espere las descargas de 50+ medios. Solo se espera si falta alguna copia.
+    $falta = false; $vencido = false;
+    foreach (array_keys($FEEDS) as $k) { $f = "$DIR/v3-$k.json"; if (!is_file($f)) { $falta = true; break; } if (time() - filemtime($f) >= $TTL) $vencido = true; }
+    $fin = function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : (function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : null);
+    if (!$falta && $vencido && $fin) {
+        $feeds = []; foreach (array_keys($FEEDS) as $k) $feeds[$k] = json_decode(file_get_contents("$DIR/v3-$k.json"), true) ?: [];
+        echo json_encode(['feeds' => $feeds, 'updated' => date('c'), 'stale' => true], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $fin(); ignore_user_abort(true); @set_time_limit(60);
+        obtener(array_keys($FEEDS), $FEEDS, $DIR, $TTL, $MAX);
+        exit;
+    }
     $feeds = obtener(array_keys($FEEDS), $FEEDS, $DIR, $TTL, $MAX);
     echo json_encode(['feeds' => $feeds, 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;

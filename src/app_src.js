@@ -428,12 +428,17 @@ function guardarCacheNoti(feeds) {
   const c = {}; for (const k in feeds) c[k] = feeds[k].slice(0, 14).map(x => ({ title: x.title, link: x.link, date: x.date, image: x.image, summary: String(x.summary || '').slice(0, 260) }));
   store.set('cacheNoti', { t: Date.now(), f: c });
 }
+let notiFallas = 0;
 async function cargarNoticias() {
   let porFeed = null;
   if (location.protocol.startsWith('http')) {
-    try { const j = await getJSON('noticias.php?todo=1', 25000); if (j.feeds) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } } catch {}
-  }
-  if (!porFeed) {   // respaldo sin servidor: rss2json
+    // Dos intentos al servidor; si falla, se conserva lo que ya se ve (nunca se reemplaza por vacío).
+    for (let k = 0; k < 2 && !porFeed; k++) {
+      try { const j = await getJSON('noticias.php?todo=1' + (k ? '&r=' + Date.now() : ''), k ? 30000 : 20000); if (j.feeds && Object.keys(j.feeds).length) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } } catch {}
+    }
+    if (!porFeed) { notiFallas++; setTimeout(cargarNoticias, Math.min(notiFallas, 4) * 30e3); if (!noti) { noti = {}; armarCola(); } return; }
+    notiFallas = 0;
+  } else {   // abierto como archivo local: rss2json
     porFeed = {};
     await Promise.allSettled(Object.keys(FEEDS).map(async k => {
       if (FEEDS[k].u === 'gn') return;
@@ -443,6 +448,7 @@ async function cargarNoticias() {
         image: x.thumbnail || (x.enclosure && x.enclosure.link && !/audio|video/.test(x.enclosure.type || '') ? x.enclosure.link : '') || primeraImg(x.description) || primeraImg(x.content),
         summary: recorta(limpiaTxt(x.description || x.content), 320) })));
     }));
+    if (!Object.keys(porFeed).length && noti) return;
   }
   aplicarNoti(porFeed);
 }
@@ -550,7 +556,7 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
     if (!noti) { el.innerHTML = '<div class="skel" style="position:absolute;inset:0;border-radius:22px"></div>'; if (cont) cont.textContent = '—'; return; }
     const rest = M.items.slice(M.pos, M.pos + 3);
     if (!rest.length) {
-      el.innerHTML = `<div class="mazo-vacio"><h3>${M.items.length ? 'Estás al día' : 'Sin noticias por ahora'}</h3><p>${M.items.length ? `Ya pasaste todas las noticias de ${esc(nombre())}.` : 'Intenta de nuevo en unos minutos.'}</p>
+      el.innerHTML = `<div class="mazo-vacio"><h3>${M.items.length ? 'Estás al día' : noti ? 'Sin noticias por ahora' : 'Cargando noticias…'}</h3><p>${M.items.length ? `Ya pasaste todas las noticias de ${esc(nombre())}.` : noti ? 'Estamos reintentando solos. En un momento aparecen.' : 'Un momento.'}</p>
         ${M.items.length ? '<button class="btn" data-rever>Volver al inicio</button>' : ''}</div>`;
       const r = el.querySelector('[data-rever]'); if (r) r.onclick = () => { M.pos = 0; M.pintar(); };
       contador(); return;
