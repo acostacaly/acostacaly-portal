@@ -3,14 +3,15 @@
  * Tendencias para la sección Social (caché de 20 minutos):
  *  - Google: lo más buscado hoy en Colombia (Google Trends)
  *  - X: tendencias de la última hora en Colombia (trends24.in)
- *  - Wikipedia: artículos más leídos ayer en español
+ *  - Música: top diario de Spotify Colombia (kworb.net) con carátulas (oEmbed de Spotify)
+ *  - YouTube: videos en tendencia en Colombia (kworb.net)
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: public, max-age=300');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
-$CF = "$DIR/social-v2.json";
+$CF = "$DIR/social-v3.json";
 $debug = isset($_GET['debug']);
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
 
@@ -27,12 +28,11 @@ function traer(array $urls) {
     foreach ($hs as $k => $c) { $o[$k] = curl_getinfo($c, CURLINFO_HTTP_CODE) < 400 ? curl_multi_getcontent($c) : ''; curl_multi_remove_handle($mh, $c); curl_close($c); }
     return $o;
 }
-$ayer = date('Y/m/d', strtotime('-1 day')); $antier = date('Y/m/d', strtotime('-2 day'));
 $r = traer([
     'g' => 'https://trends.google.com/trending/rss?geo=CO',
     'x' => 'https://trends24.in/colombia/',
-    'w' => "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/es.wikipedia/all-access/$ayer",
-    'w2' => "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/es.wikipedia/all-access/$antier",
+    'sp' => 'https://kworb.net/spotify/country/co_daily.html',
+    'yt' => 'https://kworb.net/youtube/trending/co.html',
 ]);
 $txt = fn($s) => trim(html_entity_decode(strip_tags((string) $s), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
@@ -63,18 +63,29 @@ if ($r['x'] && preg_match('/<ol[^>]*class="?[^">]*trend-card__list[^>]*>(.*?)<\/
     }
 }
 
-// Wikipedia
-$wiki = [];
-$wj = json_decode($r['w'] ?: $r['w2'], true);
-if (!empty($wj['items'][0]['articles'])) foreach ($wj['items'][0]['articles'] as $a) {
-    $t = $a['article'];
-    if (preg_match('/^(Wikipedia|Especial|Special|Archivo|Ayuda|Portal|Categoría|Usuario|Anexo:Especial)[:_]|^Wikipedia:Portada$|^-$/u', $t) || $t === 'Wikipedia:Portada') continue;
-    $wiki[] = ['t' => str_replace('_', ' ', $t), 'v' => $a['views']];
-    if (count($wiki) >= 15) break;
+// Spotify Colombia (top del día) + carátulas cacheadas por canción
+$musica = [];
+if ($r['sp'] && preg_match_all('/<tr><td class="np">(\d+)<\/td>.*?<td class="text mp">(.*?)<\/td>/s', $r['sp'], $m, PREG_SET_ORDER)) {
+    foreach (array_slice($m, 0, 10) as $f) {
+        $celda = $f[2];
+        if (!preg_match('/<a href="\.\.\/track\/([A-Za-z0-9]+)\.html">(.*?)<\/a>/', $celda, $tr)) continue;
+        $antes = explode(' - <a href="../track/', $celda)[0];
+        preg_match_all('/<a[^>]*>(.*?)<\/a>/', $antes, $ar);
+        $musica[] = ['p' => (int) $f[1], 'id' => $tr[1], 't' => $txt($tr[2]), 'a' => implode(', ', array_map($txt, $ar[1])), 'img' => ''];
+    }
+    $CI = "$DIR/caratulas.json"; $car = is_file($CI) ? (json_decode(file_get_contents($CI), true) ?: []) : [];
+    $faltan = []; foreach ($musica as $s) if (empty($car[$s['id']])) $faltan[$s['id']] = 'https://open.spotify.com/oembed?url=' . urlencode('https://open.spotify.com/track/' . $s['id']);
+    if ($faltan) { foreach (traer($faltan) as $id => $b) { $j = json_decode($b, true); if (!empty($j['thumbnail_url'])) $car[$id] = $j['thumbnail_url']; } @file_put_contents($CI, json_encode(array_slice($car, -300, null, true))); }
+    foreach ($musica as &$s) $s['img'] = $car[$s['id']] ?? ''; unset($s);
+}
+// YouTube Colombia (tendencias)
+$yt = [];
+if ($r['yt'] && preg_match_all('/<a href="https:\/\/youtu\.be\/([\w-]{11})"[^>]*>(.*?)<\/a>/s', $r['yt'], $m, PREG_SET_ORDER)) {
+    foreach ($m as $v) { $yt[] = ['id' => $v[1], 't' => $txt($v[2])]; if (count($yt) >= 12) break; }
 }
 
-$out = ['google' => $google, 'x' => $x, 'wiki' => $wiki, 'act' => date('c')];
+$out = ['google' => $google, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
 if ($debug) { $out['debug'] = ['len' => array_map('strlen', $r), 'snip' => $snip]; echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-if ($google || $x || $wiki) @file_put_contents($CF, $js, LOCK_EX);
+if ($google || $x || $musica) @file_put_contents($CF, $js, LOCK_EX);
 echo $js;

@@ -67,6 +67,8 @@ $FEEDS = [
     'tiempotec'     => 'https://www.eltiempo.com/rss/tecnosfera_novedades-tecnologia.xml',
     'xatakaredes'   => 'https://www.xataka.com/tag/redes-sociales/rss2.xml',
     'infobaetend'   => 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml',
+    'pubentre'      => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml',
+    'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
 ];
 $TTL = 900;   // caché por feed (segundos)
 $MAX = 10;    // noticias por feed

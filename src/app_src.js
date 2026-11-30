@@ -61,6 +61,8 @@ const FEEDS = {
   tiempotec:     { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/tecnosfera_novedades-tecnologia.xml' },
   xatakaredes:   { n: 'Xataka',           u: 'https://www.xataka.com/tag/redes-sociales/rss2.xml' },
   infobaetend:   { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml' },
+  pubentre:      { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml' },
+  infovir:       { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml' },
 };
 const CATS = [
   { id: 'destacadas',  n: 'Destacadas' },
@@ -75,7 +77,7 @@ const CATS = [
   { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
   { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco'] },
   { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
-  { id: 'social',      n: 'Redes',       f: ['xatakaredes', 'infobaetend'], oculta: true },
+  { id: 'social',      n: 'Redes',       f: ['pubentre', 'infovir', 'infobaetend', 'xatakaredes'], oculta: true },
 ];
 const MONEDAS = ['usd','eur','cop','mxn','brl','ars','clp','pen','uyu','pyg','bob','crc','gtq','dop','pab','cad','gbp','chf','jpy','cny','krw','inr','aud','nzd','sek','nok','dkk','pln','try','zar','aed','sar','ils','hkd','sgd','thb'];
 /*@@CIUDADES@@*/
@@ -459,11 +461,17 @@ function itemsCat(id) {
   const add = x => { if (!x.title || !x.link || vist.has(x.link)) return; const g = grupoDe.get(x.link); if (g && gVis.has(g)) return; if (g) gVis.add(g); vist.add(x.link); out.push(x); };
   const deCat = c => todasNotas.filter(x => x.cats && x.cats.includes(c)).sort((a, b) => (b.date || 0) - (a.date || 0));
   if (id === 'destacadas') {
-    // Lo más importante primero: cuántos medios cuentan la historia, con castigo por antigüedad.
-    const peso = x => { const g = grupoDe.get(x.link), h = (Date.now() - (x.date || 0)) / 36e5; return (g ? g.src.size : 1) * 3 - Math.min(h, 48) / 4; };
-    CATS.filter(c => c.f && !c.oculta && c.id !== 'geopolitica').forEach(c => deCat(c.id).filter(x => x.image && x.cat === c.id).sort((a, b) => peso(b) - peso(a))
-      .slice(0, c.id === 'colombia' || c.id === 'mundo' ? 4 : 2).forEach(x => add({ ...x, cat: c.id, _p: peso(x) })));
-    return out.sort((a, b) => b._p - a._p).slice(0, 30);
+    // Se intercalan: lo que más medios cuentan (con castigo por antigüedad) y lo más reciente.
+    const peso = x => { const g = grupoDe.get(x.link), h = (Date.now() - (x.date || 0)) / 36e5; return (g ? g.src.size : 1) * 3 - Math.min(h, 48) / 3; };
+    const vis = CATS.filter(c => c.f && !c.oculta && c.id !== 'geopolitica'), porCat = {};
+    const base = vis.flatMap(c => deCat(c.id).filter(x => x.image && x.cat === c.id).map(x => ({ ...x, cat: c.id })));
+    const imp = base.slice().sort((a, b) => peso(b) - peso(a)).filter(x => { const k = x.cat; porCat[k] = (porCat[k] || 0) + 1; return porCat[k] <= (k === 'colombia' || k === 'mundo' ? 5 : 2); });
+    const rec = base.slice().sort((a, b) => (b.date || 0) - (a.date || 0));
+    for (let i = 0; out.length < 30 && (i < imp.length || i < rec.length); i++) {
+      const a = imp[i]; if (a) { const g = grupoDe.get(a.link); add({ ...a, _tag: g && g.src.size >= 3 ? `En ${g.src.size} medios` : '' }); }
+      const b = rec[i]; if (b && out.length < 30) add({ ...b, _tag: Date.now() - (b.date || 0) < 3 * 36e5 ? 'Lo último' : '' });
+    }
+    return out;
   } else deCat(id).forEach(x => add({ ...x, cat: id }));
   return out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 40);
 }
@@ -499,7 +507,8 @@ function puntajes(x) {
   return out;
 }
 function clasificar(feed, x) {
-  const def = catDeFeed[feed], p = puntajes(x), cats = new Set();
+  const def = catDeFeed[feed]; if (def === 'social') return ['social'];
+  const p = puntajes(x), cats = new Set();
   let best = null; for (const k in p) if (k !== def && (!best || p[k] > p[best])) best = k;
   if (GENERALES.has(feed)) {
     // Un medio general: la nota va al tema que claramente trata; si no, se queda en su sección.
@@ -521,7 +530,8 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
   const M = { items: [], pos: 0 };
   let volando = false, tocado = false;
   const tarj = (x, k) => {
-    const img = x.image ? `<div class="tarj-img" style="background-image:${cssUrl(x.image)}"><span class="tarj-cat">${esc(nomCat(x.cat))}</span></div>`
+    const tag = x._tag ? `<span class="tarj-tag${x._tag === 'Lo último' ? ' ult' : ''}">${esc(x._tag)}</span>` : '';
+    const img = x.image ? `<div class="tarj-img" style="background-image:${cssUrl(x.image)}"><span class="tarj-cat">${esc(nomCat(x.cat))}</span>${tag}</div>`
       : `<div class="tarj-img sin"><span class="tarj-cat">${esc(nomCat(x.cat))}</span><span>${esc(x.src.charAt(0))}</span></div>`;
     return `<article class="tarj" data-k="${k}">${img}<div class="tarj-txt"><div class="tarj-meta">${esc(x.src)}${x.date ? ` · <span class="hace">${esc(hace(x.date))}</span>` : ''}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
       <span class="sello s-ant">‹ ANTERIOR</span><span class="sello s-sig">SIGUIENTE ›</span></article>`;
@@ -547,7 +557,7 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
     activar(top); contador(); pista();
   };
   M.cargar = () => {
-    const items = lista();
+    const todos = lista(), conFoto = todos.filter(x => x.image), items = conFoto.length >= 4 ? conFoto : todos;   // las tarjetas van con foto
     const nuevas = items.filter(x => !vistas[x.link]), viejas = items.filter(x => vistas[x.link]);
     M.items = [...nuevas, ...viejas]; M.pos = 0; M.pintar();
   };
@@ -909,7 +919,7 @@ function pintarCinta() {
     if (climaUlt && ciudad) it.push(`${esc(ciudad.nombre)} <b>${climaUlt.t}°</b> ${climaUlt.desc.toLowerCase()}`);
     const hoy = hoy0(), f = proximosFestivos(hoy, 1)[0], fa = diaN(f.d) - diaN(hoy);
     it.push(`Próximo festivo: <b>${esc(f.n)}</b> · ${fCorta(f.d)} (${enDias(fa)})`);
-    it.push(`Juegos: <b>Palabra del día #${nJuego()}</b> y titulares de hoy`);
+    it.push(`Juegos: <b>Sudoku y Palabra del día #${nJuego()}</b>`);
     const y = hoy.getFullYear(), doy = diaN(hoy) - diaN(new Date(y, 0, 1)) + 1; it.push(`Día <b>${doy}</b> del año`);
     if (noti) itemsCat('destacadas').slice(0, 4).forEach(x => it.push(`${esc(x.src)}: <b>${esc(recorta(x.title, 90))}</b>`));
     const html = it.map(x => `<span class="ci">${x}</span>`).join('');
@@ -973,7 +983,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 10;
+const VER = 11;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1221,12 +1231,16 @@ async function pintarDeportes() {
   if (liga.id === 'hoy') {
     // Todas: primero Colombia, luego Sudamérica y Europa
     const GR = ['Colombia', 'Sudamérica', 'Europa'];
+    const filtra = todos => depVista === 'res'
+      ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < 4 * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 10)
+      : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < 8 * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 10);
+    const REG = { Colombia: 'col', 'Sudamérica': 'sud', Europa: 'eur' };
     const bloques = GR.map(g => {
-      const todos = LIGAS_DEP.filter(l => l.g === g).flatMap(l => partidosDe(l.id));
-      const lista = depVista === 'res'
-        ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < 4 * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 12)
-        : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < 8 * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 12);
-      return lista.length ? `<div class="pt-grupo"><h4>${g}</h4>${grupoPorDia(lista, true)}</div>` : '';
+      const ligas = LIGAS_DEP.filter(l => l.g === g).map(l => ({ l, ps: filtra(partidosDe(l.id)) })).filter(x => x.ps.length);
+      if (!ligas.length) return '';
+      const n = ligas.reduce((s, x) => s + x.ps.length, 0);
+      return `<section class="reg reg-${REG[g]}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(n, 'partido')}</small></div>
+        ${ligas.map(x => `<div class="lg-h">${esc(x.l.n)}</div>${grupoPorDia(x.ps)}`).join('')}</section>`;
     }).join('');
     box.innerHTML = bloques || `<p class="vacio">${depVista === 'res' ? 'No hay resultados de los últimos días en estas ligas.' : 'No hay partidos programados en los próximos días.'}</p>`;
     return;
@@ -1453,24 +1467,29 @@ function pintarTendStrip() {
     if (b.dataset.g != null) { const g = G[+b.dataset.g], l = notasTrend(g); if (l.length) abrirLector(l[0], l, 0); } else irTab('p-social'); };
   marcarDesliza(el.querySelector('.tz-c'));
 }
+const PESADO = /muri[óo]|muert|fallec|asesin|homicid|c[aá]ncer|tragedia|accidente|violaci|abus[oa]|robo|herid|crimen|ataque|disparo|balacera|secuestr|suicid|captur|c[aá]rcel|guerra|cad[aá]ver|droga|sexual|v[ií]ctima|polic[ií]a|fiscal[ií]a|denunci|golpi|maltrat|enferm|hospital|urgencia|quir[óo]fano/i;
+function virales() {
+  const v = new Set();
+  return itemsCat('social').filter(x => x.image && !PESADO.test(x.title + ' ' + x.summary) && !v.has(x.title) && v.add(x.title)).slice(0, 14);
+}
 function pintarSocial() {
   const el = $('#sCont'); if (!el) return;
-  if (!social) { el.innerHTML = cargarSocial.hecho ? '<p class="err">No se pudo cargar lo que se mueve en redes. Se reintenta en unos minutos.</p>' : '<span class="skel" style="height:320px;border-radius:20px"></span>'; return; }
-  const G = social.google || [], X = (social.x || []).filter(x => x.t && x.t.length < 50), W = (social.wiki || []).slice(0, 10), R = itemsCat('social').slice(0, 8);
-  $('#sAct').textContent = social.act ? 'Actualizado ' + hace(new Date(social.act)) : '';
+  if (!social && !noti) { el.innerHTML = cargarSocial.hecho ? '<p class="err">No se pudo cargar lo que se mueve en redes. Se reintenta en unos minutos.</p>' : '<span class="skel" style="height:320px;border-radius:20px"></span>'; return; }
+  const S = social || {}, G = S.google || [], X = (S.x || []).filter(x => x.t && x.t.length < 50), M = S.musica || [], Y = S.yt || [], V = virales();
+  $('#sAct').textContent = 'Para despejarse un rato';
+  const sec = (t, s) => `<div class="so-h"><h3>${t}</h3>${s ? `<span>${s}</span>` : ''}</div>`;
   el.innerHTML = `
-    ${G.length ? `<div class="cardx so"><div class="lbl"><span>Lo más buscado en Google</span><span class="faint">Colombia · hoy</span></div>
-      ${G.slice(0, 10).map((g, i) => `<button class="so-g" data-g="${i}"><span class="so-n">${i + 1}</span><span class="so-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}${g.n && g.n[0] ? ' · ' + esc(recorta(g.n[0].t, 70)) : ''}</small></span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`).join('')}</div>` : ''}
-    ${X.length ? `<div class="cardx so"><div class="lbl"><span>Tendencias en X</span><span class="faint">Colombia</span></div>
-      <div class="so-x">${X.slice(0, 16).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div></div>` : ''}
-    ${R.length ? `<div class="p-tit sub"><h2>Redes y virales</h2><span class="s">Xataka · Infobae</span></div>
-      <div class="lista-min" id="sRed">${R.map((x, i) => `<button class="lm" data-i="${i}"><div><div class="t">${esc(x.title)}</div><div class="m">${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</div></div>${x.image ? `<div class="i" style="background-image:${cssUrl(x.image)}"></div>` : '<div></div>'}</button>`).join('')}</div>` : ''}
-    ${W.length ? `<div class="cardx so"><div class="lbl"><span>Lo más leído ayer en Wikipedia</span><span class="faint">en español</span></div>
-      ${W.map((w, i) => `<a class="so-w" href="https://es.wikipedia.org/wiki/${encodeURIComponent(w.t.replace(/ /g, '_'))}" target="_blank" rel="noopener"><span class="so-n">${i + 1}</span><b>${esc(w.t)}</b><small>${fmtN(w.v)} visitas</small></a>`).join('')}</div>` : ''}`;
+    ${V.length ? `${sec('Virales y redes', 'desliza')}<div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
+    ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
+    ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
+    ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
+    ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
   el.onclick = e => {
-    const g = e.target.closest('.so-g'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
-    const r = e.target.closest('#sRed .lm'); if (r) abrirLector(R[+r.dataset.i], R, +r.dataset.i);
+    const v = e.target.closest('.sv'); if (v) { metrica('social_viral'); abrirLector(V[+v.dataset.i], V, +v.dataset.i); return; }
+    const g = e.target.closest('.sg'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
+    const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
+  $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
 }
 setInterval(cargarSocial, 20 * 60e3);
 
