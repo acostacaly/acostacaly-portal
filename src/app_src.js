@@ -1306,8 +1306,8 @@ function agrupar() {
   }
 }
 function masContado() {
-  const top = grupos.filter(g => g.src.size >= 3).sort((a, b) => b.src.size - a.src.size || b.items[0].date - a.items[0].date).slice(0, 5);
-  return top.length >= 2 ? top : grupos.filter(g => g.src.size >= 2).sort((a, b) => b.src.size - a.src.size || b.items[0].date - a.items[0].date).slice(0, 5);
+  // Siempre hasta 5 historias: primero las que cuentan 3 o más medios, y se completa con las de 2.
+  return grupos.filter(g => g.src.size >= 2).sort((a, b) => b.src.size - a.src.size || b.items.length - a.items.length || b.items[0].date - a.items[0].date).slice(0, 5);
 }
 function pintarMasContado() {
   const el = $('#nMas'); if (!el) return;
