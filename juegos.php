@@ -29,13 +29,15 @@ foreach (glob("$DIR/v3-*.json") ?: [] as $f) {
 }
 // --- Palabra del día: la palabra de la lista que más medios usaron en sus titulares ---
 $enLista = array_flip($LISTA);
+$GRAMA = array_flip(explode(' ', 'SOBRE DONDE ANTES NUNCA MUCHO MISMO IGUAL JUNTO CERCA LEJOS MAYOR MEJOR MENOR PARTE TOTAL HACER DECIR PODER PONER SALIR PASAR TOMAR SACAR CLARO LISTO MEDIO NUEVO BUENA EXTRA LOCAL GRUPO LUGAR FORMA TARDE NOCHE SERIE LUNES ENERO MARZO JUNIO JULIO'));
+$COL = array_flip(['eltiempo','eltiempodep','semana','semanaeco','semanadep','espectador','caracoltv','caracolradio','colombiano','heraldo','elpaiscali','infobaecol','silla','orillas','valora','portafolio','larepublica','bluradio','pulzo','futbolred']);
 $hist = is_file("$DIR/juegos-hist.json") ? (json_decode(file_get_contents("$DIR/juegos-hist.json"), true) ?: []) : [];
 $prev = array_values(array_diff_key($hist, [$hoy => 1])); $cuenta = []; $ej = [];
 foreach ($items as $it) {
     preg_match_all('/[a-záéíóúüñ]+/u', mb_strtolower($it['title'], 'UTF-8'), $m);
     foreach (array_unique($m[0]) as $w) {
         $W = mb_strtoupper(norm($w), 'UTF-8');
-        if (mb_strlen($W, 'UTF-8') !== 5 || !isset($enLista[$W]) || in_array($W, $prev)) continue;
+        if (mb_strlen($W, 'UTF-8') !== 5 || !isset($enLista[$W]) || isset($GRAMA[$W]) || in_array($W, $prev)) continue;
         $cuenta[$W][$it['feed']] = 1; if (count($ej[$W] ?? []) < 3) $ej[$W][] = ['t' => $it['title'], 'u' => $it['link'], 'src' => $it['feed']];
     }
 }
@@ -47,7 +49,7 @@ $pal = $cuenta ? array_key_first($cuenta) : $LISTA[($n * 97) % count($LISTA)];
 $sig = function ($t) use ($VACIAS) { preg_match_all('/[a-záéíóúüñ]{4,}/u', mb_strtolower($t, 'UTF-8'), $m); return array_values(array_diff(array_unique(array_map('norm', $m[0])), array_keys($VACIAS))); };
 foreach ($items as $i => $it) $items[$i]['sig'] = $sig($it['title']);
 // importancia = cuántos otros titulares comparten al menos 2 palabras con este
-foreach ($items as $i => $a) { $c = 0; foreach ($items as $j => $b) if ($i !== $j && $a['feed'] !== $b['feed'] && count(array_intersect($a['sig'], $b['sig'])) >= 2) $c++; $items[$i]['peso'] = $c + (empty($a['image']) ? 0 : 0.5); }
+foreach ($items as $i => $a) { $c = 0; global $COL; foreach ($items as $j => $b) if ($i !== $j && $a['feed'] !== $b['feed'] && count(array_intersect($a['sig'], $b['sig'])) >= 2) $c++; $items[$i]['peso'] = $c + (empty($a['image']) ? 0 : 0.5) + (isset($COL[$a['feed']]) ? 2 : 0); }
 usort($items, fn($a, $b) => $b['peso'] <=> $a['peso']);
 // palabras candidatas: en minúscula en el titular original (evita nombres propios), 5+ letras
 $cand = function ($t) use ($VACIAS) {
@@ -62,14 +64,16 @@ foreach ($items as $it) {
     if (array_intersect($it['sig'], $usados) && count(array_intersect($it['sig'], $usados)) >= 2) continue;
     $cs = $cand($it['title']); if (!$cs) continue;
     usort($cs, fn($a, $b) => mb_strlen($b) <=> mb_strlen($a)); $ok = $cs[0]; $L = mb_strlen($ok);
-    $dis = array_values(array_filter($bolsa, fn($w) => norm($w) !== norm($ok) && abs(mb_strlen($w) - $L) <= 2 && !in_array($w, $cs)));
+    $fin = mb_substr(norm($ok), -2);
+    $dis = array_values(array_filter($bolsa, fn($w) => norm($w) !== norm($ok) && abs(mb_strlen($w) - $L) <= 3 && !in_array($w, $cs) && mb_substr(norm($w), -2) === $fin));
+    if (count($dis) < 3) $dis = array_values(array_filter($bolsa, fn($w) => norm($w) !== norm($ok) && abs(mb_strlen($w) - $L) <= 2 && !in_array($w, $cs) && mb_substr(norm($w), -1) === mb_substr($fin, -1)));
     if (count($dis) < 3) continue;
     mt_srand(crc32($hoy . $it['link'])); shuffle($dis);
     $ops = array_merge([$ok], array_slice($dis, 0, 3)); shuffle($ops);
     $tit[] = ['t' => preg_replace('/(?<=\s)' . preg_quote($ok, '/') . '(?=[\s,.:;?!»”"\']|$)/u', '_____', $it['title'], 1), 'ok' => $ok, 'ops' => $ops, 'u' => $it['link'], 'src' => $it['feed'], 'img' => $it['image'] ?? ''];
     $usados = array_merge($usados, $it['sig']);
 }
-$out = ['fecha' => $hoy, 'n' => $n, 'palabra' => ['p' => $pal, 'medios' => count($cuenta[$pal] ?? []), 'ej' => $ej[$pal] ?? []], 'titulares' => $tit, 'lista' => $LISTA];
+$out = ['fecha' => $hoy, 'n' => $n, 'palabra' => ['p' => $pal, 'medios' => count($cuenta[$pal] ?? []), 'ej' => $ej[$pal] ?? []], 'titulares' => $tit];
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if (count($tit) >= 3) { @file_put_contents($CF, $js, LOCK_EX); $hist[$hoy] = $pal; @file_put_contents("$DIR/juegos-hist.json", json_encode(array_slice($hist, -60, null, true))); }
 echo $js;

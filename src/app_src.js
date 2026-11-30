@@ -38,20 +38,44 @@ const FEEDS = {
   espinof:       { n: 'Espinof',          u: 'https://www.espinof.com/feedburner.xml' },
   cinemania:     { n: 'Cinemanía',        u: 'https://www.20minutos.es/rss/cinemania/' },
   eom:           { n: 'El Orden Mundial', u: 'https://elordenmundial.com/feed/' },
+  espectador:    { n: 'El Espectador',    u: 'gn' },
+  caracoltv:     { n: 'Noticias Caracol', u: 'gn' },
+  caracolradio:  { n: 'Caracol Radio',    u: 'https://caracol.com.co/arc/outboundfeeds/rss/?outputType=xml' },
+  colombiano:    { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/colombia.xml' },
+  heraldo:       { n: 'El Heraldo',       u: 'https://www.elheraldo.co/arc/outboundfeeds/rss/?outputType=xml' },
+  elpaiscali:    { n: 'El País Cali',     u: 'https://www.elpais.com.co/arc/outboundfeeds/rss/?outputType=xml' },
+  infobaecol:    { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/colombia/?outputType=xml' },
+  silla:         { n: 'La Silla Vacía',   u: 'https://www.lasillavacia.com/feed/' },
+  orillas:       { n: 'Las2orillas',      u: 'https://www.las2orillas.co/feed/' },
+  infobaeam:     { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/?outputType=xml' },
+  cnn:           { n: 'CNN en Español',   u: 'gn' },
+  dw:            { n: 'DW',               u: 'https://rss.dw.com/rdf/rss-sp-all' },
+  francia:       { n: 'France 24',        u: 'https://www.france24.com/es/rss' },
+  elmundo:       { n: 'El Mundo',         u: 'https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml' },
+  europapress:   { n: 'Europa Press',     u: 'https://www.europapress.es/rss/rss.aspx' },
+  rtve:          { n: 'RTVE',             u: 'https://api2.rtve.es/rss/temas_noticias.xml' },
+  valora:        { n: 'Valora Analitik',  u: 'https://www.valoraanalitik.com/feed/' },
+  semanaeco:     { n: 'Semana',           u: 'https://www.semana.com/arc/outboundfeeds/rss/category/economia/?outputType=xml' },
+  semanadep:     { n: 'Semana',           u: 'https://www.semana.com/arc/outboundfeeds/rss/category/deportes/?outputType=xml' },
+  genbeta:       { n: 'Genbeta',          u: 'https://www.genbeta.com/feedburner.xml' },
+  tiempotec:     { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/tecnosfera_novedades-tecnologia.xml' },
+  xatakaredes:   { n: 'Xataka',           u: 'https://www.xataka.com/tag/redes-sociales/rss2.xml' },
+  infobaetend:   { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml' },
 };
 const CATS = [
   { id: 'destacadas',  n: 'Destacadas' },
-  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana'] },
-  { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint'] },
-  { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'md', 'marca', 'elpdep'] },
+  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas'] },
+  { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint', 'cnn', 'dw', 'francia', 'infobaeam', 'elmundo', 'europapress', 'rtve'] },
+  { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'semanadep', 'md', 'marca', 'elpdep'] },
   { id: 'farandula',   n: 'Farándula',   f: ['semgente', 'm20gente', 'elpgente', 'elptv', 'eltentret'] },
   { id: 'cine',        n: 'Cine',        f: ['eltcine', 'espinof', 'cinemania'] },
-  { id: 'tecnologia',  n: 'Tecnología',  f: ['xataka', 'elpaistec', 'tecnosfera'] },
+  { id: 'tecnologia',  n: 'Tecnología',  f: ['xataka', 'elpaistec', 'tecnosfera', 'tiempotec', 'genbeta'] },
   { id: 'ia',          n: 'IA',          f: ['xatakaia', 'elpaisia', 'wwwhatia'] },
   { id: 'ciencia',     n: 'Ciencia',     f: ['elpaiscien', 'bbccien', 'nasa'] },
   { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
-  { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'elpaiseco'] },
+  { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco'] },
   { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
+  { id: 'social',      n: 'Redes',       f: ['xatakaredes', 'infobaetend'], oculta: true },
 ];
 const MONEDAS = ['usd','eur','cop','mxn','brl','ars','clp','pen','uyu','pyg','bob','crc','gtq','dop','pab','cad','gbp','chf','jpy','cny','krw','inr','aud','nzd','sek','nok','dkk','pln','try','zar','aed','sar','ils','hkd','sgd','thb'];
 /*@@CIUDADES@@*/
@@ -167,7 +191,7 @@ metrica('visita'); if (matchMedia('(display-mode: standalone)').matches) metrica
    ========================================================= */
 const scroller = $('#bloques');
 document.documentElement.classList.add('tabs');
-const TAB_HASH = { 'p-noticias': 'noticias', 'p-finanzas': 'finanzas', 'p-deportes': 'deportes', 'p-hoy': 'hoy', 'p-juegos': 'juegos' };
+const TAB_HASH = { 'p-noticias': 'noticias', 'p-finanzas': 'finanzas', 'p-deportes': 'deportes', 'p-social': 'social', 'p-hoy': 'hoy', 'p-juegos': 'juegos' };
 let tabActual = '';
 function irTab(id, sub) {
   if (!TAB_HASH[id]) id = 'p-noticias';
@@ -224,7 +248,7 @@ function tic() {
     $('#hFecha').textContent = cap(now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
     $('#hDatos').innerHTML = `<span>Día <b>${doy}</b> de ${total}</span><span>Semana <b>${semanaISO(now)}</b></span><span>Faltan <b>${total - doy}</b> días para ${y + 1}</span><span><b>${Math.round(doy / total * 100)} %</b> del año</span>`;
     $('#hProg').style.width = (doy / total * 100).toFixed(1) + '%';
-    pintarFestivo(); pintarCielo(); pintarRetoCard(); pintarCinta();
+    pintarFestivo(); pintarCielo(); if (window.pintarJuegos && tabActual === 'p-juegos') pintarJuegos(); pintarCinta();
     if (!primera) { cargarDestacado(); pintarDato(true); }
   }
   if (now.getSeconds() % 30 === 0 && typeof relojesTick === 'function') relojesTick();
@@ -385,7 +409,7 @@ function abrirCiudad() {
    NOTICIAS
    ========================================================= */
 let noti = null;            // { feed: [items] }
-let catActual = store.get('cat', 'destacadas'); if (!CATS.some(c => c.id === catActual)) catActual = 'destacadas';
+let catActual = store.get('cat', 'destacadas'); if (!CATS.some(c => c.id === catActual && !c.oculta)) catActual = 'destacadas';
 let vistas = store.get('vistas', {}), guardadas = store.get('guardadas', []);
 (() => { const lim = Date.now() - 4 * 864e5; for (const k in vistas) if (vistas[k] < lim) delete vistas[k]; store.set('vistas', vistas); })();
 const catDeFeed = {}; CATS.forEach(c => (c.f || []).forEach(f => { if (!catDeFeed[f]) catDeFeed[f] = c.id; }));
@@ -411,6 +435,7 @@ async function cargarNoticias() {
   if (!porFeed) {   // respaldo sin servidor: rss2json
     porFeed = {};
     await Promise.allSettled(Object.keys(FEEDS).map(async k => {
+      if (FEEDS[k].u === 'gn') return;
       const j = await getJSON('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(FEEDS[k].u), 10000);
       if (j.status !== 'ok') return;
       porFeed[k] = j.items.map(x => conCats(k, normaliza(k, { title: limpiaTxt(x.title), link: x.link, date: x.pubDate ? x.pubDate.replace(' ', 'T') + 'Z' : null,
@@ -424,7 +449,7 @@ function aplicarNoti(porFeed) {
   noti = porFeed; todasNotas = Object.values(noti).flat();
   try { agrupar(); pintarMasContado(); } catch {}
   if (!MET.ttfc && todasNotas.length) { MET.ttfc = 1; metrica('ttfc', performance.now() - MET.t0); }
-  armarCola(); if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
+  armarCola(); try { pintarSocial(); } catch {} if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
 }
 let todasNotas = [];
 function itemsCat(id) {
@@ -434,12 +459,16 @@ function itemsCat(id) {
   const add = x => { if (!x.title || !x.link || vist.has(x.link)) return; const g = grupoDe.get(x.link); if (g && gVis.has(g)) return; if (g) gVis.add(g); vist.add(x.link); out.push(x); };
   const deCat = c => todasNotas.filter(x => x.cats && x.cats.includes(c)).sort((a, b) => (b.date || 0) - (a.date || 0));
   if (id === 'destacadas') {
-    CATS.filter(c => c.f && c.id !== 'geopolitica').forEach(c => deCat(c.id).filter(x => x.image && x.cat === c.id).slice(0, 2).forEach(x => add({ ...x, cat: c.id })));
+    // Lo más importante primero: cuántos medios cuentan la historia, con castigo por antigüedad.
+    const peso = x => { const g = grupoDe.get(x.link), h = (Date.now() - (x.date || 0)) / 36e5; return (g ? g.src.size : 1) * 3 - Math.min(h, 48) / 4; };
+    CATS.filter(c => c.f && !c.oculta && c.id !== 'geopolitica').forEach(c => deCat(c.id).filter(x => x.image && x.cat === c.id).sort((a, b) => peso(b) - peso(a))
+      .slice(0, c.id === 'colombia' || c.id === 'mundo' ? 4 : 2).forEach(x => add({ ...x, cat: c.id, _p: peso(x) })));
+    return out.sort((a, b) => b._p - a._p).slice(0, 30);
   } else deCat(id).forEach(x => add({ ...x, cat: id }));
-  return out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, id === 'destacadas' ? 26 : 40);
+  return out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 40);
 }
 function pintarCats() {
-  $('#cats').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === catActual ? 'on' : ''}">${c.n}</button>`).join('');
+  $('#cats').innerHTML = CATS.filter(c => !c.oculta).map(c => `<button data-c="${c.id}" class="${c.id === catActual ? 'on' : ''}">${c.n}</button>`).join('');
 }
 $('#cats').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.c === catActual) return;
@@ -449,7 +478,7 @@ $('#cats').addEventListener('click', e => {
   armarCola();
 });
 /* ---------- Clasificador de temas: evita que se cuelen noticias de otra categoría ---------- */
-const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret']);
+const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'rtve']);
 const TEMAS = {
   deporte: ['futbol', 'futbolista', 'gol', 'goles', 'golazo', 'liga betplay', 'dimayor', 'seleccion colombia', 'champions', 'libertadores', 'sudamericana', 'premier league', 'laliga', 'la liga', 'bundesliga', 'serie a de italia', 'tenis', 'tenista', 'ciclismo', 'ciclista', 'tour de francia', 'giro de italia', 'nba', 'formula 1', 'f1', 'gran premio', 'mundial de clubes', 'eliminatorias', 'millonarios', 'atletico nacional', 'america de cali', 'junior de barranquilla', 'independiente santa fe', 'deportivo cali', 'real madrid', 'fc barcelona', 'barca', 'atletico de madrid', 'manchester', 'liverpool', 'chelsea', 'arsenal', 'juventus', 'psg', 'bayern', 'messi', 'cristiano ronaldo', 'mbappe', 'james rodriguez', 'luis diaz', 'egan bernal', 'entrenador', 'director tecnico', 'fichaje', 'delantero', 'arquero', 'portero', 'mediocampista', 'estadio', 'hinchas', 'medalla de oro', 'juegos olimpicos', 'boxeo', 'ufc', 'beisbol', 'mlb', 'nfl', 'atletismo', 'patinaje'],
   farandula: ['farandula', 'actriz', 'cantante', 'reality', 'influencer', 'influenciadora', 'celebridad', 'famosa', 'famoso', 'presentadora', 'presentador', 'boda', 'divorcio', 'romance', 'shakira', 'karol g', 'j balvin', 'maluma', 'feid', 'bad bunny', 'kardashian', 'taylor swift', 'princesa', 'reina letizia', 'familia real', 'alfombra roja', 'telenovela', 'protagonista', 'concierto', 'gira', 'grammy', 'latin grammy', 'videoclip', 'rapero', 'reggaeton', 'miss universo', 'la casa de los famosos'],
@@ -659,7 +688,7 @@ function abrirTitulares(ini) {
   let sel = ini || 'todas', q = '';
   const vistoAntes = store.get('titVisto', 0);
   abrirHoja('Titulares', c => {
-    const chips = () => [{ id: 'todas', n: 'Todo' }, { id: 'guardadas', n: 'Guardadas', k: guardadas.length }, ...CATS.filter(x => x.f)];
+    const chips = () => [{ id: 'todas', n: 'Todo' }, { id: 'guardadas', n: 'Guardadas', k: guardadas.length }, ...CATS.filter(x => x.f && !x.oculta)];
     c.innerHTML = `<div class="tl-top"><label class="tl-bus">${IC.buscar}<input type="search" id="tBus" placeholder="Buscar en titulares" autocomplete="off" enterkeyhint="search"></label>
       <div class="tit-cats" id="tcats"></div></div><div id="tlista"></div>`;
     const lista = $('#tlista');
@@ -676,7 +705,7 @@ function abrirTitulares(ini) {
         <h3>${esc(x.title)}</h3><div class="tr-m">${metaNota(x, nuevo(x))}</div></div></article>`;
     const tarjeta = (x, i) => `<article class="tc${leidas[x.link] ? ' leida' : ''}" data-i="${i}">${imgNota(x, 'tc-img')}<h3>${esc(x.title)}</h3><div class="tr-m">${metaNota(x)}</div></article>`;
 
-    const todas = () => { const v = new Set(); return CATS.filter(x => x.f).flatMap(x => itemsCat(x.id)).filter(x => !v.has(x.link) && v.add(x.link)).sort((a, b) => (b.date || 0) - (a.date || 0)); };
+    const todas = () => { const v = new Set(); return CATS.filter(x => x.f && !x.oculta).flatMap(x => itemsCat(x.id)).filter(x => !v.has(x.link) && v.add(x.link)).sort((a, b) => (b.date || 0) - (a.date || 0)); };
     const base = () => sel === 'guardadas' ? guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null })) : (sel === 'todas' || sel === '__lista') ? todas() : itemsCat(sel);
 
     const pintaChips = () => {
@@ -701,7 +730,7 @@ function abrirTitulares(ini) {
         let html = hero(items[h], h) + '<div class="tl-sec"><h4>Lo último</h4></div>';
         let n = 0;
         for (let i = 0; i < items.length && n < 6; i++) if (i !== h) { html += fila(items[i], i); n++; }
-        CATS.filter(x => x.f).forEach(cat => {
+        CATS.filter(x => x.f && !x.oculta).forEach(cat => {
           const idx = []; items.forEach((x, i) => { if (x.cat === cat.id && idx.length < 8) idx.push(i); });
           if (idx.length < 3) return;
           html += `<div class="tl-sec"><h4><i style="background:${COLCAT[cat.id]}"></i>${esc(cat.n)}</h4><button data-ver="${cat.id}">Ver todo ${IC.flecha}</button></div>
@@ -794,7 +823,7 @@ function pintarFinanzas() {
   const vDiv = (p, inv) => { const cls = p > 0.005 ? (inv ? 'neg' : 'pos') : p < -0.005 ? (inv ? 'pos' : 'neg') : 'muted'; return `<span class="${cls}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`; };
   const eurCop = euHoy ? act.v * euHoy.v : null, eurCopAnt = euAnt && ant ? ant.v * euAnt.v : null;
   $('#tasas').innerHTML = `
-    <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div></div>
+    <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div><a class="verif" href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Verificar ↗</a></div>
     <div class="tasa"><div class="k">Euro · con TRM</div><div class="v">${eurCop ? '$' + nf(eurCop) : '—'}</div><div class="d">${eurCop && eurCopAnt ? vDiv(pct(eurCop, eurCopAnt), true) : ''}</div></div>
     <div class="tasa"><div class="k">Euro / dólar</div><div class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</div><div class="d">${euHoy && euAnt ? vDiv(pct(euHoy.v, euAnt.v)) : ''}</div></div>`;
   $('#convNota').textContent = `TRM oficial: 1 USD = $${nf(act.v)}${eurCop ? ` · 1 EUR = $${nf(eurCop)}` : ''} COP. Escribe en cualquier moneda.`;
@@ -880,7 +909,7 @@ function pintarCinta() {
     if (climaUlt && ciudad) it.push(`${esc(ciudad.nombre)} <b>${climaUlt.t}°</b> ${climaUlt.desc.toLowerCase()}`);
     const hoy = hoy0(), f = proximosFestivos(hoy, 1)[0], fa = diaN(f.d) - diaN(hoy);
     it.push(`Próximo festivo: <b>${esc(f.n)}</b> · ${fCorta(f.d)} (${enDias(fa)})`);
-    const r = retoInfo(); it.push(`Reto del día <b>#${r.n} · ${JUEGOS[r.tipo].t}</b>`);
+    it.push(`Juegos: <b>Palabra del día #${nJuego()}</b> y titulares de hoy`);
     const y = hoy.getFullYear(), doy = diaN(hoy) - diaN(new Date(y, 0, 1)) + 1; it.push(`Día <b>${doy}</b> del año`);
     if (noti) itemsCat('destacadas').slice(0, 4).forEach(x => it.push(`${esc(x.src)}: <b>${esc(recorta(x.title, 90))}</b>`));
     const html = it.map(x => `<span class="ci">${x}</span>`).join('');
@@ -942,68 +971,17 @@ async function datoWiki() {
 $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; datoWiki(); } else { datoIdx = (datoIdx + 1) % DATOS.length; pintarDato(); } };
 
 /* =========================================================
-   JUEGOS + RETO DEL DÍA
+   JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-let J = null, limpiar = () => {};
-const JUEGOS = {
-  calculo: { t: 'Cálculo', ic: '+−', d: 'Resuelve todas las operaciones que puedas en 60 segundos. Escribe la respuesta: si es correcta, pasa sola.', c: 'Agilidad mental', u: 'aciertos' },
-  orden:   { t: 'Orden', ic: '1·2', d: 'Memoriza dónde están los números. Toca el 1 y los demás se ocultan: sigue en orden. Tres errores y se acaba.', c: 'Memoria de trabajo', u: 'números' },
-  colores: { t: 'Colores', ic: 'Aa', d: 'Elige el color de la tinta, no lo que dice la palabra. 30 segundos.', c: 'Atención y control', u: 'puntos' },
-};
-const RETO_EPOCA = new Date(2026, 10, 25);
-const retoInfo = () => { const h = hoy0(), n = diaN(h) - diaN(RETO_EPOCA) + 1, tipo = ['calculo', 'orden', 'colores', 'memoria', 'trivia'][((n % 5) + 5) % 5]; return { n, tipo, fecha: ymd(h), seed: +ymd(h).replace(/-/g, '') }; };
-function racha() { const jug = store.get('retoHist', {}); let d = hoy0(), c = 0; if (jug[ymd(d)] === undefined) d = addD(d, -1); while (jug[ymd(d)] !== undefined) { c++; d = addD(d, -1); } return c; }
-function pintarRetoCard() {
-  const r = retoInfo(), g = JUEGOS[r.tipo], s = store.get('retoHist', {})[r.fecha], rc = racha();
-  $('#retoCard').innerHTML = `<div class="tag">Reto del día #${r.n} · ${g.t}</div><h3>${s !== undefined ? `Hoy hiciste ${s} ${g.u}` : 'El mismo reto para todos'}</h3>
-    <p>${s !== undefined ? 'Vuelve mañana por un reto nuevo. Mientras tanto, practica libre.' : g.c + ' · un solo intento al día.'}</p>
-    <div class="fila"><span class="rach">${rc ? `Racha: ${plural(rc, 'día')}` : 'Juega a diario para sumar racha'}</span><button class="btn pri" id="retoBtn">${s !== undefined ? 'Ver resultado' : 'Jugar el reto'}</button></div>`;
-  $('#retoBtn').onclick = () => abrirJuego('reto');
-  const recs = id => store.get('rec:' + id, 0);
-  $('#jgrid').innerHTML = Object.entries(JUEGOS).map(([id, g]) => `<button class="jc" data-j="${id}"><span class="ic">${g.ic}</span><b>${g.t}</b><small>${g.c}</small><span class="r">${recs(id) ? 'Récord ' + recs(id) : 'Sin récord'}</span></button>`).join('');
-  $('#jgrid').onclick = e => { const b = e.target.closest('.jc'); if (b) b.dataset.j === 'palabra' ? abrirPalabra(false) : abrirJuego(b.dataset.j); };
-  try { pintarPalCard(); pintarStatsJuegos(); } catch {}
+const VER = 10;
+const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
+let juegosCarg = null;
+function cargarJuegos() {
+  if (!juegosCarg) juegosCarg = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'juegos.js?v=' + VER; sc.onload = ok; sc.onerror = () => { juegosCarg = null; sc.remove(); no(); }; document.head.appendChild(sc); });
+  return juegosCarg;
 }
-function abrirJuego(id) {
-  metrica('juego:' + (id === 'reto' ? 'reto_' + retoInfo().tipo : id));
-  const reto = id === 'reto', r = retoInfo(), tipo = reto ? r.tipo : id;
-  abrirHoja(reto ? `Reto del día #${r.n}` : JUEGOS[tipo].t, c => { c.innerHTML = '<div class="juego" id="juego"></div>'; J = c.querySelector('#juego'); introJuego(id); }, () => { limpiar(); limpiar = () => {}; pintarRetoCard(); pintarCinta(); });
-}
-const lanzar = (id, rng, reto) => id === 'palabra' ? jPalabra(rng, false) : ({ calculo: jCalculo, orden: jOrden, colores: jColores, memoria: jMemoria, trivia: jTrivia })[id](rng, reto);
-function introJuego(id) {
-  limpiar(); limpiar = () => {};
-  if (id === 'reto') {
-    const r = retoInfo(), g = JUEGOS[r.tipo], hist = store.get('retoHist', {});
-    if (hist[r.fecha] !== undefined) return pantallaFin(r.tipo, hist[r.fecha], '', true);
-    J.innerHTML = `<div class="j-intro"><div class="tag">Reto #${r.n} · ${g.t}</div><h3>Un solo intento</h3><p>${g.d}</p><button class="btn pri" id="jIr">Empezar</button>
-      <div class="rec">${racha() ? `Racha: ${plural(racha(), 'día')}` : 'Juega cada día para sumar racha'}</div></div>`;
-    $('#jIr').onclick = () => lanzar(r.tipo, mulberry32(r.seed), true);
-    return;
-  }
-  const g = JUEGOS[id], rec = store.get('rec:' + id, 0);
-  J.innerHTML = `<div class="j-intro"><div class="tag">Práctica libre</div><h3>${g.t}</h3><p>${g.d}</p><button class="btn pri" id="jIr">Empezar</button><div class="rec">${rec ? `Récord: ${rec} ${g.u}` : 'Aún sin récord'}</div></div>`;
-  $('#jIr').onclick = () => lanzar(id, Math.random, false);
-}
-function pantallaFin(id, score, extra, reto) {
-  limpiar(); limpiar = () => {};
-  const g = JUEGOS[id];
-  if (reto) {
-    const r = retoInfo(), hist = store.get('retoHist', {});
-    if (hist[r.fecha] === undefined) { hist[r.fecha] = score; store.set('retoHist', hist); }
-    const s = hist[r.fecha], txt = `Reto diario #${r.n} · ${g.t}: ${s} ${g.u}${racha() > 1 ? ` · racha de ${racha()} días` : ''}\n${location.origin}/`;
-    J.innerHTML = `<div class="fin"><div class="tag" style="font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--accent);margin-bottom:12px">RETO #${r.n} · ${g.t.toUpperCase()}</div>
-      <div class="score">${s}</div><div class="k">${g.u}${extra} · racha: ${plural(racha(), 'día')}<br>Nuevo reto mañana a las 12:00 a. m.</div>
-      <div class="acc2"><button class="btn pri" id="jComp">Compartir resultado</button><button class="btn" id="jLibre">Practicar ${g.t}</button></div></div>`;
-    $('#jComp').onclick = async () => { if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch {} } copiar(txt); };
-    $('#jLibre').onclick = () => introJuego(id);
-    return;
-  }
-  const rec = store.get('rec:' + id, 0), nuevo = score > rec; if (nuevo) store.set('rec:' + id, score);
-  J.innerHTML = `<div class="fin"><div class="score">${score}</div><div class="k">${g.u}${extra} · ${nuevo ? '<span style="color:var(--accent)">¡nuevo récord!</span>' : 'récord: ' + rec}</div>
-    <div class="acc2"><button class="btn pri" id="jOtra">Otra vez</button></div></div>`;
-  $('#jOtra').onclick = () => lanzar(id, Math.random, false); $('#jOtra').focus();
-}
-/*@@JUEGOS@@*/
+function abrirJuegosTab() { cargarJuegos().then(() => pintarJuegos()).catch(() => { $('#jx').innerHTML = '<p class="err">No cargaron los juegos. Revisa la conexión e inténtalo de nuevo.</p>'; }); }
+document.addEventListener('tab', e => { if (e.detail === 'p-juegos') abrirJuegosTab(); });
 
 /* =========================================================
    MÁS: HERRAMIENTAS, MONEDAS, AJUSTES
@@ -1271,7 +1249,7 @@ $('#dLigas').addEventListener('click', e => {
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
 
 // Noticias deportivas en tarjetas (mismo gesto que el inicio)
-const FEEDS_NAC = new Set(['eltiempodep', 'eltdepfut', 'eltiempo', 'semana']);
+const FEEDS_NAC = new Set(['eltiempodep', 'eltdepfut', 'semanadep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol']);
 const RE_COL = /colombi|betplay|dimayor|millonarios|atl[eé]tico nacional|am[eé]rica de cali|junior|santa fe|deportivo cali|medell[ií]n|once caldas|tolima|bucaramanga|pereira|james rodr|luis d[ií]az|egan bernal|nairo/i;
 function notasDep() {
   const items = itemsCat('deporte');
@@ -1454,195 +1432,72 @@ HERR_INFO.laboral = { t: 'Salario y prestaciones', d: 'Neto, prima y cesantías'
 GRUPOS_MAS.splice(3, 0, ['Trabajo', ['laboral']]);
 
 /* =========================================================
-   v8 · FASE 3: PALABRA DEL DÍA, MEMORIA Y TRIVIA
+   v10 · SOCIAL: lo más buscado, tendencias en X, lo más leído y redes
    ========================================================= */
-const PALABRAS = 'ABEJA ABONO ACERO ACTOR AGUJA ALAMO ALDEA ALETA ALTAR ALZAR AMIGO ANCHO ANGEL ANIMO ANTES APODO ARBOL ARENA AREPA ARETE ARROZ ASADO ASTRO ATAJO ATLAS AUDAZ AUTOR AVENA AVISO AYUDA BAHIA BALON BANCO BANDA BARCO BARRO BELLO BICHO BINGO BOLSA BOMBA BORDE BRAZO BREVE BRISA BROMA BRUJA BUENA BUQUE BURRO CABLE CABRA CACAO CAIDA CALDO CALLE CALMA CALOR CAMPO CANAL CANOA CANTO CAPAZ CARNE CARRO CARTA CASCO CAUSA CAZAR CEBRA CERCA CERDO CESTA CHICO CHIVA CICLO CIELO CIFRA CINCO CIRCO CLARO CLASE CLAVE CLIMA COBRE COCHE COFRE COLOR COMER CORAL CORTE COSTA CREMA CRUCE CUERO CUEVA CULPA CURSO DANZA DEBIL DECIR DELTA DESEO DIOSA DISCO DOLOR DONDE DOSIS DRAMA DUCHA DUEÑO DULCE DUQUE ENANO ENERO ENVIO ERROR ETAPA EXITO EXTRA FALDA FALSO FALTA FANGO FAROL FAUNA FELIZ FERIA FIBRA FICHA FIERA FINCA FIRMA FLACO FLORA FONDO FORMA FRESA FRUTA FUEGO GAFAS GALLO GANAR GARZA GASTO GENTE GLOBO GOLPE GORDO GORRA GRADO GRANO GRASA GRAVE GRITO GRUPO GUAPO HABIL HACER HACHA HIELO HIMNO HOGAR HONGO HORNO HOTEL HUEVO HUMOR IGUAL JABON JARRA JAULA JOVEN JUEGO JUGAR JULIO JUNIO JUNTO JUSTO LABIO LAPIZ LARGO LATIR LAVAR LECHE LEJOS LENTO LEONA LETRA LIBRO LIDER LIMON LINEA LISTO LLAMA LLAVE LLENO LOCAL LUCHA LUGAR LUNES MADRE MANGO MARCO MAREO MARZO MAYOR MEDIO MEJOR MENOR MENTA MENTE METAL METRO MIEDO MIRAR MISMO MITAD MOLER MONTE MORAL MORIR MOSCA MOTOR MOVER MUCHO MUJER MUNDO MUSEO MUSGO NACER NADAR NAIPE NARIZ NEGRO NIEVE NOCHE NORTE NOVIA NUEVO NUNCA OLIVA ORDEN OREJA OTOÑO PADRE PAGAR PALMA PANAL PAPEL PARAR PARCE PARED PARTE PASAR PASTA PATIO PAUSA PAVOR PECHO PEDAL PEGAR PEINE PELEA PENAL PERLA PERRO PESCA PIANO PICAR PIEZA PILAR PINTA PINZA PISTA PLACA PLANO PLATA PLATO PLAYA PLAZA PLUMA POBRE PODER POEMA POETA POLLO POLVO PONER PRADO PRESA PRIMA PRISA PULPO PUNTO QUESO RADIO RAMPA RAZON RECTA REGLA REINA RELOJ REMAR RENTA RESTO RIFLE RIVAL ROBAR ROBLE RODAR ROLLO RONDA ROSAL RUANA RUBIO RUEDA RUIDO RUMBO SABIO SABOR SACAR SALIR SALSA SALTO SALUD SANTO SAUCE SECAR SELVA SERIE SEÑAL SEÑOR SIGLO SIGNO SILLA SOBRE SORDO SUAVE SUBIR SUCIO SUDOR SUELO SUEÑO TABLA TALLA TALLO TANGO TARDE TAREA TECHO TECLA TEJER TELAR TEMOR TENAZ TENIS TENOR TERCO TIBIO TIGRE TINTA TINTO TIRAR TOCAR TOMAR TONTO TORRE TORTA TOSCO TOTAL TRAGO TRAJE TRAMA TRAPO TRATO TRAZO TRIBU TRIGO TROPA TRUCO TUMBA TURNO UNIDO UNTAR USADO VAGON VALLE VALOR VAPOR VEJEZ VELOZ VENTA VERDE VIAJE VICIO VIDEO VIEJO VIGOR VIOLA VIRUS VISOR VISTA VIUDO VIVIR VOLAR VOTAR YEGUA YERNO ZANJA ZARPA ZORRO ZURDO'.split(' ');
-Object.assign(JUEGOS, {
-  palabra: { t: 'Palabra', ic: 'Ab', d: 'Adivina la palabra de 5 letras en 6 intentos. Verde: letra en su lugar. Amarillo: está en la palabra, en otro lugar.', c: 'Vocabulario', u: 'intentos' },
-  memoria: { t: 'Memoria', ic: '◐◑', d: 'Encuentra las 8 parejas con el menor número de jugadas y en el menor tiempo.', c: 'Memoria visual', u: 'puntos' },
-  trivia: { t: 'Trivia', ic: '?', d: '5 preguntas sobre Colombia y el mundo. Responde rápido: el tiempo también suma.', c: 'Cultura general', u: 'puntos' },
-});
-const PAL_EPOCA = new Date(2026, 10, 30);
-const palInfo = () => { const n = diaN(hoy0()) - diaN(PAL_EPOCA) + 1; return { n, fecha: ymd(hoy0()), p: PALABRAS[(((n * 97) % PALABRAS.length) + PALABRAS.length) % PALABRAS.length] }; };
-function rachaPal() { const h = store.get('palHist', {}); let d = hoy0(), c = 0; if (!h[ymd(d)]) d = addD(d, -1); while (h[ymd(d)] && h[ymd(d)].ok) { c++; d = addD(d, -1); } return c; }
-function pintarPalCard() {
-  const el = $('#palCard'); if (!el) return;
-  const i = palInfo(), h = store.get('palHist', {})[i.fecha], r = rachaPal();
-  el.innerHTML = `<div class="tag">Palabra del día #${i.n}</div><h3>${h ? (h.ok ? `La adivinaste en ${h.t} ${h.t === 1 ? 'intento' : 'intentos'}` : 'Hoy no salió') : '5 letras, 6 intentos'}</h3>
-    <p>${h ? 'Mañana hay una palabra nueva.' : 'La misma palabra para todos. Compártela sin decir cuál es.'}</p>
-    <div class="fila"><span class="rach">${r ? `Racha: ${plural(r, 'día')}` : 'Adivina a diario para sumar racha'}</span><button class="btn pri" id="palBtn">${h ? 'Ver resultado' : 'Jugar'}</button></div>`;
-  $('#palBtn').onclick = () => abrirPalabra(true);
+let social = null;
+const fmtTr = t => String(t || '').replace('+', '').replace(/(\d)000000$/, '$1 M').replace(/(\d)000$/, '$1 mil');
+const fmtN = n => n == null ? '' : typeof n === 'number' ? (n >= 1e6 ? nf(n / 1e6, 1) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' mil' : n) : String(n);
+async function cargarSocial() {
+  try { social = await datos('social', 'social.php', 20); } catch { social = social || null; }
+  cargarSocial.hecho = true;
+  pintarSocial(); pintarTendStrip();
 }
-function pintarStatsJuegos() {
-  const el = $('#jStats'); if (!el) return;
-  const reto = Object.keys(store.get('retoHist', {})).length, pal = Object.keys(store.get('palHist', {})).length;
-  el.textContent = reto + pal ? `${plural(reto + pal, 'reto')} jugados` : 'Entrena el cerebro';
+function notasTrend(g) { return (g.n || []).map(n => ({ title: n.t, link: n.u, image: n.img || '', summary: '', date: null, src: n.src, feed: '', cat: '' })); }
+function pintarTendStrip() {
+  const el = $('#nTend'); if (!el) return;
+  const G = social && social.google || [];
+  if (!G.length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<button class="tz-l" data-s="1"><i></i>Tendencias</button><div class="tz-c">${G.slice(0, 8).map((g, i) => `<button data-g="${i}">${esc(cap(g.q))}</button>`).join('')}</div>`;
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; metrica('tend_strip');
+    if (b.dataset.g != null) { const g = G[+b.dataset.g], l = notasTrend(g); if (l.length) abrirLector(l[0], l, 0); } else irTab('p-social'); };
+  marcarDesliza(el.querySelector('.tz-c'));
 }
-function abrirPalabra(diaria) {
-  const i = palInfo();
-  abrirHoja(diaria ? `Palabra del día #${i.n}` : 'Palabra · práctica', c => { c.innerHTML = '<div class="juego" id="juego"></div>'; J = c.querySelector('#juego'); jPalabra(null, diaria); },
-    () => { limpiar(); limpiar = () => {}; pintarPalCard(); pintarStatsJuegos(); });
-}
-function jPalabra(rng, diaria) {
-  limpiar(); limpiar = () => {};
-  const info = palInfo(), hist = store.get('palHist', {});
-  const sol = diaria ? info.p : PALABRAS[Math.floor((rng || Math.random)() * PALABRAS.length)];
-  const prog = store.get('palProg', null);
-  let filas = diaria && hist[info.fecha] ? hist[info.fecha].f.slice() : diaria && prog && prog.fecha === info.fecha ? prog.f.slice() : [], act = '', fin = diaria && !!hist[info.fecha];
-  const eval_ = g => { const r = Array(5).fill('n'), q = sol.split(''); for (let k = 0; k < 5; k++) if (g[k] === q[k]) { r[k] = 'v'; q[k] = null; }
-    for (let k = 0; k < 5; k++) if (r[k] !== 'v') { const j = q.indexOf(g[k]); if (j >= 0) { r[k] = 'a'; q[j] = null; } } return r; };
-  const TEC = ['QWERTYUIOP', 'ASDFGHJKLÑ', '⏎ZXCVBNM⌫'];
-  const pinta = () => {
-    const est = {}; filas.forEach(g => eval_(g).forEach((r, k) => { const l = g[k], o = { v: 3, a: 2, n: 1 }; if (!est[l] || o[r] > o[est[l]]) est[l] = r; }));
-    const rows = [...Array(6).keys()].map(k => { const g = filas[k], e = g ? eval_(g) : null, t = g || (k === filas.length && !fin ? act.padEnd(5) : '     ');
-      return `<div class="pl-f">${[...Array(5).keys()].map(j => `<span class="pl-c ${e ? 'e-' + e[j] : t[j].trim() ? 'llena' : ''}">${t[j].trim()}</span>`).join('')}</div>`; }).join('');
-    const gano = filas.length && filas[filas.length - 1] === sol;
-    J.innerHTML = `<div class="pl"><div class="pl-g">${rows}</div>
-      ${fin ? `<div class="pl-fin"><b>${gano ? '¡Bien!' : `Era <span class="mono">${sol}</span>`}</b><span>${gano ? `La encontraste en ${filas.length} ${filas.length === 1 ? 'intento' : 'intentos'}.` : 'Se acabaron los intentos.'}</span>
-        <div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn" id="plOtra">${diaria ? 'Practicar con otra' : 'Otra palabra'}</button></div></div>` : ''}
-      <div class="pl-t">${TEC.map(f => `<div>${[...f].map(l => `<button data-l="${l}" class="${l === '⏎' || l === '⌫' ? 'esp' : ''} ${est[l] ? 'e-' + est[l] : ''}">${l === '⏎' ? 'Enviar' : l}</button>`).join('')}</div>`).join('')}</div></div>`;
-    if (fin) {
-      if ($('#plComp')) $('#plComp').onclick = () => { const txt = `Palabra del día #${info.n}: ${gano ? filas.length : 'X'}/6\n${filas.map(g => eval_(g).map(r => r === 'v' ? '🟩' : r === 'a' ? '🟨' : '⬛').join('')).join('\n')}\n${location.origin}/#juegos`; porWhatsApp(txt); };
-      $('#plOtra').onclick = () => jPalabra(Math.random, false);
-    }
-  };
-  const tecla = l => {
-    if (fin) return;
-    if (l === '⌫') act = act.slice(0, -1);
-    else if (l === '⏎') {
-      if (act.length < 5) { toast('Faltan letras'); return; }
-      filas.push(act); act = '';
-      const gano = filas[filas.length - 1] === sol;
-      if (gano || filas.length === 6) {
-        fin = true; metrica('juego:palabra' + (diaria ? '_dia' : ''));
-        if (diaria) { hist[info.fecha] = { ok: gano, t: filas.length, f: filas }; store.set('palHist', hist); }
-        else if (gano) { const rec = store.get('rec:palabra', 0); if (!rec || filas.length < rec) store.set('rec:palabra', filas.length); }
-      }
-      if (diaria && !fin) store.set('palProg', { fecha: info.fecha, f: filas });
-    } else if (act.length < 5) act += l;
-    pinta();
-  };
-  J.onclick = e => { const b = e.target.closest('.pl-t button'); if (b) tecla(b.dataset.l); };
-  const fisica = e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toUpperCase();
-    if (k === 'ENTER') { e.preventDefault(); tecla('⏎'); } else if (k === 'BACKSPACE') { e.preventDefault(); tecla('⌫'); } else if (/^[A-ZÑ]$/.test(k)) tecla(k); };
-  document.addEventListener('keydown', fisica);
-  limpiar = () => document.removeEventListener('keydown', fisica);
-  pinta();
-}
-function jMemoria(rng, reto) {
-  const SIM = ['★', '♥', '♦', '♣', '♠', '☀', '☂', '♫', '✿', '☾', '⚑', '✈'];
-  const sel = shuffle(SIM, rng).slice(0, 8), cartas = shuffle([...sel, ...sel], rng);
-  let abiertas = [], hechas = 0, jug = 0, bloq = false; const t0 = Date.now();
-  J.innerHTML = `<div class="j-hud"><span id="mJ">0 jugadas</span><span id="mT">0 s</span></div><div class="mem" id="mG">${cartas.map((s, i) => `<button class="mc2" data-i="${i}"><span>${s}</span></button>`).join('')}</div>`;
-  const iv = setInterval(() => { if ($('#mT')) $('#mT').textContent = Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
-  limpiar = () => clearInterval(iv);
-  $('#mG').onclick = e => {
-    const b = e.target.closest('.mc2'); if (!b || bloq || b.classList.contains('ab') || b.classList.contains('ok')) return;
-    b.classList.add('ab'); abiertas.push(b);
-    if (abiertas.length < 2) return;
-    jug++; $('#mJ').textContent = plural(jug, 'jugada');
-    const [a, c] = abiertas; abiertas = [];
-    if (cartas[a.dataset.i] === cartas[c.dataset.i]) { a.classList.add('ok'); c.classList.add('ok'); hechas++;
-      if (hechas === 8) { const s = Math.round((Date.now() - t0) / 1000); clearInterval(iv); setTimeout(() => pantallaFin('memoria', Math.max(10, 1000 - (jug - 8) * 30 - s * 5), ` · ${plural(jug, 'jugada')} en ${s} s`, reto), 500); } }
-    else { bloq = true; setTimeout(() => { a.classList.remove('ab'); c.classList.remove('ab'); bloq = false; }, 750); }
+function pintarSocial() {
+  const el = $('#sCont'); if (!el) return;
+  if (!social) { el.innerHTML = cargarSocial.hecho ? '<p class="err">No se pudo cargar lo que se mueve en redes. Se reintenta en unos minutos.</p>' : '<span class="skel" style="height:320px;border-radius:20px"></span>'; return; }
+  const G = social.google || [], X = (social.x || []).filter(x => x.t && x.t.length < 50), W = (social.wiki || []).slice(0, 10), R = itemsCat('social').slice(0, 8);
+  $('#sAct').textContent = social.act ? 'Actualizado ' + hace(new Date(social.act)) : '';
+  el.innerHTML = `
+    ${G.length ? `<div class="cardx so"><div class="lbl"><span>Lo más buscado en Google</span><span class="faint">Colombia · hoy</span></div>
+      ${G.slice(0, 10).map((g, i) => `<button class="so-g" data-g="${i}"><span class="so-n">${i + 1}</span><span class="so-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}${g.n && g.n[0] ? ' · ' + esc(recorta(g.n[0].t, 70)) : ''}</small></span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`).join('')}</div>` : ''}
+    ${X.length ? `<div class="cardx so"><div class="lbl"><span>Tendencias en X</span><span class="faint">Colombia</span></div>
+      <div class="so-x">${X.slice(0, 16).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div></div>` : ''}
+    ${R.length ? `<div class="p-tit sub"><h2>Redes y virales</h2><span class="s">Xataka · Infobae</span></div>
+      <div class="lista-min" id="sRed">${R.map((x, i) => `<button class="lm" data-i="${i}"><div><div class="t">${esc(x.title)}</div><div class="m">${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</div></div>${x.image ? `<div class="i" style="background-image:${cssUrl(x.image)}"></div>` : '<div></div>'}</button>`).join('')}</div>` : ''}
+    ${W.length ? `<div class="cardx so"><div class="lbl"><span>Lo más leído ayer en Wikipedia</span><span class="faint">en español</span></div>
+      ${W.map((w, i) => `<a class="so-w" href="https://es.wikipedia.org/wiki/${encodeURIComponent(w.t.replace(/ /g, '_'))}" target="_blank" rel="noopener"><span class="so-n">${i + 1}</span><b>${esc(w.t)}</b><small>${fmtN(w.v)} visitas</small></a>`).join('')}</div>` : ''}`;
+  el.onclick = e => {
+    const g = e.target.closest('.so-g'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
+    const r = e.target.closest('#sRed .lm'); if (r) abrirLector(R[+r.dataset.i], R, +r.dataset.i);
   };
 }
-// Preguntas: [pregunta, respuesta correcta, distractor, distractor, distractor]
-const TRIVIA = [
-  ['¿Qué fecha se celebra la independencia de Colombia?', '20 de julio', '7 de agosto', '12 de octubre', '11 de noviembre'],
-  ['¿En qué fecha fue la Batalla de Boyacá?', '7 de agosto de 1819', '20 de julio de 1810', '24 de junio de 1821', '9 de diciembre de 1824'],
-  ['¿Cuál es el ave nacional de Colombia?', 'El cóndor de los Andes', 'El colibrí', 'El tucán', 'La guacamaya'],
-  ['¿Cuál es el árbol nacional de Colombia?', 'La palma de cera', 'El guayacán', 'La ceiba', 'El roble'],
-  ['¿Cuál es la flor nacional de Colombia?', 'La orquídea', 'La rosa', 'El girasol', 'La heliconia'],
-  ['¿En qué año recibió Gabriel García Márquez el Nobel de Literatura?', '1982', '1967', '1975', '1990'],
-  ['¿Cuál es la capital del Quindío?', 'Armenia', 'Pereira', 'Manizales', 'Ibagué'],
-  ['¿Cuál es la capital de Risaralda?', 'Pereira', 'Armenia', 'Manizales', 'Cartago'],
-  ['¿Cuál es la capital de Santander?', 'Bucaramanga', 'Cúcuta', 'San Gil', 'Tunja'],
-  ['¿Cuál es la capital de Boyacá?', 'Tunja', 'Duitama', 'Sogamoso', 'Villa de Leyva'],
-  ['¿Cuál es la capital de Nariño?', 'Pasto', 'Ipiales', 'Tumaco', 'Popayán'],
-  ['¿Cuál es la capital del Huila?', 'Neiva', 'Florencia', 'Pitalito', 'Ibagué'],
-  ['¿Cuántos departamentos tiene Colombia?', '32', '30', '28', '34'],
-  ['¿Qué ciudad celebra el carnaval declarado patrimonio por la UNESCO?', 'Barranquilla', 'Cartagena', 'Santa Marta', 'Pasto'],
-  ['¿En qué ciudad se celebra la Feria de las Flores?', 'Medellín', 'Bogotá', 'Cali', 'Rionegro'],
-  ['¿Dónde se celebra el Festival de la Leyenda Vallenata?', 'Valledupar', 'Riohacha', 'Santa Marta', 'Montería'],
-  ['¿En qué departamento está el desierto de la Tatacoa?', 'Huila', 'La Guajira', 'Tolima', 'Cesar'],
-  ['¿En qué municipio está la Catedral de Sal?', 'Zipaquirá', 'Nemocón', 'Chía', 'Guatavita'],
-  ['¿En qué municipio está la Piedra del Peñol?', 'Guatapé', 'Santa Fe de Antioquia', 'Jardín', 'Rionegro'],
-  ['¿Qué río es conocido como el "río de los cinco colores"?', 'Caño Cristales', 'Río Magdalena', 'Río Cauca', 'Río Atrato'],
-  ['¿Qué departamentos forman el Eje Cafetero?', 'Caldas, Risaralda y Quindío', 'Antioquia, Caldas y Tolima', 'Quindío, Valle y Tolima', 'Risaralda, Chocó y Caldas'],
-  ['¿En qué año la UNESCO declaró patrimonio el Paisaje Cultural Cafetero?', '2011', '2003', '2015', '1998'],
-  ['¿Qué colombiano ganó el Tour de Francia en 2019?', 'Egan Bernal', 'Nairo Quintana', 'Rigoberto Urán', 'Esteban Chaves'],
-  ['¿En qué deporte ganó Mariana Pajón dos oros olímpicos?', 'BMX', 'Ciclismo de ruta', 'Patinaje', 'Pesas'],
-  ['¿En qué prueba ganó Caterine Ibargüen el oro en Río 2016?', 'Salto triple', 'Salto largo', 'Salto alto', '100 metros'],
-  ['¿Quién fue el goleador del Mundial de Brasil 2014?', 'James Rodríguez', 'Thomas Müller', 'Lionel Messi', 'Neymar'],
-  ['¿En qué ciudad nació Shakira?', 'Barranquilla', 'Cartagena', 'Bogotá', 'Santa Marta'],
-  ['¿Qué artista colombiano es famoso por sus figuras voluminosas?', 'Fernando Botero', 'Alejandro Obregón', 'Débora Arango', 'Omar Rayo'],
-  ['¿Quién escribió la novela "María"?', 'Jorge Isaacs', 'José Eustasio Rivera', 'Tomás Carrasquilla', 'Rafael Pombo'],
-  ['¿Quién escribió "La vorágine"?', 'José Eustasio Rivera', 'Jorge Isaacs', 'Gabriel García Márquez', 'José Asunción Silva'],
-  ['¿Qué ciudad colombiana es conocida como "La Ciudad Amurallada"?', 'Cartagena', 'Popayán', 'Santa Marta', 'Mompox'],
-  ['¿En qué sierra está Ciudad Perdida (Teyuna)?', 'Sierra Nevada de Santa Marta', 'Serranía de la Macarena', 'Sierra Nevada del Cocuy', 'Serranía del Perijá'],
-  ['¿De qué material se teje el sombrero vueltiao?', 'Caña flecha', 'Paja toquilla', 'Fique', 'Iraca'],
-  ['¿Cuál es el orden de los colores de la bandera de Colombia, de arriba abajo?', 'Amarillo, azul y rojo', 'Amarillo, rojo y azul', 'Azul, amarillo y rojo', 'Rojo, azul y amarillo'],
-  ['¿Qué islas colombianas están en el mar Caribe?', 'San Andrés y Providencia', 'Gorgona y Malpelo', 'Islas del Rosario y Gorgona', 'Malpelo y San Andrés'],
-  ['¿En qué océano está la isla Gorgona?', 'Pacífico', 'Atlántico', 'Índico', 'Mar Caribe'],
-  ['¿Cuál es el planeta más grande del sistema solar?', 'Júpiter', 'Saturno', 'Neptuno', 'La Tierra'],
-  ['¿Cuál es el planeta más cercano al Sol?', 'Mercurio', 'Venus', 'Marte', 'La Tierra'],
-  ['¿Cuál es el océano más grande del mundo?', 'Pacífico', 'Atlántico', 'Índico', 'Ártico'],
-  ['¿Cuántos huesos tiene el cuerpo humano adulto?', '206', '186', '226', '312'],
-  ['¿Cuál es el símbolo químico del oro?', 'Au', 'Or', 'Ag', 'Go'],
-  ['¿Cuál es el símbolo químico del hierro?', 'Fe', 'Hi', 'Ir', 'H'],
-  ['¿Qué gas es el más abundante en el aire que respiramos?', 'Nitrógeno', 'Oxígeno', 'Dióxido de carbono', 'Hidrógeno'],
-  ['¿Qué metal es líquido a temperatura ambiente?', 'Mercurio', 'Plomo', 'Estaño', 'Aluminio'],
-  ['¿Quién escribió "Don Quijote de la Mancha"?', 'Miguel de Cervantes', 'Lope de Vega', 'Francisco de Quevedo', 'Garcilaso de la Vega'],
-  ['¿Quién pintó la Mona Lisa?', 'Leonardo da Vinci', 'Miguel Ángel', 'Rafael', 'Botticelli'],
-  ['¿En qué año llegó Cristóbal Colón a América?', '1492', '1498', '1500', '1519'],
-  ['¿Cuál es el país más grande de Sudamérica?', 'Brasil', 'Argentina', 'Perú', 'Colombia'],
-  ['¿Cuál es la capital de Perú?', 'Lima', 'Cusco', 'Arequipa', 'Quito'],
-  ['¿Cuál es la capital de Ecuador?', 'Quito', 'Guayaquil', 'Cuenca', 'Lima'],
-  ['¿Cuál es la capital de Australia?', 'Canberra', 'Sídney', 'Melbourne', 'Perth'],
-  ['¿Cuál es la capital de Canadá?', 'Ottawa', 'Toronto', 'Montreal', 'Vancouver'],
-  ['¿Cuál es el río más caudaloso del mundo?', 'Amazonas', 'Nilo', 'Misisipi', 'Yangtsé'],
-  ['¿Cuál es el animal terrestre más rápido?', 'El guepardo', 'El león', 'El antílope', 'El caballo'],
-  ['¿Cuál es el animal más grande que existe?', 'La ballena azul', 'El elefante africano', 'El tiburón ballena', 'La jirafa'],
-  ['¿Cuántos lados tiene un hexágono?', '6', '5', '7', '8'],
-  ['¿Cuántos minutos tiene un día?', '1.440', '1.240', '1.400', '2.400'],
-  ['¿Cuál es la fórmula química del agua?', 'H₂O', 'CO₂', 'O₂', 'H₂O₂'],
-  ['¿Qué país tiene forma de bota?', 'Italia', 'Grecia', 'Portugal', 'Chile'],
-  ['¿Cuál es la montaña más alta del mundo?', 'El Everest', 'El K2', 'El Aconcagua', 'El Kilimanjaro'],
-  ['¿Cuál es la montaña más alta de América?', 'El Aconcagua', 'El Chimborazo', 'El Denali', 'El Huascarán'],
-  ['¿Qué moneda usa Colombia?', 'El peso', 'El sol', 'El bolívar', 'El colón'],
-  ['¿Con qué países limita Colombia por tierra?', 'Venezuela, Brasil, Perú, Ecuador y Panamá', 'Venezuela, Brasil, Perú y Ecuador', 'Venezuela, Perú, Ecuador, Panamá y Bolivia', 'Brasil, Perú, Ecuador y Panamá'],
-  ['¿Qué océano baña la costa del Chocó?', 'Pacífico', 'Atlántico', 'Mar Caribe', 'Índico'],
-  ['¿En qué departamento está el Parque Tayrona?', 'Magdalena', 'La Guajira', 'Atlántico', 'Cesar'],
-  ['¿Qué ciudad es la capital del Valle del Cauca?', 'Cali', 'Palmira', 'Buenaventura', 'Tuluá'],
-];
-const triviaDe = rng => shuffle(TRIVIA, rng).slice(0, 5).map(q => ({ q: q[0], ok: q[1], ops: shuffle(q.slice(1), rng) }));
-function jTrivia(rng, reto) {
-  const qs = triviaDe(rng); let k = 0, pts = 0, aciertos = 0, t0, iv;
-  const sig = () => {
-    clearInterval(iv);
-    if (k >= qs.length) return pantallaFin('trivia', pts, ` · ${aciertos} de ${qs.length} correctas`, reto);
-    const q = qs[k]; t0 = Date.now();
-    J.innerHTML = `<div class="j-barra"><i id="tB" style="width:100%"></i></div><div class="j-hud"><span>Pregunta ${k + 1} de ${qs.length}</span><span>${pts} puntos</span></div>
-      <div class="tv-q">${esc(q.q)}</div><div class="tv-o">${q.ops.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join('')}</div>`;
-    iv = setInterval(() => { const f = Math.max(0, 1 - (Date.now() - t0) / 15000); if ($('#tB')) $('#tB').style.width = f * 100 + '%'; if (f <= 0) responde(-1); }, 100);
-    limpiar = () => clearInterval(iv);
-    J.querySelector('.tv-o').onclick = e => { const b = e.target.closest('button'); if (b) responde(+b.dataset.i); };
-  };
-  const responde = i => {
-    clearInterval(iv); const q = qs[k], bs = J.querySelectorAll('.tv-o button'); if (!bs.length || J.querySelector('.tv-o.listo')) return;
-    J.querySelector('.tv-o').classList.add('listo');
-    bs.forEach((b, j) => { if (q.ops[j] === q.ok) b.classList.add('bien'); else if (j === i) b.classList.add('mal'); });
-    if (i >= 0 && q.ops[i] === q.ok) { aciertos++; pts += 100 + Math.round(Math.max(0, 15000 - (Date.now() - t0)) / 150); }
-    k++; setTimeout(sig, 1300);
-  };
-  sig();
+setInterval(cargarSocial, 20 * 60e3);
+
+/* ---------- Encabezado: "Hoy." y la hora llevan a la pestaña Hoy ---------- */
+['.top .marca', '#tHora'].forEach(q => { const el = $(q); if (!el) return; el.setAttribute('role', 'button'); el.tabIndex = 0; el.style.cursor = 'pointer';
+  el.onclick = () => irTab('p-hoy'); el.onkeydown = e => { if (e.key === 'Enter') irTab('p-hoy'); }; });
+
+/* ---------- Chips con más opciones: degradado en el borde y un empujoncito la primera vez ---------- */
+function marcarDesliza(el) {
+  if (!el || el._desl) return; el._desl = 1;
+  const upd = () => { const max = el.scrollWidth - el.clientWidth; el.classList.toggle('f-izq', el.scrollLeft > 4); el.classList.toggle('f-der', el.scrollLeft < max - 4); };
+  el.addEventListener('scroll', upd, { passive: true }); new ResizeObserver(upd).observe(el); upd();
+  const k = 'nudge:' + (el.id || el.className);
+  const io = new IntersectionObserver(es => { if (!es[0].isIntersecting) return; io.disconnect();
+    if (sessionStorage.getItem(k) || el.scrollWidth - el.clientWidth < 30 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try { sessionStorage.setItem(k, 1); } catch {}
+    setTimeout(() => { if (el.scrollLeft > 4) return; el.scrollTo({ left: 56, behavior: 'smooth' }); setTimeout(() => el.scrollTo({ left: 0, behavior: 'smooth' }), 650); }, 900); });
+  io.observe(el);
 }
+new MutationObserver(() => $$('.cats').forEach(marcarDesliza)).observe($('#bloques'), { childList: true, subtree: true });
+$$('.cats').forEach(marcarDesliza);
 
 { const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 3 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
 { const cd = store.get('cacheDep', null); if (cd && cd.ligas) { depDatos = cd; pintarDeportes(); } }
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
-cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarRetoCard(); pintarResumen();
+cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial();
+if (tabActual === 'p-juegos') abrirJuegosTab();
 setInterval(cargarFinanzas, 60 * 60e3);
 setInterval(cargarClima, 30 * 60e3);
 setInterval(cargarNoticias, 15 * 60e3);
