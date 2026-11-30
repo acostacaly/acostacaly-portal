@@ -29,7 +29,7 @@ foreach (glob("$DIR/v3-*.json") ?: [] as $f) {
 }
 // --- Palabra del día: la palabra de la lista que más medios usaron en sus titulares ---
 $enLista = array_flip($LISTA);
-$GRAMA = array_flip(explode(' ', 'SOBRE DONDE ANTES NUNCA MUCHO MISMO IGUAL JUNTO CERCA LEJOS MAYOR MEJOR MENOR PARTE TOTAL HACER DECIR PODER PONER SALIR PASAR TOMAR SACAR CLARO LISTO MEDIO NUEVO BUENA EXTRA LOCAL GRUPO LUGAR FORMA TARDE NOCHE SERIE LUNES ENERO MARZO JUNIO JULIO'));
+$GRAMA = array_flip(explode(' ', 'SOBRE DONDE ANTES NUNCA MUCHO MISMO IGUAL JUNTO CERCA LEJOS MAYOR MEJOR MENOR PARTE TOTAL HACER DECIR PODER PONER SALIR PASAR TOMAR SACAR CLARO LISTO MEDIO NUEVO BUENA EXTRA LOCAL GRUPO LUGAR FORMA TARDE NOCHE SERIE LUNES ENERO MARZO JUNIO JULIO CINCO MITAD MUCHO TOTAL'));
 $COL = array_flip(['eltiempo','eltiempodep','semana','semanaeco','semanadep','espectador','caracoltv','caracolradio','colombiano','heraldo','elpaiscali','infobaecol','silla','orillas','valora','portafolio','larepublica','bluradio','pulzo','futbolred']);
 $hist = is_file("$DIR/juegos-hist.json") ? (json_decode(file_get_contents("$DIR/juegos-hist.json"), true) ?: []) : [];
 $prev = array_values(array_diff_key($hist, [$hoy => 1])); $cuenta = []; $ej = [];
@@ -49,7 +49,7 @@ $pal = $cuenta ? array_key_first($cuenta) : $LISTA[($n * 97) % count($LISTA)];
 $sig = function ($t) use ($VACIAS) { preg_match_all('/[a-záéíóúüñ]{4,}/u', mb_strtolower($t, 'UTF-8'), $m); return array_values(array_diff(array_unique(array_map('norm', $m[0])), array_keys($VACIAS))); };
 foreach ($items as $i => $it) $items[$i]['sig'] = $sig($it['title']);
 // importancia = cuántos otros titulares comparten al menos 2 palabras con este
-foreach ($items as $i => $a) { $c = 0; global $COL; foreach ($items as $j => $b) if ($i !== $j && $a['feed'] !== $b['feed'] && count(array_intersect($a['sig'], $b['sig'])) >= 2) $c++; $items[$i]['peso'] = $c + (empty($a['image']) ? 0 : 0.5) + (isset($COL[$a['feed']]) ? 2 : 0); }
+foreach ($items as $i => $a) { $c = 0; global $COL; foreach ($items as $j => $b) if ($i !== $j && $a['feed'] !== $b['feed'] && count(array_intersect($a['sig'], $b['sig'])) >= 2) $c++; $items[$i]['peso'] = $c + (empty($a['image']) ? 0 : 0.5) + (isset($COL[$a['feed']]) ? 4 : 0); }
 usort($items, fn($a, $b) => $b['peso'] <=> $a['peso']);
 // palabras candidatas: en minúscula en el titular original (evita nombres propios), 5+ letras
 $cand = function ($t) use ($VACIAS) {
