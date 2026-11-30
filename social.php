@@ -10,7 +10,7 @@ header('Cache-Control: public, max-age=300');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
-$CF = "$DIR/social-v1.json";
+$CF = "$DIR/social-v2.json";
 $debug = isset($_GET['debug']);
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
 
@@ -52,17 +52,14 @@ if ($r['g']) {
 
 // X (trends24): primera lista = última hora
 $x = []; $snip = '';
-if ($r['x']) {
-    $i = strpos($r['x'], 'trend-card__list');
-    if ($i !== false) {
-        $j = strpos($r['x'], '</ol>', $i); $blk = substr($r['x'], $i, ($j ?: $i + 12000) - $i); $snip = substr($blk, 0, 1500);
-        if (preg_match_all('/<li[^>]*>(.*?)<\/li>/s', $blk, $lis)) foreach ($lis[1] as $li) {
-            if (!preg_match('/<a[^>]*>(.*?)<\/a>/s', $li, $a)) continue;
-            $t = $txt($a[1]); if ($t === '') continue;
-            $n = preg_match('/data-count="(\d+)"/', $li, $m) ? (int) $m[1] : (preg_match('/tweet-count[^>]*>([^<]+)</', $li, $m2) ? $txt($m2[1]) : null);
-            $x[] = ['t' => $t, 'n' => $n];
-            if (count($x) >= 20) break;
-        }
+if ($r['x'] && preg_match('/<ol[^>]*class="?[^">]*trend-card__list[^>]*>(.*?)<\/ol>/s', $r['x'], $ol)) {
+    $snip = substr($ol[1], 0, 1200);
+    if (preg_match_all('/<li[^>]*>(.*?)<\/li>/s', $ol[1], $lis)) foreach ($lis[1] as $li) {
+        if (!preg_match('/<a[^>]*>(.*?)<\/a>/s', $li, $a)) continue;
+        $t = $txt($a[1]); if ($t === '' || mb_strlen($t) > 60) continue;
+        $n = preg_match('/data-count="(\d+)"/', $li, $m) ? (int) $m[1] : (preg_match('/tweet-count[^>]*>([^<]+)</', $li, $m2) ? $txt($m2[1]) : null);
+        $x[] = ['t' => $t, 'n' => $n];
+        if (count($x) >= 20) break;
     }
 }
 
