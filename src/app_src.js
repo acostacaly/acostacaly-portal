@@ -669,6 +669,14 @@ function imgNota(x, clase) {
 }
 const metaNota = (x, nuevo) => `<span class="fuente"><img alt="" src="${esc(favUrl(x.link))}" onerror="this.remove()">${esc(x.src)}</span>${x.date ? `<span>·</span><span class="hace">${esc(hace(x.date))}</span>` : ''}${nuevo ? '<i class="nuevo">Nuevo</i>' : ''}`;
 
+function otrosMedios(x) {
+  const g = grupoDe.get(x.link); if (!g) return '';
+  const vistos = new Set([x.src]), otros = g.items.filter(y => y.link !== x.link && !vistos.has(y.src) && vistos.add(y.src)).slice(0, 5);
+  if (!otros.length) return '';
+  otrosMedios.l = otros;
+  return `<div class="om"><div class="lbl"><span>Cómo lo cuentan otros medios</span><span class="faint">${plural(otros.length, 'medio')}</span></div>
+    ${otros.map((y, i) => `<button class="om-i" data-om="${i}"><span class="fuente"><img alt="" src="${esc(favUrl(y.link))}" onerror="this.remove()">${esc(y.src)}</span><b>${esc(y.title)}</b>${y.summary ? `<small>${esc(recorta(y.summary, 170))}</small>` : ''}</button>`).join('')}</div>`;
+}
 function abrirLector(x, lista, idx) {
   metrica('leer:' + (x.cat || 'otra'));
   abrirHoja(x.src, (c, el) => {
@@ -686,6 +694,7 @@ function abrirLector(x, lista, idx) {
           <button class="btn-lg ico wa" id="lWa" aria-label="Compartir por WhatsApp">${IC_WA}</button>
           <button class="btn-lg ico" id="lComp" aria-label="Compartir">${IC.compartir}</button></div>
         <div class="aviso">Resumen publicado por ${esc(x.src)}. La nota completa abre en su sitio.</div>
+        ${otrosMedios(x)}
         ${sig ? `<button class="sig" id="lSig"><span class="lbl">Siguiente · ${(i + 2)} de ${lista.length}</span>
           <span class="sig-c">${imgNota(sig, 'sig-i')}<span class="sig-t">${esc(sig.title)}</span></span></button>` : ''}
       </article>`;
@@ -693,6 +702,7 @@ function abrirLector(x, lista, idx) {
       $('#lWa').onclick = () => porWhatsApp(`${x.title}\n${x.link}`);
       $('#lComp').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: x.title, url: x.link }); return; } catch {} } copiar(x.link); };
       if (sig) $('#lSig').onclick = () => { pinta(sig, i + 1); c.scrollTop = 0; };
+      const om = otrosMedios.l || []; c.querySelectorAll('.om-i').forEach(b => b.onclick = () => { metrica('otros_medios'); const y = om[+b.dataset.om], k = lista ? lista.indexOf(y) : -1; pinta(y, k >= 0 ? k : i); c.scrollTop = 0; });
     };
     pinta(x, idx || 0);
   });
@@ -1287,27 +1297,36 @@ function porWhatsApp(texto) { metrica('compartir_wa'); window.open('https://wa.m
 
 // ---------- lo que todos están contando ----------
 const STOP = new Set('para como pero porque cuando donde desde hasta entre sobre tras ante contra este esta estos estas ese esa esos esas aquel otro otra otros otras todo toda todos todas cada mismo misma solo tambien ademas aunque segun mientras luego antes despues ahora hace tiene tienen tuvo habia haber sera seria puede pueden dijo dice dicen tras durante sera fueron estan esta estar sido siendo cual cuales quien quienes cuanto mucho mucha muchos muchas poco pocos menos mayor nueva nuevo nuevas nuevos primer primera ultimo ultima años anos dias horas semana millones parte caso casos video fotos asi esto eso alli aqui este'.split(' '));
-const fichas = t => new Set(sinTilde(t).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)));
+// Palabras de relleno en titulares (raíces de 6 letras): no sirven para saber si dos notas hablan de lo mismo.
+const raiz6 = w => w.length > 6 ? w.slice(0, 6) : w;
+const GEN = new Set('fecha hora horas partid result video videos canal vivo minuto ultima ultimo nuevo nueva nuevos polemi asegur afirma afirmo segun tras cuando donde porque sobre entre ademas colomb mundo pais dias anos millon quien quienes moment conozca revela revelo habla hablo dijo esto estos estas otra otro despue antes mientr durant contra hasta desde tiene tienen sera seran puede pueden hacer hecho caso casos parte gente'.split(' ').map(raiz6));
+const fichas = t => new Set(sinTilde(t || '').replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)).map(raiz6).filter(w => !GEN.has(w)));
+const MEDIOS_COL = new Set(['eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'larepublica', 'portafolio', 'valora', 'semanaeco', 'eltiempodep', 'eltdepfut', 'semanadep', 'tiempotec', 'tecnosfera', 'eltiemposalud', 'eltentret', 'eltcine', 'semgente']);
 let grupos = [], grupoDe = new Map();
 function agrupar() {
   grupos = []; grupoDe = new Map();
   const lim = Date.now() - 30 * 3600e3;
-  const notas = todasNotas.filter(x => x.title && x.date && x.date > lim).sort((a, b) => b.date - a.date);
+  const notas = todasNotas.filter(x => x.title && x.date && x.date > lim && x.cat !== 'social').sort((a, b) => b.date - a.date);
   for (const x of notas) {
-    const f = fichas(x.title); if (f.size < 2) continue;
+    // Se compara el titular y, como apoyo, el arranque del resumen (nombres, lugares, cifras).
+    const ft = fichas(x.title); if (ft.size < 2) continue;
+    const fa = new Set([...ft, ...fichas((x.summary || '').slice(0, 180))]);
     let mejor = null, mj = 0;
     for (const g of grupos) {
-      let c = 0; f.forEach(w => { if (g.f.has(w)) c++; });
-      const j = c / Math.min(f.size, g.f0);
-      if (c >= 2 && j >= 0.45 && j > mj) { mj = j; mejor = g; }
+      let st = 0, so = 0; ft.forEach(w => { if (g.ft.has(w)) st++; }); fa.forEach(w => { if (g.fa.has(w)) so++; });
+      const j1 = st / Math.min(ft.size, g.ft.size), j2 = so / Math.min(fa.size, g.fa.size);
+      const p = st >= 2 && j1 >= 0.4 ? j1 : st >= 1 && so >= 5 && j2 >= 0.35 ? j2 * 0.9 : 0;
+      if (p > mj) { mj = p; mejor = g; }
     }
     if (mejor) { mejor.items.push(x); mejor.src.add(x.src); grupoDe.set(x.link, mejor); }
-    else { const g = { f, f0: f.size, items: [x], src: new Set([x.src]) }; grupos.push(g); grupoDe.set(x.link, g); }
+    else { const g = { ft, fa, items: [x], src: new Set([x.src]) }; grupos.push(g); grupoDe.set(x.link, g); }
   }
 }
+const esCol = g => { const c = g.items.filter(x => MEDIOS_COL.has(x.feed)).length; return c >= 2 && c * 2 >= g.items.length; };
 function masContado() {
-  // Siempre hasta 5 historias: primero las que cuentan 3 o más medios, y se completa con las de 2.
-  return grupos.filter(g => g.src.size >= 2).sort((a, b) => b.src.size - a.src.size || b.items.length - a.items.length || b.items[0].date - a.items[0].date).slice(0, 5);
+  // Hasta 5 historias contadas por 2 o más medios; las colombianas suben un puesto de ventaja.
+  const p = g => g.src.size + (esCol(g) ? 1.5 : 0);
+  return grupos.filter(g => g.src.size >= 2).sort((a, b) => p(b) - p(a) || b.items.length - a.items.length || b.items[0].date - a.items[0].date).slice(0, 5);
 }
 function pintarMasContado() {
   const el = $('#nMas'); if (!el) return;
