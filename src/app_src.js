@@ -60,7 +60,6 @@ const FEEDS = {
   genbeta:       { n: 'Genbeta',          u: 'https://www.genbeta.com/feedburner.xml' },
   tiempotec:     { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/tecnosfera_novedades-tecnologia.xml' },
   xatakaredes:   { n: 'Xataka',           u: 'https://www.xataka.com/tag/redes-sociales/rss2.xml' },
-  infobaetend:   { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml' },
   pubentre:      { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml' },
   infovir:       { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml' },
 };
@@ -77,7 +76,7 @@ const CATS = [
   { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
   { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco'] },
   { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
-  { id: 'social',      n: 'Redes',       f: ['pubentre', 'infovir', 'infobaetend', 'xatakaredes'], oculta: true },
+  { id: 'social',      n: 'Redes',       f: ['pubentre', 'infovir', 'xatakaredes'], oculta: true },
 ];
 const MONEDAS = ['usd','eur','cop','mxn','brl','ars','clp','pen','uyu','pyg','bob','crc','gtq','dop','pab','cad','gbp','chf','jpy','cny','krw','inr','aud','nzd','sek','nok','dkk','pln','try','zar','aed','sar','ils','hkd','sgd','thb'];
 /*@@CIUDADES@@*/
@@ -467,9 +466,14 @@ function itemsCat(id) {
     const base = vis.flatMap(c => deCat(c.id).filter(x => x.image && x.cat === c.id).map(x => ({ ...x, cat: c.id })));
     const imp = base.slice().sort((a, b) => peso(b) - peso(a)).filter(x => { const k = x.cat; porCat[k] = (porCat[k] || 0) + 1; return porCat[k] <= (k === 'colombia' || k === 'mundo' ? 5 : 2); });
     const rec = base.slice().sort((a, b) => (b.date || 0) - (a.date || 0));
-    for (let i = 0; out.length < 30 && (i < imp.length || i < rec.length); i++) {
-      const a = imp[i]; if (a) { const g = grupoDe.get(a.link); add({ ...a, _tag: g && g.src.size >= 3 ? `En ${g.src.size} medios` : '' }); }
-      const b = rec[i]; if (b && out.length < 30) add({ ...b, _tag: Date.now() - (b.date || 0) < 3 * 36e5 ? 'Lo último' : '' });
+    // Ningún medio acapara la portada: máximo 3 tarjetas por medio
+    const porSrc = {}, cupo = x => (porSrc[x.src] || 0) < 3, suma = x => { porSrc[x.src] = (porSrc[x.src] || 0) + 1; };
+    let ia = 0, ib = 0;
+    while (out.length < 30 && (ia < imp.length || ib < rec.length)) {
+      while (ia < imp.length && !cupo(imp[ia])) ia++;
+      const a = imp[ia++]; if (a) { const n0 = out.length, g = grupoDe.get(a.link); add({ ...a, _tag: g && g.src.size >= 3 ? `En ${g.src.size} medios` : '' }); if (out.length > n0) suma(a); }
+      while (ib < rec.length && !cupo(rec[ib])) ib++;
+      const b = rec[ib++]; if (b && out.length < 30) { const n0 = out.length; add({ ...b, _tag: Date.now() - (b.date || 0) < 3 * 36e5 ? 'Lo último' : '' }); if (out.length > n0) suma(b); }
     }
     return out;
   } else deCat(id).forEach(x => add({ ...x, cat: id }));
