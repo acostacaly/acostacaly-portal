@@ -265,6 +265,39 @@ function calcPrestamo() {
   $('#crTab').innerHTML = `<table class="tabla"><thead><tr><th>Año</th><th>Intereses</th><th>Abono a capital</th><th>Saldo</th></tr></thead><tbody>${anos.map((a, k) => a ? `<tr><td><b>${k}</b></td><td>$${nf(a.int, 0)}</td><td>$${nf(a.ab, 0)}</td><td>$${nf(a.s, 0)}</td></tr>` : '').join('')}</tbody></table>`;
 }
 
+// --- 4 por mil (GMF) ---
+const UVT = { 2025: 49799, 2026: 52374 };
+const gmf = store.get('gmf', { m: 'cobro', v: '1000000', ex: false, ya: '0' });
+H.gmf = () => {
+  const y = new Date().getFullYear(), yU = UVT[y] ? y : Math.max(...Object.keys(UVT).map(Number)), tope = 350 * UVT[yU];
+  $('#herr').innerHTML = `
+    <div class="seg" id="gmSeg"><button data-m="cobro" class="${gmf.m === 'cobro' ? 'on' : ''}">¿Cuánto me cobran?</button><button data-m="max" class="${gmf.m === 'max' ? 'on' : ''}">¿Cuánto puedo sacar?</button></div>
+    <div class="fila"><label>${gmf.m === 'cobro' ? 'Valor del retiro o transferencia' : 'Saldo disponible'}<input class="campo mono" id="gmV" inputmode="decimal" value="${esc(gmf.v)}" style="width:180px"></label></div>
+    <label class="chk"><input type="checkbox" id="gmEx" ${gmf.ex ? 'checked' : ''}> Sale de mi cuenta marcada como exenta</label>
+    <div class="fila" id="gmYaF"${gmf.ex ? '' : ' hidden'}><label>Lo que ya moviste este mes desde esa cuenta<input class="campo mono" id="gmYa" inputmode="decimal" value="${esc(gmf.ya)}" style="width:180px"></label></div>
+    <div class="res" id="gmRes"></div>
+    <div class="leyenda-c">El GMF es de $4 por cada $1.000 que salen de tu cuenta (0,4 %). Una cuenta marcada como exenta no paga hasta 350 UVT al mes: <b>$${nf(tope, 0)}</b> en ${yU}${yU !== y ? ' (cuando la DIAN fije la UVT de ' + y + ' se actualiza)' : ''}. Entre cuentas del mismo titular en el mismo banco no se cobra.</div>`;
+  $('#gmSeg').onclick = e => { const b = e.target.closest('button'); if (b) { gmf.m = b.dataset.m; store.set('gmf', gmf); H.gmf(); } };
+  $('#gmEx').onchange = e => { gmf.ex = e.target.checked; $('#gmYaF').hidden = !gmf.ex; calcGmf(tope); };
+  $$('#gmV, #gmYa').forEach(i => i.addEventListener('input', () => calcGmf(tope)));
+  calcGmf(tope);
+};
+function calcGmf(tope) {
+  gmf.v = $('#gmV').value; gmf.ya = $('#gmYa').value; store.set('gmf', gmf);
+  const v = parseMonto(gmf.v), libre = gmf.ex ? Math.max(0, tope - parseMonto(gmf.ya)) : 0, o = $('#gmRes');
+  if (!v) { o.innerHTML = '<div class="det" style="margin:0">Escribe un valor.</div>'; return; }
+  if (gmf.m === 'cobro') {
+    const grav = Math.max(0, v - libre), imp = grav * 0.004;
+    o.innerHTML = `<div class="big">$${nf(imp, 0)}<small>de 4 por mil</small></div>
+      <div class="det">Salen de tu cuenta <b>$${nf(v + imp, 0)}</b> en total.${gmf.ex ? (grav ? ` De ese movimiento, <b>$${nf(Math.min(v, libre), 0)}</b> quedan exentos y <b>$${nf(grav, 0)}</b> pagan el impuesto.` : ' Todo el movimiento queda dentro de tu exención del mes.') : ''}</div>`;
+  } else {
+    // saldo = x + 0,004·(x − libre) cuando x supera lo exento
+    const x = v <= libre ? v : (v + 0.004 * libre) / 1.004;
+    o.innerHTML = `<div class="big">$${nf(Math.floor(x), 0)}<small>puedes sacar</small></div>
+      <div class="det">Con un saldo de $${nf(v, 0)}, el 4 por mil sería de <b>$${nf(v - Math.floor(x), 0)}</b>.</div>`;
+  }
+}
+
 // --- Unidades ---
 const UNI = {
   longitud: { n: 'Longitud', u: { mm: ['milímetros', 0.001], cm: ['centímetros', 0.01], m: ['metros', 1], km: ['kilómetros', 1000], in: ['pulgadas', 0.0254], ft: ['pies', 0.3048], yd: ['yardas', 0.9144], mi: ['millas', 1609.344] } },
@@ -351,6 +384,7 @@ function abrirSalud() {
   });
 }
 function abrirCalcSalud(id) {
+  metrica('salud:' + id);
   abrirHoja(SALUD[id].t, c => { c.innerHTML = '<div class="herr" id="sx"></div>'; CS[id](c.querySelector('#sx')); });
 }
 const CS = {};
@@ -546,13 +580,14 @@ const HERR_INFO = {
   habiles: { t: 'Días hábiles', d: 'Plazos con los festivos de Colombia', c: '#4cc3ff', ic: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 14.5l2 2 4-4"/>' },
   monedas: { t: 'Monedas', d: 'Convierte y compara 38 monedas', c: '#ffc857', ic: '<circle cx="9" cy="9" r="5.5"/><path d="M14.5 9.6a5.5 5.5 0 1 1-5 5"/>' },
   iva: { t: 'IVA y porcentajes', d: 'Base, impuesto y variaciones', c: '#ffc857', ic: '<path d="M6 18L18 6"/><circle cx="7.5" cy="7.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/>' },
+  gmf: { t: '4 por mil', d: 'GMF de retiros y transferencias', c: '#ffc857', ic: '<path d="M4 7h16v10H4z"/><path d="M8 12h.01M16 12h.01"/><circle cx="12" cy="12" r="2.2"/><path d="M14.5 4.5l-5 15"/>' },
   prestamo: { t: 'Crédito', d: 'Cuota mensual e intereses', c: '#ffc857', ic: '<rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/>' },
   unidades: { t: 'Unidades', d: 'Longitud, peso, temperatura y más', c: '#b89cff', ic: '<path d="M4 16l12-12 4 4-12 12z"/><path d="M8 12l1.5 1.5M10.5 9.5L12 11M13 7l1.5 1.5"/>' },
-  clave: { t: 'Contraseña segura', d: 'Generada en tu navegador', c: '#b89cff', ic: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' },
+  clave: { t: 'Generador de contraseñas', d: 'Seguras y creadas en tu navegador', c: '#b89cff', ic: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' },
   qr: { t: 'Código QR', d: 'Para enlaces, WhatsApp o wifi', c: '#b89cff', ic: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>' },
   ajustes: { t: 'Ajustes', d: 'Tema, ciudad del clima e instalar', c: '#a3aec2', ic: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>' },
 };
-const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
+const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'gmf', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
 function abrirMas() {
   abrirHoja('Más', c => {
     c.innerHTML = GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t"${g === 'Bienestar' ? ' style="margin-top:2px"' : ''}>${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
@@ -561,6 +596,7 @@ function abrirMas() {
   });
 }
 function abrirHerr(id) {
+  metrica('herr:' + id);
   if (id === 'salud') return abrirSalud();
   abrirHoja(HERR_INFO[id].t, c => {
     c.innerHTML = '<div id="masC"><div class="herr" id="herr"></div></div>';

@@ -720,6 +720,51 @@ body{background:#04070d}
 .hr .t{font-family:var(--mono);font-size:15px;grid-row:1/3;grid-column:2;align-self:center}
 .hr .o{font-family:var(--mono);font-size:10.5px;color:var(--faint);padding-left:14px}
 #hRel .lbl{display:flex;justify-content:space-between;align-items:center}
+
+/* =========================================================
+   v8 · pestañas, menú abajo en celular, legibilidad, clima por capitales
+   ========================================================= */
+.tabs .bloques{scroll-snap-type:none}
+.tabs .pag{display:none;min-height:0;scroll-snap-align:none;scroll-snap-stop:normal}
+.tabs .pag.vis{display:flex}
+.tabs .pag.vis~.pag.vis{padding-top:6px}
+.tabs .dep-cont{max-height:none;overflow:visible}
+.tabs .bloques{padding-bottom:10px}
+@media (max-width:819px){
+  .app .top{order:0}.app .bloques{order:1}.app .cinta{order:2;margin-bottom:0}
+  .app .menu{order:3;border-bottom:0;border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--solid) 84%,transparent);backdrop-filter:var(--vidrio);-webkit-backdrop-filter:var(--vidrio)}
+  .menu button{padding:6px 2px 5px}
+}
+/* legibilidad: menos mayúsculas diminutas, más contraste */
+:root{--faint:#7a879f}
+[data-theme=light]{--faint:#6f7b91}
+.cardx .lbl,.sec-t,.pt-dia,.esc-t,.sig .lbl,.tl-sec h4{font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.01em;text-transform:none;color:var(--muted)}
+.p-tit .s{font-family:var(--sans);font-size:12px;letter-spacing:0;text-transform:none;color:var(--muted)}
+.btn{font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:0;text-transform:none}
+.tabla th{font-family:var(--sans);font-size:11.5px;letter-spacing:0;text-transform:none;color:var(--muted)}
+.dia .n{font-family:var(--sans);font-size:12px;letter-spacing:0;text-transform:none}
+.leyenda-c,.fuente-of{font-size:12px}
+/* halo solo en la tarjeta activa del mazo y el reto del día */
+.cardx::after,.tasa::after,.graf::after,.lista-min::after,.efe::after,.jc::after,.tg::after{content:none}
+/* clima: capitales */
+.t-clima.rota span{animation:rotaIn .5s ease}
+@keyframes rotaIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin-top:8px}
+.cap{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;background:var(--card2);border-radius:12px;padding:8px 10px}
+.cap svg{width:24px;height:24px;color:var(--accent);grid-row:1/3}
+.cap .n{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap b{font-family:var(--mono);font-size:17px;font-weight:500;line-height:1.1}
+.cap small{grid-column:1/3;font-family:var(--mono);font-size:10.5px;color:var(--faint);margin-top:2px}
+/* conversor: ✕ en cada casilla */
+.fm{position:relative}
+.fm-x{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:17px;line-height:1;color:var(--muted);background:var(--card2);margin-left:6px}
+.fm-x:hover{color:var(--a2)}
+.fm:has(input:placeholder-shown) .fm-x{visibility:hidden}
+/* deportes: grupos Colombia / Sudamérica / Europa */
+.pt-grupo h4{font-size:13px;font-weight:700;margin:14px 0 2px;display:flex;align-items:center;gap:8px}
+.pt-grupo h4::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--a1)}
+.pt-grupo:first-child h4{margin-top:4px}
+.cinta[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -736,8 +781,8 @@ body{background:#04070d}
 
   <nav class="menu" id="menu" aria-label="Secciones">
     <button data-ir="p-noticias" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V19a1 1 0 0 0 2 0V9h.5A1.5 1.5 0 0 1 21 10.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Noticias</span></button>
-    <button data-ir="p-deportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/><path d="M12 3.5v4.1M15.6 10.2l4-1.3M14.2 14.4l2.4 3.6M9.8 14.4l-2.4 3.6M8.4 10.2l-4-1.3"/></svg><span>Deportes</span></button>
     <button data-ir="p-finanzas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 17.5l5-5 4 3.5 7.5-8"/><path d="M15.5 8h4.5v4.5"/></svg><span>Finanzas</span></button>
+    <button data-ir="p-deportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.6l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/><path d="M12 3.5v4.1M15.6 10.2l4-1.3M14.2 14.4l2.4 3.6M9.8 14.4l-2.4 3.6M8.4 10.2l-4-1.3"/></svg><span>Deportes</span></button>
     <button data-ir="p-hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><circle cx="12" cy="15" r="1.6" fill="currentColor"/></svg><span>Hoy</span></button>
     <button data-ir="p-juegos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8h10a4 4 0 0 1 4 4v1.5a3.5 3.5 0 0 1-6.3 2.1L13.5 14h-3l-1.2 1.6A3.5 3.5 0 0 1 3 13.5V12a4 4 0 0 1 4-4z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="16" cy="11" r=".9" fill="currentColor"/><circle cx="17.5" cy="13" r=".9" fill="currentColor"/></svg><span>Juegos</span></button>
     <button data-mas="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg><span>Más</span></button>
@@ -764,7 +809,7 @@ body{background:#04070d}
       <div class="p-tit"><h2>Deportes</h2><span class="s" id="dAct">Fútbol</span></div>
       <div class="cats" id="dLigas"></div>
       <div class="dep-panel cardx">
-        <div class="dep-top"><div class="seg" id="dVista"><button data-v="res">Resultados</button><button data-v="prox">Próximos</button><button data-v="tabla">Tabla</button></div></div>
+        <div class="dep-top"><div class="seg" id="dVista"><button data-v="prox">Próximos partidos</button><button data-v="res">Resultados recientes</button><button data-v="tabla">Tabla</button></div></div>
         <div id="dPartidos" class="dep-cont"><span class="skel" style="height:180px"></span></div>
       </div>
       <div class="p-tit sub"><h2>Noticias deportivas</h2><div class="seg" id="dNotSeg"><button data-n="nac" class="on">Nacional</button><button data-n="int">Internacional</button></div></div>
@@ -785,9 +830,9 @@ body{background:#04070d}
         <div class="tasa"><span class="skel" style="height:44px"></span></div><div class="tasa"><span class="skel" style="height:44px"></span></div><div class="tasa"><span class="skel" style="height:44px"></span></div>
       </div>
       <div class="conv" id="conv">
-        <label class="fm" data-m="usd"><span class="sim">US$</span><span class="cod"><b>USD</b><small>Dólar</small></span><input inputmode="decimal" autocomplete="off" aria-label="Dólares"></label>
-        <label class="fm" data-m="eur"><span class="sim">€</span><span class="cod"><b>EUR</b><small>Euro</small></span><input inputmode="decimal" autocomplete="off" aria-label="Euros"></label>
-        <label class="fm" data-m="cop"><span class="sim">$</span><span class="cod"><b>COP</b><small>Peso colombiano</small></span><input inputmode="decimal" autocomplete="off" aria-label="Pesos colombianos"></label>
+        <label class="fm" data-m="usd"><span class="sim">US$</span><span class="cod"><b>USD</b><small>Dólar</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Dólares"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
+        <label class="fm" data-m="eur"><span class="sim">€</span><span class="cod"><b>EUR</b><small>Euro</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Euros"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
+        <label class="fm" data-m="cop"><span class="sim">$</span><span class="cod"><b>COP</b><small>Peso colombiano</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Pesos colombianos"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
       </div>
       <div class="conv-pie"><div class="conv-nota" id="convNota">Escribe un monto en cualquier moneda.</div><button class="limpiar" id="convLimpiar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Limpiar</button></div>
       <div class="fuente-of">Fuentes oficiales: TRM certificada por la <a href="https://www.datos.gov.co/Econom-a-y-Finanzas/Tasa-de-Cambio-Representativa-del-Mercado-TRM/32sa-8pi3" target="_blank" rel="noopener">Superintendencia Financiera</a> · EUR/USD de referencia del <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Banco Central Europeo</a>.</div>
@@ -830,7 +875,6 @@ body{background:#04070d}
       <div class="p-tit"><h2>Juegos</h2><span class="s">Entrena el cerebro</span></div>
       <div class="reto" id="retoCard"></div>
       <div class="jgrid" id="jgrid"></div>
-      <div class="pronto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>Pronto podrás iniciar sesión con Google para guardar tu historial y tus récords en todos tus dispositivos.</span></div>
     </section>
 
   </main>
@@ -867,7 +911,7 @@ body{background:#04070d}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=7" defer onerror="__reparar()"></script>
+<script src="app.js?v=8" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

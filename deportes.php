@@ -22,7 +22,7 @@ $LIGAS = [
     'ger.1'                 => 'Bundesliga',
 ];
 // La Selección se arma filtrando a Colombia en estas competiciones
-$SELECCION = ['fifa.friendly' => 'Amistoso', 'fifa.worldq.conmebol' => 'Eliminatorias', 'conmebol.america' => 'Copa América', 'fifa.world' => 'Mundial'];
+$SELECCION = []; // v8: la Selección se quitó de la app
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 

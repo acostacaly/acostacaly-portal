@@ -146,47 +146,51 @@ addEventListener('popstate', () => { if (hojas.length) quitarHoja(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && hojas.length) history.back(); });
 
 /* =========================================================
+   MÉTRICAS PROPIAS (sin cookies; todo agregado en m.php)
+   ========================================================= */
+const MET = { id: store.get('mid', null), q: [], t0: performance.now() };
+if (!MET.id) { MET.id = Math.random().toString(36).slice(2, 12); store.set('mid', MET.id); store.set('mid0', ymd(new Date())); }
+function metrica(ev, v) { MET.q.push(v === undefined ? ev : [ev, Math.round(v)]); if (MET.q.length >= 40) enviarMet(); }
+function enviarMet() {
+  if (!MET.q.length || !location.protocol.startsWith('http')) return;
+  const body = JSON.stringify({ id: MET.id, d0: store.get('mid0', ''), ev: MET.q.splice(0) });
+  try { if (!navigator.sendBeacon || !navigator.sendBeacon('m.php', new Blob([body], { type: 'text/plain' }))) fetch('m.php', { method: 'POST', body, keepalive: true }).catch(() => {}); } catch {}
+}
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviarMet(); });
+setInterval(enviarMet, 30e3);
+addEventListener('error', () => metrica('error_js'));
+addEventListener('appinstalled', () => metrica('instalada'));
+metrica('visita'); if (matchMedia('(display-mode: standalone)').matches) metrica('modo_app');
+
+/* =========================================================
    MENÚ Y PÁGINAS
    ========================================================= */
 const scroller = $('#bloques');
+document.documentElement.classList.add('tabs');
+const TAB_HASH = { 'p-noticias': 'noticias', 'p-finanzas': 'finanzas', 'p-deportes': 'deportes', 'p-hoy': 'hoy', 'p-juegos': 'juegos' };
+let tabActual = '';
+function irTab(id, sub) {
+  if (!TAB_HASH[id]) id = 'p-noticias';
+  const cambio = id !== tabActual; tabActual = id;
+  if (cambio) {
+    $$('.pag').forEach(p => p.classList.toggle('vis', p.dataset.menu === id));
+    $$('#menu button[data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === id));
+    scroller.scrollTop = 0;
+    try { history.replaceState(history.state, '', id === 'p-noticias' ? location.pathname + location.search : '#' + TAB_HASH[id]); } catch {}
+    metrica('tab:' + TAB_HASH[id]);
+    document.dispatchEvent(new CustomEvent('tab', { detail: id }));
+  }
+  const p = sub && document.getElementById(sub);
+  if (p && p.dataset.menu === id && p !== $('.pag.vis')) requestAnimationFrame(() => scroller.scrollTo({ top: scroller.scrollTop + p.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6, behavior: 'smooth' }));
+}
+function irA(p) { irTab(p.dataset.menu, p.id); }
 $('#menu').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mas) return abrirMas();
-  irA(document.getElementById(b.dataset.ir));
+  if (b.dataset.ir === tabActual) { scroller.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  irTab(b.dataset.ir);
 });
-const relTop = p => p.offsetTop - $('#p-noticias').offsetTop;
-function irA(p) { scroller.scrollTo({ top: relTop(p), behavior: 'smooth' }); }
-function pagActual() { const pags = $$('.pag'), y = scroller.scrollTop; let i = 0; pags.forEach((p, k) => { if (relTop(p) <= y + 6) i = k; }); return { pags, i, y }; }
-// Rueda del mouse: un gesto = un bloque (si el bloque cabe en pantalla)
-let ruedaBloq = 0;
-scroller.addEventListener('wheel', e => {
-  if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 2) return;
-  const { pags, i, y } = pagActual(), p = pags[i], H = scroller.clientHeight, ini = relTop(p), fin = ini + p.offsetHeight;
-  if (e.deltaY > 0 && y + H < fin - 4) return;          // el bloque es más alto que la pantalla: deja bajar dentro
-  if (e.deltaY < 0 && y > ini + 4) return;              // deja subir dentro del bloque
-  e.preventDefault();
-  if (Date.now() < ruedaBloq) return;
-  const dest = e.deltaY > 0 ? pags[i + 1] : pags[i - 1];
-  if (!dest) return;
-  ruedaBloq = Date.now() + 650;
-  scroller.scrollTo({ top: e.deltaY > 0 ? relTop(dest) : Math.max(0, relTop(dest) + dest.offsetHeight - H), behavior: 'smooth' });
-}, { passive: false });
-const obs = new IntersectionObserver(ents => {
-  ents.forEach(en => {
-    if (en.isIntersecting && en.intersectionRatio > 0.55) {
-      const m = en.target.dataset.menu;
-      $$('#menu button[data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === m));
-    }
-  });
-}, { root: scroller, threshold: [0.55, 0.8] });
-$$('.pag').forEach(p => obs.observe(p));
-// teclado en escritorio: flechas/AvPág saltan de página
-addEventListener('keydown', e => {
-  if (hojas.length || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-  const { pags, i } = pagActual();
-  if (['ArrowDown', 'PageDown'].includes(e.key) && pags[i + 1]) { e.preventDefault(); irA(pags[i + 1]); }
-  if (['ArrowUp', 'PageUp'].includes(e.key) && i > 0) { e.preventDefault(); irA(pags[i - 1]); }
-});
+{ const h = location.hash.slice(1), id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h); irTab(id || 'p-noticias'); }
 
 /* ---------- tema / instalar ---------- */
 function ponerTema(t) { document.documentElement.dataset.theme = t; store.set('tema', t); $('meta[name=theme-color]').content = t === 'dark' ? '#0e0e0c' : '#f4f2ec'; }
@@ -280,14 +284,32 @@ function pintarCal() {
    ========================================================= */
 /*@@ICO@@*/
 let ciudad = store.get('ciudad', null), climaUlt = null;
+const CAPITALES = [['Bogotá', 4.711, -74.072], ['Medellín', 6.244, -75.581], ['Cali', 3.452, -76.532], ['Barranquilla', 10.964, -74.796], ['Cartagena', 10.391, -75.479], ['Bucaramanga', 7.119, -73.122],
+  ['Cúcuta', 7.893, -72.507], ['Pereira', 4.813, -75.696], ['Manizales', 5.07, -75.513], ['Armenia', 4.534, -75.681], ['Santa Marta', 11.241, -74.199], ['Villavicencio', 4.142, -73.627]];
+let capsT = null, capsI = 0;
+async function climaCapitales() {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${CAPITALES.map(c => c[1]).join(',')}&longitude=${CAPITALES.map(c => c[2]).join(',')}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&timezone=America%2FBogota&forecast_days=1`;
+  const j = await datos('clima:capitales', url, 30);
+  return (Array.isArray(j) ? j : [j]).map((r, i) => { const [d, ic0] = WMO(r.current.weather_code); return { n: CAPITALES[i][0], t: Math.round(r.current.temperature_2m), mx: Math.round(r.daily.temperature_2m_max[0]), mn: Math.round(r.daily.temperature_2m_min[0]), d, ic: !r.current.is_day && ic0 === 'sol' ? 'luna' : ic0 }; });
+}
 async function cargarClima() {
   const chip = $('#tClima');
+  clearInterval(capsT);
   if (!ciudad) {
-    chip.innerHTML = `${ICO.parcial}<span>Tu ciudad</span>`;
-    $('#hClima').innerHTML = `<div class="lbl"><span>Clima</span></div><div class="fest-n" style="font-size:22px">¿Dónde estás?</div>
-      <p class="muted" style="font-size:13.5px;margin-top:6px">Activa tu ubicación o escribe tu ciudad para ver el clima y el pronóstico.</p>
-      <div class="pie" style="margin-top:12px"><button class="btn pri" id="clGeo">Usar mi ubicación</button><button class="btn" id="clBus">Buscar ciudad</button></div>`;
-    $('#clGeo').onclick = () => pedirUbicacion(); $('#clBus').onclick = abrirCiudad;
+    let caps = null; try { caps = await climaCapitales(); } catch {}
+    if (caps && !ciudad) {
+      const rota = () => { const c = caps[capsI++ % caps.length]; chip.innerHTML = `${ICO[c.ic]}<span>${c.t}° · ${esc(c.n)}</span>`; chip.classList.remove('rota'); void chip.offsetWidth; chip.classList.add('rota'); };
+      rota(); capsT = setInterval(rota, 4500);
+      $('#hClima').innerHTML = `<div class="lbl"><span>Clima en las capitales</span><span class="faint" style="font-size:11.5px">ahora · máx/mín</span></div>
+        <div class="caps">${caps.map(c => `<div class="cap" title="${esc(c.d)}">${ICO[c.ic]}<span class="n">${esc(c.n)}</span><b>${c.t}°</b><small>${c.mx}°/${c.mn}°</small></div>`).join('')}</div>
+        <div class="pie" style="margin-top:14px"><button class="btn pri" id="clGeo">Agregar mi ubicación</button><button class="btn" id="clBus">Buscar mi ciudad</button></div>`;
+    } else {
+      chip.innerHTML = `${ICO.parcial}<span>Clima</span>`;
+      $('#hClima').innerHTML = `<div class="lbl"><span>Clima</span></div><p class="muted" style="font-size:13.5px">Agrega tu ubicación para ver el clima y el pronóstico.</p>
+        <div class="pie" style="margin-top:12px"><button class="btn pri" id="clGeo">Agregar mi ubicación</button><button class="btn" id="clBus">Buscar mi ciudad</button></div>`;
+    }
+    $('#clGeo').onclick = () => { $('#clGeo').textContent = 'Buscando tu ubicación…'; pedirUbicacion(ok => { if (!ok && $('#clGeo')) $('#clGeo').textContent = 'Agregar mi ubicación'; }); };
+    $('#clBus').onclick = abrirCiudad;
     pintarCielo(); pintarCinta(); return;
   }
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${ciudad.lat}&longitude=${ciudad.lon}` +
@@ -311,7 +333,7 @@ async function cargarClima() {
   }
   pintarCinta();
 }
-$('#tClima').onclick = () => { if (!ciudad) return abrirCiudad(); irA($('#p-hoy')); };
+$('#tClima').onclick = () => { irTab('p-hoy'); requestAnimationFrame(() => $('#hClima').scrollIntoView({ block: 'center', behavior: 'smooth' })); };
 const h12 = s => { if (!s) return '—'; const [H, M] = s.split(':').map(Number); return `${H % 12 || 12}:${pad(M)} ${H < 12 ? 'a. m.' : 'p. m.'}`; };
 function faseLunar(d = new Date()) {
   const SIN = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
@@ -331,7 +353,7 @@ function pintarCielo(sale, pone) {
   const l = faseLunar();
   el.innerHTML = `${svgLuna(l.p)}<div><b>${l.nombre}</b> · ${Math.round(l.ilum * 100)} %${solUlt ? `<br>Sol: sale ${h12(solUlt[0])} · se oculta ${h12(solUlt[1])}` : ''}</div>`;
 }
-function elegirCiudad(c) { ciudad = c; store.set('ciudad', c); cargarClima(); }
+function elegirCiudad(c) { ciudad = c; if (c) store.set('ciudad', c); else store.del('ciudad'); metrica(c ? 'clima_ciudad' : 'clima_capitales'); cargarClima(); }
 function pedirUbicacion(alTerminar) {
   if (!navigator.geolocation) { toast('Tu navegador no permite ubicación'); alTerminar && alTerminar(false); return; }
   navigator.geolocation.getCurrentPosition(async pos => {
@@ -344,7 +366,8 @@ function pedirUbicacion(alTerminar) {
 function abrirCiudad() {
   abrirHoja('Tu ciudad', c => {
     c.innerHTML = `<input class="campo" id="ciuIn" placeholder="Escribe tu ciudad…" autocomplete="off" style="width:100%">
-      <button class="btn-lg" id="ciuGeo" style="margin-top:10px">Usar mi ubicación</button><div id="ciuRes" style="margin-top:8px"></div>`;
+      <button class="btn-lg" id="ciuGeo" style="margin-top:10px">Usar mi ubicación</button>${ciudad ? '<button class="sec" id="ciuCaps" style="margin-top:6px;width:100%">Volver al clima de las capitales</button>' : ''}<div id="ciuRes" style="margin-top:8px"></div>`;
+    if ($('#ciuCaps')) $('#ciuCaps').onclick = () => { elegirCiudad(null); history.back(); };
     let t, lista = [];
     const inp = $('#ciuIn'); setTimeout(() => inp.focus(), 350);
     inp.oninput = () => { clearTimeout(t); const q = inp.value.trim(); if (q.length < 2) { $('#ciuRes').innerHTML = ''; return; }
@@ -375,10 +398,15 @@ function normaliza(feed, x) {
   return { title: x.title, link: x.link, image: /^https?:/.test(x.image || '') ? x.image : '', summary: x.summary || '', date: fecha && !isNaN(fecha) ? fecha : null, src: FEEDS[feed].n, feed, cat: catDeFeed[feed] };
 }
 const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; return x; };
+const deFeeds = feeds => { const out = {}; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))); return out; };
+function guardarCacheNoti(feeds) {
+  const c = {}; for (const k in feeds) c[k] = feeds[k].slice(0, 14).map(x => ({ title: x.title, link: x.link, date: x.date, image: x.image, summary: String(x.summary || '').slice(0, 260) }));
+  store.set('cacheNoti', { t: Date.now(), f: c });
+}
 async function cargarNoticias() {
   let porFeed = null;
   if (location.protocol.startsWith('http')) {
-    try { const j = await getJSON('noticias.php?todo=1', 25000); if (j.feeds) { porFeed = {}; for (const k in j.feeds) if (FEEDS[k]) porFeed[k] = j.feeds[k].map(x => conCats(k, normaliza(k, x))); } } catch {}
+    try { const j = await getJSON('noticias.php?todo=1', 25000); if (j.feeds) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } } catch {}
   }
   if (!porFeed) {   // respaldo sin servidor: rss2json
     porFeed = {};
@@ -390,7 +418,11 @@ async function cargarNoticias() {
         summary: recorta(limpiaTxt(x.description || x.content), 320) })));
     }));
   }
+  aplicarNoti(porFeed);
+}
+function aplicarNoti(porFeed) {
   noti = porFeed; todasNotas = Object.values(noti).flat();
+  if (!MET.ttfc && todasNotas.length) { MET.ttfc = 1; metrica('ttfc', performance.now() - MET.t0); }
   armarCola(); if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
 }
 let todasNotas = [];
@@ -593,6 +625,7 @@ function imgNota(x, clase) {
 const metaNota = (x, nuevo) => `<span class="fuente"><img alt="" src="${esc(favUrl(x.link))}" onerror="this.remove()">${esc(x.src)}</span>${x.date ? `<span>·</span><span class="hace">${esc(hace(x.date))}</span>` : ''}${nuevo ? '<i class="nuevo">Nuevo</i>' : ''}`;
 
 function abrirLector(x, lista, idx) {
+  metrica('leer:' + (x.cat || 'otra'));
   abrirHoja(x.src, (c, el) => {
     const pinta = (x, i) => {
       marcarLeida(x);
@@ -772,7 +805,13 @@ function convDesde(m, v, init) {
   $$('#conv .fm').forEach(f => { const k = f.dataset.m, inp = f.querySelector('input'); if (k === m && !init && document.activeElement === inp) return; inp.value = fx[k] ? fmtConv(k, usd * fx[k]) : '—'; });
   store.set('convM', m); store.set('convV', v);
 }
+$$('#conv .fm-x').forEach(b => b.addEventListener('click', e => {
+  e.preventDefault(); e.stopPropagation();
+  $$('#conv .fm input').forEach(i => { i.value = ''; }); store.set('convV', null);
+  b.closest('.fm').querySelector('input').focus();
+}));
 $$('#conv .fm input').forEach(inp => {
+  inp.addEventListener('focus', () => setTimeout(() => { try { inp.select(); } catch {} }, 0));
   inp.addEventListener('input', () => convDesde(inp.closest('.fm').dataset.m, parseMonto(inp.value)));
   inp.addEventListener('focus', () => setTimeout(() => inp.select(), 0));
   inp.addEventListener('blur', () => { if (!inp.value.trim()) return; const m = inp.closest('.fm').dataset.m; inp.value = fmtConv(m, parseMonto(inp.value)); });
@@ -820,6 +859,9 @@ $('#gRango').onclick = e => { const b = e.target.closest('button'); if (!b) retu
    CINTA INFORMATIVA
    ========================================================= */
 let cintaT;
+const cintaOn = () => store.get('cinta', matchMedia('(min-width:820px)').matches);
+function aplicarCinta() { $('#cinta').hidden = !cintaOn(); }
+aplicarCinta();
 function pintarCinta() {
   clearTimeout(cintaT);
   cintaT = setTimeout(() => {
@@ -966,6 +1008,8 @@ function pintarAjustes() {
   $('#masC').innerHTML = `
     <div class="sec-t" style="margin-top:4px">Apariencia</div>
     <div class="seg" id="ajTema"><button data-t="dark" class="${t === 'dark' ? 'on' : ''}">Oscuro</button><button data-t="light" class="${t === 'light' ? 'on' : ''}">Claro</button></div>
+    <div class="sec-t">Pantalla</div>
+    <label class="chk res" style="padding:12px 14px"><input type="checkbox" id="ajCinta" ${cintaOn() ? 'checked' : ''}> Mostrar la cinta de datos en la parte de abajo</label>
     <div class="sec-t">Ubicación del clima</div>
     <div class="res"><div class="det" style="margin:0">${ciudad ? `Ciudad actual: <b>${esc(ciudad.nombre)}</b>` : 'Aún no eliges ciudad.'}</div><div class="pie" style="margin-top:12px"><button class="btn" id="ajCiu">Cambiar ciudad</button><button class="btn" id="ajGeo">Usar mi ubicación</button></div></div>
     <div class="sec-t">App</div>
@@ -973,6 +1017,7 @@ function pintarAjustes() {
     <div class="sec-t">Datos</div>
     <div class="res"><div class="det" style="margin:0">Tus guardadas, récords y preferencias se guardan solo en este navegador.</div><div class="pie" style="margin-top:12px"><button class="btn" id="ajBorrar">Borrar mis datos</button></div></div>`;
   $('#ajTema').onclick = e => { const b = e.target.closest('button'); if (!b) return; ponerTema(b.dataset.t); $$('#ajTema button').forEach(x => x.classList.toggle('on', x === b)); pintarGrafico(); };
+  $('#ajCinta').onchange = e => { store.set('cinta', e.target.checked); aplicarCinta(); pintarCinta(); };
   $('#ajCiu').onclick = abrirCiudad;
   $('#ajGeo').onclick = () => pedirUbicacion(ok => { if (ok) { toast('Ubicación actualizada'); pintarAjustes(); } });
   $('#ajInst').onclick = async () => {
@@ -1048,7 +1093,8 @@ async function pintarMonedas() {
    BIENVENIDA (primera vez) Y ARRANQUE
    ========================================================= */
 function bienvenida() {
-  if (store.get('bienv', 0)) {
+  store.set('bienv', 1);
+  {
     // si ya dio permiso, refresca su ubicación sin preguntar
     if (ciudad && ciudad.geo && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') pedirUbicacion(); }).catch(() => {});
     return;
@@ -1067,9 +1113,8 @@ bienvenida();
    DEPORTES — resultados, próximos partidos, tablas y noticias
    ========================================================= */
 const LIGAS_DEP = [
-  { id: 'hoy', n: 'Hoy' },
+  { id: 'hoy', n: 'Todas' },
   { id: 'col.1', n: 'Liga BetPlay', g: 'Colombia' },
-  { id: 'seleccion', n: 'Selección', g: 'Colombia', sinTabla: true },
   { id: 'col.copa', n: 'Copa Colombia', g: 'Colombia' },
   { id: 'conmebol.libertadores', n: 'Libertadores', g: 'Sudamérica' },
   { id: 'conmebol.sudamericana', n: 'Sudamericana', g: 'Sudamérica' },
@@ -1080,7 +1125,7 @@ const LIGAS_DEP = [
   { id: 'ger.1', n: 'Bundesliga', g: 'Europa' },
 ];
 const nomLiga = id => (LIGAS_DEP.find(l => l.id === id) || {}).n || '';
-let depDatos = null, depLiga = store.get('depLiga', 'hoy'), depVista = 'res', depTablas = {}, depNot = 'nac';
+let depDatos = null, depLiga = store.get('depLiga', 'hoy'), depVista = 'prox', depTablas = {}, depNot = 'nac';
 if (!LIGAS_DEP.some(l => l.id === depLiga)) depLiga = 'hoy';
 
 const ESPN = 'https://site.api.espn.com/apis';
@@ -1098,10 +1143,10 @@ async function cargarDeportes(forzar) {
     if (!location.protocol.startsWith('http')) throw 0;
     const j = await getJSON('deportes.php?partidos=1' + (forzar ? '&_=' + Date.now() : ''), 20000);
     if (!j.ligas) throw 0;
-    depDatos = j;
+    depDatos = j; guardarCacheDep();
   } catch {
     // Respaldo directo (solo la liga elegida y el mes actual/siguiente)
-    const ids = depLiga === 'hoy' || depLiga === 'seleccion' ? LIGAS_DEP.filter(l => l.g && l.id !== 'seleccion').map(l => l.id) : [depLiga];
+    const ids = depLiga === 'hoy' ? LIGAS_DEP.filter(l => l.g).map(l => l.id) : [depLiga];
     const d = new Date(), m0 = d.getFullYear() * 100 + d.getMonth() + 1, m1 = d.getMonth() === 11 ? (d.getFullYear() + 1) * 100 + 1 : m0 + 1;
     const ligas = {};
     await Promise.allSettled(ids.flatMap(l => [m0, m1].map(async m => {
@@ -1113,6 +1158,11 @@ async function cargarDeportes(forzar) {
     depDatos = { ligas: { ...(depDatos ? depDatos.ligas : {}), ...ligas }, act: new Date().toISOString() };
   }
   pintarDeportes();
+}
+function guardarCacheDep() {
+  if (!depDatos) return; const a = Date.now() - 6 * 864e5, b = Date.now() + 14 * 864e5, ligas = {};
+  for (const l in depDatos.ligas) ligas[l] = depDatos.ligas[l].filter(p => { const t = new Date(p.f).getTime(); return t > a && t < b; });
+  store.set('cacheDep', { act: depDatos.act, ligas });
 }
 async function cargarTabla(l) {
   if (depTablas[l] && Date.now() - depTablas[l].t < 15 * 60e3) return depTablas[l].d;
@@ -1165,8 +1215,8 @@ async function pintarDeportes() {
   const sinTabla = liga.id === 'hoy' || liga.sinTabla;
   if (sinTabla && depVista === 'tabla') depVista = 'res';
   $$('#dVista button').forEach(b => { b.classList.toggle('on', b.dataset.v === depVista); b.hidden = b.dataset.v === 'tabla' && sinTabla; });
-  $$('#dVista button[data-v="res"]').forEach(b => b.textContent = liga.id === 'hoy' ? 'En juego y recientes' : 'Resultados');
-  $$('#dVista button[data-v="prox"]').forEach(b => b.textContent = liga.id === 'hoy' ? 'Próximos 3 días' : 'Próximos');
+  $$('#dVista button[data-v="res"]').forEach(b => b.textContent = 'Resultados recientes');
+  $$('#dVista button[data-v="prox"]').forEach(b => b.textContent = 'Próximos partidos');
   const box = $('#dPartidos');
   if (!depDatos) { box.innerHTML = '<span class="skel" style="height:180px"></span>'; return; }
   const ahora = Date.now();
@@ -1184,15 +1234,16 @@ async function pintarDeportes() {
   }
   let lista;
   if (liga.id === 'hoy') {
-    const todos = LIGAS_DEP.filter(l => l.g).flatMap(l => partidosDe(l.id));
-    if (depVista === 'res') {
-      lista = todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < 36 * 3600e3))
-        .sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f));
-      box.innerHTML = lista.length ? lista.map(x => filaPartido(x.p, x.l)).join('') : '<p class="vacio">No hay partidos en juego ni resultados de las últimas horas en estas ligas.</p>';
-    } else {
-      lista = todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < 3 * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f));
-      box.innerHTML = lista.length ? grupoPorDia(lista.slice(0, 40), true) : '<p class="vacio">No hay partidos programados en los próximos 3 días.</p>';
-    }
+    // Todas: primero Colombia, luego Sudamérica y Europa
+    const GR = ['Colombia', 'Sudamérica', 'Europa'];
+    const bloques = GR.map(g => {
+      const todos = LIGAS_DEP.filter(l => l.g === g).flatMap(l => partidosDe(l.id));
+      const lista = depVista === 'res'
+        ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < 4 * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 12)
+        : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < 8 * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 12);
+      return lista.length ? `<div class="pt-grupo"><h4>${g}</h4>${grupoPorDia(lista, true)}</div>` : '';
+    }).join('');
+    box.innerHTML = bloques || `<p class="vacio">${depVista === 'res' ? 'No hay resultados de los últimos días en estas ligas.' : 'No hay partidos programados en los próximos días.'}</p>`;
     return;
   }
   const ps = partidosDe(liga.id);
@@ -1201,14 +1252,14 @@ async function pintarDeportes() {
     box.innerHTML = lista.length ? grupoPorDia(lista) : '<p class="vacio">Sin resultados recientes en esta competición.</p>';
   } else {
     lista = ps.filter(x => x.p.st === 'pre').slice(0, 24);
-    box.innerHTML = lista.length ? grupoPorDia(lista) : `<p class="vacio">No hay partidos programados por ahora${liga.id === 'seleccion' ? ' para la Selección' : ''}.</p>`;
+    box.innerHTML = lista.length ? grupoPorDia(lista) : '<p class="vacio">No hay partidos programados por ahora.</p>';
   }
 }
 $('#dLigas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.l === depLiga) return;
   depLiga = b.dataset.l; store.set('depLiga', depLiga);
   b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  if (depDatos && !depDatos.ligas[depLiga] && depLiga !== 'hoy' && depLiga !== 'seleccion') cargarDeportes(); else pintarDeportes();
+  if (depDatos && !depDatos.ligas[depLiga] && depLiga !== 'hoy') cargarDeportes(); else pintarDeportes();
 });
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
 
@@ -1223,6 +1274,9 @@ mazoDep = crearMazo({ el: $('#dMazo'), cont: $('#dCont'), bPrev: $('#dPrev'), bN
   lista: notasDep, nombre: () => depNot === 'nac' ? 'deportes nacionales' : 'deportes internacionales', clave: 'dep' });
 $('#dNotSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.n === depNot) return; depNot = b.dataset.n; $$('#dNotSeg button').forEach(x => x.classList.toggle('on', x === b)); mazoDep.cargar(); });
 
+{ const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 3 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
+{ const cd = store.get('cacheDep', null); if (cd && cd.ligas) { depDatos = cd; pintarDeportes(); } }
+document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
 cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes();
 setInterval(cargarFinanzas, 60 * 60e3);
 setInterval(cargarClima, 30 * 60e3);
