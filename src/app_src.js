@@ -422,6 +422,7 @@ async function cargarNoticias() {
 }
 function aplicarNoti(porFeed) {
   noti = porFeed; todasNotas = Object.values(noti).flat();
+  try { agrupar(); pintarMasContado(); } catch {}
   if (!MET.ttfc && todasNotas.length) { MET.ttfc = 1; metrica('ttfc', performance.now() - MET.t0); }
   armarCola(); if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
 }
@@ -429,7 +430,8 @@ let todasNotas = [];
 function itemsCat(id) {
   if (!noti) return [];
   const vist = new Set(), out = [];
-  const add = x => { if (x.title && x.link && !vist.has(x.link)) { vist.add(x.link); out.push(x); } };
+  const gVis = new Set();
+  const add = x => { if (!x.title || !x.link || vist.has(x.link)) return; const g = grupoDe.get(x.link); if (g && gVis.has(g)) return; if (g) gVis.add(g); vist.add(x.link); out.push(x); };
   const deCat = c => todasNotas.filter(x => x.cats && x.cats.includes(c)).sort((a, b) => (b.date || 0) - (a.date || 0));
   if (id === 'destacadas') {
     CATS.filter(c => c.f && c.id !== 'geopolitica').forEach(c => deCat(c.id).filter(x => x.image && x.cat === c.id).slice(0, 2).forEach(x => add({ ...x, cat: c.id })));
@@ -638,12 +640,14 @@ function abrirLector(x, lista, idx) {
         ${x.summary ? `<p>${esc(x.summary)}</p>` : ''}
         <div class="acc2"><a class="btn-lg pri" href="${esc(x.link)}" target="_blank" rel="noopener">Leer completa ${IC.flecha}</a>
           <button class="btn-lg ico" id="lGuar" aria-label="Guardar">${esGuardada(x) ? IC.guardado : IC.guardar}</button>
+          <button class="btn-lg ico wa" id="lWa" aria-label="Compartir por WhatsApp">${IC_WA}</button>
           <button class="btn-lg ico" id="lComp" aria-label="Compartir">${IC.compartir}</button></div>
         <div class="aviso">Resumen publicado por ${esc(x.src)}. La nota completa abre en su sitio.</div>
         ${sig ? `<button class="sig" id="lSig"><span class="lbl">Siguiente · ${(i + 2)} de ${lista.length}</span>
           <span class="sig-c">${imgNota(sig, 'sig-i')}<span class="sig-t">${esc(sig.title)}</span></span></button>` : ''}
       </article>`;
       $('#lGuar').onclick = () => { $('#lGuar').innerHTML = alternarGuardada(x) ? IC.guardado : IC.guardar; };
+      $('#lWa').onclick = () => porWhatsApp(`${x.title}\n${x.link}`);
       $('#lComp').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: x.title, url: x.link }); return; } catch {} } copiar(x.link); };
       if (sig) $('#lSig').onclick = () => { pinta(sig, i + 1); c.scrollTop = 0; };
     };
@@ -863,6 +867,7 @@ const cintaOn = () => store.get('cinta', matchMedia('(min-width:820px)').matches
 function aplicarCinta() { $('#cinta').hidden = !cintaOn(); }
 aplicarCinta();
 function pintarCinta() {
+  try { pintarResumen(); } catch {}
   clearTimeout(cintaT);
   cintaT = setTimeout(() => {
     const it = [];
@@ -946,7 +951,7 @@ const JUEGOS = {
   colores: { t: 'Colores', ic: 'Aa', d: 'Elige el color de la tinta, no lo que dice la palabra. 30 segundos.', c: 'Atención y control', u: 'puntos' },
 };
 const RETO_EPOCA = new Date(2026, 10, 25);
-const retoInfo = () => { const h = hoy0(), n = diaN(h) - diaN(RETO_EPOCA) + 1, tipo = ['calculo', 'orden', 'colores'][((n % 3) + 3) % 3]; return { n, tipo, fecha: ymd(h), seed: +ymd(h).replace(/-/g, '') }; };
+const retoInfo = () => { const h = hoy0(), n = diaN(h) - diaN(RETO_EPOCA) + 1, tipo = ['calculo', 'orden', 'colores', 'memoria', 'trivia'][((n % 5) + 5) % 5]; return { n, tipo, fecha: ymd(h), seed: +ymd(h).replace(/-/g, '') }; };
 function racha() { const jug = store.get('retoHist', {}); let d = hoy0(), c = 0; if (jug[ymd(d)] === undefined) d = addD(d, -1); while (jug[ymd(d)] !== undefined) { c++; d = addD(d, -1); } return c; }
 function pintarRetoCard() {
   const r = retoInfo(), g = JUEGOS[r.tipo], s = store.get('retoHist', {})[r.fecha], rc = racha();
@@ -956,13 +961,15 @@ function pintarRetoCard() {
   $('#retoBtn').onclick = () => abrirJuego('reto');
   const recs = id => store.get('rec:' + id, 0);
   $('#jgrid').innerHTML = Object.entries(JUEGOS).map(([id, g]) => `<button class="jc" data-j="${id}"><span class="ic">${g.ic}</span><b>${g.t}</b><small>${g.c}</small><span class="r">${recs(id) ? 'Récord ' + recs(id) : 'Sin récord'}</span></button>`).join('');
-  $('#jgrid').onclick = e => { const b = e.target.closest('.jc'); if (b) abrirJuego(b.dataset.j); };
+  $('#jgrid').onclick = e => { const b = e.target.closest('.jc'); if (b) b.dataset.j === 'palabra' ? abrirPalabra(false) : abrirJuego(b.dataset.j); };
+  try { pintarPalCard(); pintarStatsJuegos(); } catch {}
 }
 function abrirJuego(id) {
+  metrica('juego:' + (id === 'reto' ? 'reto_' + retoInfo().tipo : id));
   const reto = id === 'reto', r = retoInfo(), tipo = reto ? r.tipo : id;
   abrirHoja(reto ? `Reto del día #${r.n}` : JUEGOS[tipo].t, c => { c.innerHTML = '<div class="juego" id="juego"></div>'; J = c.querySelector('#juego'); introJuego(id); }, () => { limpiar(); limpiar = () => {}; pintarRetoCard(); pintarCinta(); });
 }
-const lanzar = (id, rng, reto) => ({ calculo: jCalculo, orden: jOrden, colores: jColores })[id](rng, reto);
+const lanzar = (id, rng, reto) => id === 'palabra' ? jPalabra(rng, false) : ({ calculo: jCalculo, orden: jOrden, colores: jColores, memoria: jMemoria, trivia: jTrivia })[id](rng, reto);
 function introJuego(id) {
   limpiar(); limpiar = () => {};
   if (id === 'reto') {
@@ -1209,7 +1216,7 @@ function pintarLigas() {
   }).join('');
 }
 async function pintarDeportes() {
-  pintarLigas();
+  pintarLigas(); try { pintarMiEq(); pintarResumen(); } catch {}
   const liga = LIGAS_DEP.find(l => l.id === depLiga);
   $('#dAct').textContent = liga.g ? liga.g : 'Fútbol · todas las ligas';
   const sinTabla = liga.id === 'hoy' || liga.sinTabla;
@@ -1274,10 +1281,368 @@ mazoDep = crearMazo({ el: $('#dMazo'), cont: $('#dCont'), bPrev: $('#dPrev'), bN
   lista: notasDep, nombre: () => depNot === 'nac' ? 'deportes nacionales' : 'deportes internacionales', clave: 'dep' });
 $('#dNotSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.n === depNot) return; depNot = b.dataset.n; $$('#dNotSeg button').forEach(x => x.classList.toggle('on', x === b)); mazoDep.cargar(); });
 
+/* =========================================================
+   v8 · TANDA 2: compartir, lo más contado, mi equipo, resumen del día,
+   indicadores de Colombia
+   ========================================================= */
+// ---------- compartir por WhatsApp ----------
+const IC_WA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.5zm0 17.1a7.7 7.7 0 0 1-3.9-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.7 7.7 0 1 1 12 19.6zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.3 6.3 0 0 1-3.1-2.7c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>';
+function porWhatsApp(texto) { metrica('compartir_wa'); window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener'); }
+
+// ---------- lo que todos están contando ----------
+const STOP = new Set('para como pero porque cuando donde desde hasta entre sobre tras ante contra este esta estos estas ese esa esos esas aquel otro otra otros otras todo toda todos todas cada mismo misma solo tambien ademas aunque segun mientras luego antes despues ahora hace tiene tienen tuvo habia haber sera seria puede pueden dijo dice dicen tras durante sera fueron estan esta estar sido siendo cual cuales quien quienes cuanto mucho mucha muchos muchas poco pocos menos mayor nueva nuevo nuevas nuevos primer primera ultimo ultima años anos dias horas semana millones parte caso casos video fotos asi esto eso alli aqui este'.split(' '));
+const fichas = t => new Set(sinTilde(t).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)));
+let grupos = [], grupoDe = new Map();
+function agrupar() {
+  grupos = []; grupoDe = new Map();
+  const lim = Date.now() - 30 * 3600e3;
+  const notas = todasNotas.filter(x => x.title && x.date && x.date > lim).sort((a, b) => b.date - a.date);
+  for (const x of notas) {
+    const f = fichas(x.title); if (f.size < 2) continue;
+    let mejor = null, mj = 0;
+    for (const g of grupos) {
+      let c = 0; f.forEach(w => { if (g.f.has(w)) c++; });
+      const j = c / Math.min(f.size, g.f0);
+      if (c >= 2 && j >= 0.45 && j > mj) { mj = j; mejor = g; }
+    }
+    if (mejor) { mejor.items.push(x); mejor.src.add(x.src); grupoDe.set(x.link, mejor); }
+    else { const g = { f, f0: f.size, items: [x], src: new Set([x.src]) }; grupos.push(g); grupoDe.set(x.link, g); }
+  }
+}
+function masContado() {
+  const top = grupos.filter(g => g.src.size >= 3).sort((a, b) => b.src.size - a.src.size || b.items[0].date - a.items[0].date).slice(0, 5);
+  return top.length >= 2 ? top : grupos.filter(g => g.src.size >= 2).sort((a, b) => b.src.size - a.src.size || b.items[0].date - a.items[0].date).slice(0, 5);
+}
+function pintarMasContado() {
+  const el = $('#nMas'); if (!el) return;
+  const top = masContado();
+  if (!top.length) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<div class="lbl"><span>Lo que todos están contando</span><span class="faint" style="font-size:11.5px">últimas 30 horas</span></div>
+    ${top.map((g, i) => { const x = g.items.find(y => y.image) || g.items[0];
+      return `<button class="mc" data-i="${i}"><span class="mc-n">${i + 1}</span><span class="mc-t"><b>${esc(x.title)}</b><small>En ${g.src.size} medios · ${esc([...g.src].slice(0, 3).join(', '))}${g.src.size > 3 ? '…' : ''}</small></span>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`; }).join('')}`;
+  el.onclick = e => { const b = e.target.closest('.mc'); if (!b) return; const g = top[+b.dataset.i], l = [...new Map(g.items.map(y => [y.src, y])).values()]; metrica('mas_contado'); abrirLector(l[0], l, 0); };
+}
+
+// ---------- mi equipo ----------
+let miEq = store.get('miEq', null);
+function partidosEquipo(n) {
+  if (!depDatos) return [];
+  const vistos = new Set(), out = [];
+  for (const l of Object.keys(depDatos.ligas)) for (const p of depDatos.ligas[l] || []) {
+    if ((p.loc.full === n || p.vis.full === n) && !vistos.has(p.id)) { vistos.add(p.id); out.push({ p, l }); }
+  }
+  return out.sort((a, b) => a.p.f.localeCompare(b.p.f));
+}
+function equiposDisponibles() {
+  if (!depDatos) return [];
+  const m = new Map();
+  for (const l of LIGAS_DEP.filter(x => x.g)) for (const p of (depDatos.ligas[l.id] || [])) for (const t of [p.loc, p.vis]) if (!m.has(t.full)) m.set(t.full, { n: t.full, c: t.n, logo: t.logo, g: l.g, liga: l.n });
+  const ord = { Colombia: 0, 'Sudamérica': 1, Europa: 2 };
+  return [...m.values()].sort((a, b) => ord[a.g] - ord[b.g] || a.n.localeCompare(b.n, 'es'));
+}
+const infoEquipo = () => {
+  if (!miEq) return null;
+  const ps = partidosEquipo(miEq.n), ahora = Date.now();
+  const vivo = ps.find(x => x.p.st === 'in'), prox = ps.find(x => x.p.st === 'pre' && new Date(x.p.f) > ahora - 3 * 3600e3), ult = ps.filter(x => x.p.st === 'post').pop();
+  return { vivo, prox, ult };
+};
+const rivalDe = p => p.loc.full === miEq.n ? p.vis : p.loc;
+const local = p => p.loc.full === miEq.n;
+function textoProx(x) { const p = x.p, r = rivalDe(p); return `${local(p) ? 'vs.' : 'en casa de'} ${r.n} · ${etiquetaDia(p.f).toLowerCase()} ${horaCorta(p.f)}`; }
+function pintarMiEq() {
+  const el = $('#dMiEq'); if (!el) return;
+  if (!miEq) { el.innerHTML = `<div class="me-vacio"><div><b>Mi equipo</b><small>Elige tu club y ve siempre su próximo partido y su último resultado.</small></div><button class="btn pri" id="meElegir">Elegir equipo</button></div>`; $('#meElegir').onclick = elegirEquipo; return; }
+  const i = infoEquipo();
+  const res = x => { const p = x.p, mio = local(p) ? p.loc : p.vis, otro = local(p) ? p.vis : p.loc, gm = +mio.g, go = +otro.g, r = gm > go ? ['G', 'gana'] : gm < go ? ['P', 'pierde'] : ['E', 'empata'];
+    return `<span class="me-r ${r[1]}">${r[0]}</span> ${esc(mio.n)} ${esc(mio.g)} – ${esc(otro.g)} ${esc(otro.n)} <small>${etiquetaDia(p.f)} · ${nomLiga(x.l)}</small>`; };
+  el.innerHTML = `<div class="me-top">${miEq.logo ? `<img src="${esc(miEq.logo)}" alt="">` : ''}<b>${esc(miEq.n)}</b><button class="link-b" id="meCam" style="margin:0 0 0 auto">Cambiar</button></div>
+    ${i.vivo ? `<div class="me-f vivo"><span class="k">EN VIVO</span><span>${esc(i.vivo.p.loc.n)} ${esc(i.vivo.p.loc.g ?? '')} – ${esc(i.vivo.p.vis.g ?? '')} ${esc(i.vivo.p.vis.n)} <small>${esc(i.vivo.p.min || i.vivo.p.det)}</small></span></div>` : ''}
+    <div class="me-f"><span class="k">Próximo</span><span>${i.prox ? `${esc(textoProx(i.prox))} <small>${nomLiga(i.prox.l)}</small>` : '<span class="faint">Sin partidos programados por ahora</span>'}</span></div>
+    <div class="me-f"><span class="k">Último</span><span>${i.ult ? res(i.ult) : '<span class="faint">Sin resultados recientes</span>'}</span></div>
+    ${i.prox ? `<button class="me-wa" id="meWa">${IC_WA}Avisar por WhatsApp</button>` : ''}`;
+  $('#meCam').onclick = elegirEquipo;
+  if ($('#meWa')) $('#meWa').onclick = () => porWhatsApp(`⚽ ${miEq.n} juega ${textoProx(i.prox)} (${nomLiga(i.prox.l)}). Visto en ${location.origin}/#deportes`);
+}
+function elegirEquipo() {
+  abrirHoja('Mi equipo', c => {
+    const lista = equiposDisponibles();
+    c.innerHTML = `<input class="campo" id="meBus" placeholder="Busca tu equipo" autocomplete="off" style="width:100%"><div id="meLista" style="margin-top:8px"></div>`;
+    const pinta = () => {
+      const q = sinTilde($('#meBus').value.trim()); let g = '';
+      $('#meLista').innerHTML = lista.filter(t => !q || sinTilde(t.n).includes(q) || sinTilde(t.c).includes(q)).slice(0, 80).map(t => {
+        const h = t.g !== g ? `<div class="sec-t" style="margin:14px 0 4px">${t.g}</div>` : ''; g = t.g;
+        return `${h}<button class="me-op" data-n="${esc(t.n)}">${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy">` : '<i></i>'}<span>${esc(t.n)}</span><small>${esc(t.liga)}</small></button>`; }).join('') || '<p class="err" style="padding:12px 4px">No encontré ese equipo en las ligas que sigue la app.</p>';
+    };
+    $('#meBus').oninput = pinta; pinta();
+    $('#meLista').onclick = e => { const b = e.target.closest('.me-op'); if (!b) return; const t = lista.find(x => x.n === b.dataset.n); miEq = { n: t.n, c: t.c, logo: t.logo }; store.set('miEq', miEq); metrica('mi_equipo'); pintarMiEq(); pintarResumen(); history.back(); };
+  });
+}
+
+// ---------- resumen del día (Hoy) ----------
+function trmHoy() {
+  if (!trm) return null;
+  const hoy = ymd(new Date()); let i = trm.findIndex(r => r.de <= hoy && r.a >= hoy); if (i < 0) i = trm.findIndex(r => r.de <= hoy); if (i < 0) i = 0;
+  return { v: trm[i].v, p: trm[i + 1] ? (trm[i].v / trm[i + 1].v - 1) * 100 : 0 };
+}
+function pintarResumen() {
+  const el = $('#hRes'); if (!el) return;
+  const h = new Date().getHours(), saludo = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+  const filas = [];
+  if (climaUlt && ciudad) filas.push(['clima', ICO[climaUlt.ic] || '', `<b>${climaUlt.t}°</b> en ${esc(ciudad.nombre)} · ${esc(climaUlt.desc.toLowerCase())}`, 'p-hoy']);
+  const t = trmHoy(); if (t) filas.push(['dolar', '<span class="rs-i">$</span>', `Dólar a <b>$${nf(t.v)}</b> <span class="${t.p > 0.005 ? 'neg' : t.p < -0.005 ? 'pos' : 'muted'}">${t.p > 0 ? '▲' : t.p < 0 ? '▼' : '='} ${nf(Math.abs(t.p))} %</span>`, 'p-finanzas']);
+  try { const f = proximosFestivos(hoy0(), 1)[0], d = diaN(f.d) - diaN(hoy0()); filas.push(['festivo', '<span class="rs-i">◆</span>', `${d === 0 ? 'Hoy es festivo' : `Festivo ${d === 1 ? 'mañana' : `en ${d} días`}`}: <b>${esc(f.n)}</b>`, 'p-hoy']); } catch {}
+  if (miEq && depDatos) { const i = infoEquipo(); if (i && (i.vivo || i.prox)) filas.push(['equipo', miEq.logo ? `<img src="${esc(miEq.logo)}" alt="">` : '<span class="rs-i">⚽</span>', i.vivo ? `<b>${esc(miEq.c || miEq.n)}</b> está jugando ahora` : `<b>${esc(miEq.c || miEq.n)}</b> ${esc(textoProx(i.prox))}`, 'p-deportes']); }
+  const top = grupos.length ? masContado()[0] : null;
+  if (top) filas.push(['noticia', '<span class="rs-i">●</span>', `<b>${esc(top.items[0].title)}</b> <small>en ${top.src.size} medios</small>`, 'p-noticias']);
+  el.innerHTML = `<div class="rs-sal">${saludo}</div>${filas.map(([k, ic, tx, dest]) => `<button class="rs-f" data-ir="${dest}" data-k="${k}">${ic}<span>${tx}</span></button>`).join('')}`;
+  el.onclick = e => { const b = e.target.closest('.rs-f'); if (!b) return; if (b.dataset.k === 'noticia' && top) { const l = [...new Map(top.items.map(y => [y.src, y])).values()]; return abrirLector(l[0], l, 0); } irTab(b.dataset.ir); };
+}
+
+// ---------- indicadores de Colombia (Finanzas) ----------
+const SMMLV = { 2026: [1750905, 249095] };
+async function cargarIndicadores() {
+  const el = $('#fInd'); if (!el) return;
+  const y = new Date().getFullYear(), ys = SMMLV[y] ? y : Math.max(...Object.keys(SMMLV).map(Number)), yu = UVT[y] ? y : Math.max(...Object.keys(UVT).map(Number));
+  let ser = [];
+  try { ser = await datos('banrep:ind', 'https://suameca.banrep.gov.co/estadisticas-economicas-back/rest/estadisticaEconomicaRestService/consultaInformacionSerieXTipoDato?idSerie=15270,59&tipoDato=0&cantDatos=3', 360, j => j.map(s => ({ id: s.id, v: s.valor, f: s.fecha, d: (s.data || []).map(x => x[1]) }))); } catch {}
+  const inf = ser.find(s => s.id === 15270), tpm = ser.find(s => s.id === 59);
+  const mesDe = f => { if (!f) return ''; const [d, m, a] = f.split('/'); return `${MES_C[+m - 1]} ${a}`; };
+  const flecha = s => { if (!s || s.d.length < 2) return ''; const a = s.d[s.d.length - 2], b = s.d[s.d.length - 1]; return b > a ? '<span class="neg">▲</span>' : b < a ? '<span class="pos">▼</span>' : ''; };
+  el.innerHTML = `<div class="lbl"><span>Indicadores de Colombia</span></div><div class="ind">
+    <div><small>Inflación anual</small><b>${inf ? nf(inf.v, 2) + ' %' : '—'} ${flecha(inf)}</b><span>${inf ? 'a ' + mesDe(inf.f) : 'sin datos'}</span></div>
+    <div><small>Tasa del Banco de la República</small><b>${tpm ? nf(tpm.v, 2) + ' %' : '—'}</b><span>${tpm ? 'vigente' : 'sin datos'}</span></div>
+    <div><small>Salario mínimo ${ys}</small><b>$${nf(SMMLV[ys][0], 0)}</b><span>+ $${nf(SMMLV[ys][1], 0)} de auxilio de transporte</span></div>
+    <div><small>UVT ${yu}</small><b>$${nf(UVT[yu], 0)}</b><span>unidad de valor tributario</span></div></div>
+    <div class="fuente-of" style="margin-top:10px">Fuentes: Banco de la República y DANE; salario mínimo por decreto y UVT de la DIAN.</div>`;
+}
+
+// ---------- salario y prestaciones (Más) ----------
+let labModo = 'neto';
+const lab = store.get('lab', { s: '2500000', dias: '180', diasA: '360' });
+H.laboral = () => {
+  const y = new Date().getFullYear(), ys = SMMLV[y] ? y : Math.max(...Object.keys(SMMLV).map(Number)), [smm, aux] = SMMLV[ys];
+  $('#herr').innerHTML = `<div class="seg" id="lbSeg"><button data-m="neto" class="${labModo === 'neto' ? 'on' : ''}">Salario neto</button><button data-m="prima" class="${labModo === 'prima' ? 'on' : ''}">Prima</button><button data-m="ces" class="${labModo === 'ces' ? 'on' : ''}">Cesantías</button></div>
+    <div class="fila"><label>Salario mensual<input class="campo mono" id="lbS" inputmode="decimal" value="${esc(lab.s)}" style="width:170px"></label>
+      ${labModo === 'prima' ? `<label>Días trabajados en el semestre<input class="campo mono" id="lbD" inputmode="numeric" value="${esc(lab.dias)}" style="width:110px"></label>` : ''}
+      ${labModo === 'ces' ? `<label>Días trabajados en el año<input class="campo mono" id="lbD" inputmode="numeric" value="${esc(lab.diasA)}" style="width:110px"></label>` : ''}</div>
+    <div class="res" id="lbRes"></div>
+    <div class="leyenda-c">${labModo === 'neto' ? `Descuentos de ley del empleado: 4 % salud y 4 % pensión, más el Fondo de Solidaridad Pensional desde 4 salarios mínimos. No incluye retención en la fuente ni otros descuentos de tu empresa.`
+      : labModo === 'prima' ? 'La prima es un mes de salario por año, pagada en dos partes: hasta el 30 de junio y hasta el 20 de diciembre. Incluye el auxilio de transporte si lo recibes.'
+      : 'Las cesantías se consignan al fondo antes del 14 de febrero; los intereses (12 % anual) te los paga la empresa antes del 31 de enero. Incluye el auxilio de transporte si lo recibes.'} Salario mínimo ${ys}: $${nf(smm, 0)}; auxilio de transporte: $${nf(aux, 0)} para quien gana hasta 2 mínimos.</div>`;
+  $('#lbSeg').onclick = e => { const b = e.target.closest('button'); if (b) { labModo = b.dataset.m; H.laboral(); } };
+  $$('#herr input').forEach(i => i.addEventListener('input', () => calcLaboral(smm, aux)));
+  calcLaboral(smm, aux);
+};
+function calcLaboral(smm, aux) {
+  lab.s = $('#lbS').value; if ($('#lbD')) lab[labModo === 'prima' ? 'dias' : 'diasA'] = $('#lbD').value; store.set('lab', lab);
+  const s = parseMonto(lab.s), o = $('#lbRes'); if (!s) { o.innerHTML = '<div class="det" style="margin:0">Escribe el salario.</div>'; return; }
+  const conAux = s <= 2 * smm, base = s + (conAux ? aux : 0), m = s / smm;
+  if (labModo === 'neto') {
+    const fsp = m < 4 ? 0 : m < 16 ? 0.01 : m < 17 ? 0.012 : m < 18 ? 0.014 : m < 19 ? 0.016 : m < 20 ? 0.018 : 0.02;
+    const ibc = Math.min(s, 25 * smm), sal = ibc * 0.04, pen = ibc * 0.04, so = ibc * fsp, neto = s - sal - pen - so + (conAux ? aux : 0);
+    o.innerHTML = `<div class="big">$${nf(neto, 0)}<small>te llegan al mes</small></div><div class="det">Salario $${nf(s, 0)}${conAux ? ` + auxilio de transporte <b>$${nf(aux, 0)}</b>` : ''} − salud <b>$${nf(sal, 0)}</b> − pensión <b>$${nf(pen, 0)}</b>${so ? ` − solidaridad pensional (${nf(fsp * 100, 1)} %) <b>$${nf(so, 0)}</b>` : ''}.</div>`;
+  } else if (labModo === 'prima') {
+    const d = Math.min(180, Math.max(0, parseInt(lab.dias) || 0)), p = base * d / 360;
+    o.innerHTML = `<div class="big">$${nf(p, 0)}<small>de prima</small></div><div class="det">(${conAux ? 'salario + auxilio' : 'salario'} $${nf(base, 0)}) × ${d} días ÷ 360.</div>`;
+  } else {
+    const d = Math.min(360, Math.max(0, parseInt(lab.diasA) || 0)), c = base * d / 360, i = c * 0.12 * d / 360;
+    o.innerHTML = `<div class="big">$${nf(c, 0)}<small>de cesantías</small></div><div class="det">Intereses sobre cesantías: <b>$${nf(i, 0)}</b>. Base ${conAux ? 'salario + auxilio' : 'salario'} $${nf(base, 0)}, ${d} días.</div>`;
+  }
+}
+HERR_INFO.laboral = { t: 'Salario y prestaciones', d: 'Neto, prima y cesantías', c: '#4cc3ff', ic: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3.5 12.5h17"/>' };
+GRUPOS_MAS.splice(3, 0, ['Trabajo', ['laboral']]);
+
+/* =========================================================
+   v8 · FASE 3: PALABRA DEL DÍA, MEMORIA Y TRIVIA
+   ========================================================= */
+const PALABRAS = 'ABEJA ABONO ACERO ACTOR AGUJA ALAMO ALDEA ALETA ALTAR ALZAR AMIGO ANCHO ANGEL ANIMO ANTES APODO ARBOL ARENA AREPA ARETE ARROZ ASADO ASTRO ATAJO ATLAS AUDAZ AUTOR AVENA AVISO AYUDA BAHIA BALON BANCO BANDA BARCO BARRO BELLO BICHO BINGO BOLSA BOMBA BORDE BRAZO BREVE BRISA BROMA BRUJA BUENA BUQUE BURRO CABLE CABRA CACAO CAIDA CALDO CALLE CALMA CALOR CAMPO CANAL CANOA CANTO CAPAZ CARNE CARRO CARTA CASCO CAUSA CAZAR CEBRA CERCA CERDO CESTA CHICO CHIVA CICLO CIELO CIFRA CINCO CIRCO CLARO CLASE CLAVE CLIMA COBRE COCHE COFRE COLOR COMER CORAL CORTE COSTA CREMA CRUCE CUERO CUEVA CULPA CURSO DANZA DEBIL DECIR DELTA DESEO DIOSA DISCO DOLOR DONDE DOSIS DRAMA DUCHA DUEÑO DULCE DUQUE ENANO ENERO ENVIO ERROR ETAPA EXITO EXTRA FALDA FALSO FALTA FANGO FAROL FAUNA FELIZ FERIA FIBRA FICHA FIERA FINCA FIRMA FLACO FLORA FONDO FORMA FRESA FRUTA FUEGO GAFAS GALLO GANAR GARZA GASTO GENTE GLOBO GOLPE GORDO GORRA GRADO GRANO GRASA GRAVE GRITO GRUPO GUAPO HABIL HACER HACHA HIELO HIMNO HOGAR HONGO HORNO HOTEL HUEVO HUMOR IGUAL JABON JARRA JAULA JOVEN JUEGO JUGAR JULIO JUNIO JUNTO JUSTO LABIO LAPIZ LARGO LATIR LAVAR LECHE LEJOS LENTO LEONA LETRA LIBRO LIDER LIMON LINEA LISTO LLAMA LLAVE LLENO LOCAL LUCHA LUGAR LUNES MADRE MANGO MARCO MAREO MARZO MAYOR MEDIO MEJOR MENOR MENTA MENTE METAL METRO MIEDO MIRAR MISMO MITAD MOLER MONTE MORAL MORIR MOSCA MOTOR MOVER MUCHO MUJER MUNDO MUSEO MUSGO NACER NADAR NAIPE NARIZ NEGRO NIEVE NOCHE NORTE NOVIA NUEVO NUNCA OLIVA ORDEN OREJA OTOÑO PADRE PAGAR PALMA PANAL PAPEL PARAR PARCE PARED PARTE PASAR PASTA PATIO PAUSA PAVOR PECHO PEDAL PEGAR PEINE PELEA PENAL PERLA PERRO PESCA PIANO PICAR PIEZA PILAR PINTA PINZA PISTA PLACA PLANO PLATA PLATO PLAYA PLAZA PLUMA POBRE PODER POEMA POETA POLLO POLVO PONER PRADO PRESA PRIMA PRISA PULPO PUNTO QUESO RADIO RAMPA RAZON RECTA REGLA REINA RELOJ REMAR RENTA RESTO RIFLE RIVAL ROBAR ROBLE RODAR ROLLO RONDA ROSAL RUANA RUBIO RUEDA RUIDO RUMBO SABIO SABOR SACAR SALIR SALSA SALTO SALUD SANTO SAUCE SECAR SELVA SERIE SEÑAL SEÑOR SIGLO SIGNO SILLA SOBRE SORDO SUAVE SUBIR SUCIO SUDOR SUELO SUEÑO TABLA TALLA TALLO TANGO TARDE TAREA TECHO TECLA TEJER TELAR TEMOR TENAZ TENIS TENOR TERCO TIBIO TIGRE TINTA TINTO TIRAR TOCAR TOMAR TONTO TORRE TORTA TOSCO TOTAL TRAGO TRAJE TRAMA TRAPO TRATO TRAZO TRIBU TRIGO TROPA TRUCO TUMBA TURNO UNIDO UNTAR USADO VAGON VALLE VALOR VAPOR VEJEZ VELOZ VENTA VERDE VIAJE VICIO VIDEO VIEJO VIGOR VIOLA VIRUS VISOR VISTA VIUDO VIVIR VOLAR VOTAR YEGUA YERNO ZANJA ZARPA ZORRO ZURDO'.split(' ');
+Object.assign(JUEGOS, {
+  palabra: { t: 'Palabra', ic: 'Ab', d: 'Adivina la palabra de 5 letras en 6 intentos. Verde: letra en su lugar. Amarillo: está en la palabra, en otro lugar.', c: 'Vocabulario', u: 'intentos' },
+  memoria: { t: 'Memoria', ic: '◐◑', d: 'Encuentra las 8 parejas con el menor número de jugadas y en el menor tiempo.', c: 'Memoria visual', u: 'puntos' },
+  trivia: { t: 'Trivia', ic: '?', d: '5 preguntas sobre Colombia y el mundo. Responde rápido: el tiempo también suma.', c: 'Cultura general', u: 'puntos' },
+});
+const PAL_EPOCA = new Date(2026, 10, 30);
+const palInfo = () => { const n = diaN(hoy0()) - diaN(PAL_EPOCA) + 1; return { n, fecha: ymd(hoy0()), p: PALABRAS[(((n * 97) % PALABRAS.length) + PALABRAS.length) % PALABRAS.length] }; };
+function rachaPal() { const h = store.get('palHist', {}); let d = hoy0(), c = 0; if (!h[ymd(d)]) d = addD(d, -1); while (h[ymd(d)] && h[ymd(d)].ok) { c++; d = addD(d, -1); } return c; }
+function pintarPalCard() {
+  const el = $('#palCard'); if (!el) return;
+  const i = palInfo(), h = store.get('palHist', {})[i.fecha], r = rachaPal();
+  el.innerHTML = `<div class="tag">Palabra del día #${i.n}</div><h3>${h ? (h.ok ? `La adivinaste en ${h.t} ${h.t === 1 ? 'intento' : 'intentos'}` : 'Hoy no salió') : '5 letras, 6 intentos'}</h3>
+    <p>${h ? 'Mañana hay una palabra nueva.' : 'La misma palabra para todos. Compártela sin decir cuál es.'}</p>
+    <div class="fila"><span class="rach">${r ? `Racha: ${plural(r, 'día')}` : 'Adivina a diario para sumar racha'}</span><button class="btn pri" id="palBtn">${h ? 'Ver resultado' : 'Jugar'}</button></div>`;
+  $('#palBtn').onclick = () => abrirPalabra(true);
+}
+function pintarStatsJuegos() {
+  const el = $('#jStats'); if (!el) return;
+  const reto = Object.keys(store.get('retoHist', {})).length, pal = Object.keys(store.get('palHist', {})).length;
+  el.textContent = reto + pal ? `${plural(reto + pal, 'reto')} jugados` : 'Entrena el cerebro';
+}
+function abrirPalabra(diaria) {
+  const i = palInfo();
+  abrirHoja(diaria ? `Palabra del día #${i.n}` : 'Palabra · práctica', c => { c.innerHTML = '<div class="juego" id="juego"></div>'; J = c.querySelector('#juego'); jPalabra(null, diaria); },
+    () => { limpiar(); limpiar = () => {}; pintarPalCard(); pintarStatsJuegos(); });
+}
+function jPalabra(rng, diaria) {
+  limpiar(); limpiar = () => {};
+  const info = palInfo(), hist = store.get('palHist', {});
+  const sol = diaria ? info.p : PALABRAS[Math.floor((rng || Math.random)() * PALABRAS.length)];
+  const prog = store.get('palProg', null);
+  let filas = diaria && hist[info.fecha] ? hist[info.fecha].f.slice() : diaria && prog && prog.fecha === info.fecha ? prog.f.slice() : [], act = '', fin = diaria && !!hist[info.fecha];
+  const eval_ = g => { const r = Array(5).fill('n'), q = sol.split(''); for (let k = 0; k < 5; k++) if (g[k] === q[k]) { r[k] = 'v'; q[k] = null; }
+    for (let k = 0; k < 5; k++) if (r[k] !== 'v') { const j = q.indexOf(g[k]); if (j >= 0) { r[k] = 'a'; q[j] = null; } } return r; };
+  const TEC = ['QWERTYUIOP', 'ASDFGHJKLÑ', '⏎ZXCVBNM⌫'];
+  const pinta = () => {
+    const est = {}; filas.forEach(g => eval_(g).forEach((r, k) => { const l = g[k], o = { v: 3, a: 2, n: 1 }; if (!est[l] || o[r] > o[est[l]]) est[l] = r; }));
+    const rows = [...Array(6).keys()].map(k => { const g = filas[k], e = g ? eval_(g) : null, t = g || (k === filas.length && !fin ? act.padEnd(5) : '     ');
+      return `<div class="pl-f">${[...Array(5).keys()].map(j => `<span class="pl-c ${e ? 'e-' + e[j] : t[j].trim() ? 'llena' : ''}">${t[j].trim()}</span>`).join('')}</div>`; }).join('');
+    const gano = filas.length && filas[filas.length - 1] === sol;
+    J.innerHTML = `<div class="pl"><div class="pl-g">${rows}</div>
+      ${fin ? `<div class="pl-fin"><b>${gano ? '¡Bien!' : `Era <span class="mono">${sol}</span>`}</b><span>${gano ? `La encontraste en ${filas.length} ${filas.length === 1 ? 'intento' : 'intentos'}.` : 'Se acabaron los intentos.'}</span>
+        <div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn" id="plOtra">${diaria ? 'Practicar con otra' : 'Otra palabra'}</button></div></div>` : ''}
+      <div class="pl-t">${TEC.map(f => `<div>${[...f].map(l => `<button data-l="${l}" class="${l === '⏎' || l === '⌫' ? 'esp' : ''} ${est[l] ? 'e-' + est[l] : ''}">${l === '⏎' ? 'Enviar' : l}</button>`).join('')}</div>`).join('')}</div></div>`;
+    if (fin) {
+      if ($('#plComp')) $('#plComp').onclick = () => { const txt = `Palabra del día #${info.n}: ${gano ? filas.length : 'X'}/6\n${filas.map(g => eval_(g).map(r => r === 'v' ? '🟩' : r === 'a' ? '🟨' : '⬛').join('')).join('\n')}\n${location.origin}/#juegos`; porWhatsApp(txt); };
+      $('#plOtra').onclick = () => jPalabra(Math.random, false);
+    }
+  };
+  const tecla = l => {
+    if (fin) return;
+    if (l === '⌫') act = act.slice(0, -1);
+    else if (l === '⏎') {
+      if (act.length < 5) { toast('Faltan letras'); return; }
+      filas.push(act); act = '';
+      const gano = filas[filas.length - 1] === sol;
+      if (gano || filas.length === 6) {
+        fin = true; metrica('juego:palabra' + (diaria ? '_dia' : ''));
+        if (diaria) { hist[info.fecha] = { ok: gano, t: filas.length, f: filas }; store.set('palHist', hist); }
+        else if (gano) { const rec = store.get('rec:palabra', 0); if (!rec || filas.length < rec) store.set('rec:palabra', filas.length); }
+      }
+      if (diaria && !fin) store.set('palProg', { fecha: info.fecha, f: filas });
+    } else if (act.length < 5) act += l;
+    pinta();
+  };
+  J.onclick = e => { const b = e.target.closest('.pl-t button'); if (b) tecla(b.dataset.l); };
+  const fisica = e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toUpperCase();
+    if (k === 'ENTER') { e.preventDefault(); tecla('⏎'); } else if (k === 'BACKSPACE') { e.preventDefault(); tecla('⌫'); } else if (/^[A-ZÑ]$/.test(k)) tecla(k); };
+  document.addEventListener('keydown', fisica);
+  limpiar = () => document.removeEventListener('keydown', fisica);
+  pinta();
+}
+function jMemoria(rng, reto) {
+  const SIM = ['★', '♥', '♦', '♣', '♠', '☀', '☂', '♫', '✿', '☾', '⚑', '✈'];
+  const sel = shuffle(SIM, rng).slice(0, 8), cartas = shuffle([...sel, ...sel], rng);
+  let abiertas = [], hechas = 0, jug = 0, bloq = false; const t0 = Date.now();
+  J.innerHTML = `<div class="j-hud"><span id="mJ">0 jugadas</span><span id="mT">0 s</span></div><div class="mem" id="mG">${cartas.map((s, i) => `<button class="mc2" data-i="${i}"><span>${s}</span></button>`).join('')}</div>`;
+  const iv = setInterval(() => { if ($('#mT')) $('#mT').textContent = Math.round((Date.now() - t0) / 1000) + ' s'; }, 500);
+  limpiar = () => clearInterval(iv);
+  $('#mG').onclick = e => {
+    const b = e.target.closest('.mc2'); if (!b || bloq || b.classList.contains('ab') || b.classList.contains('ok')) return;
+    b.classList.add('ab'); abiertas.push(b);
+    if (abiertas.length < 2) return;
+    jug++; $('#mJ').textContent = plural(jug, 'jugada');
+    const [a, c] = abiertas; abiertas = [];
+    if (cartas[a.dataset.i] === cartas[c.dataset.i]) { a.classList.add('ok'); c.classList.add('ok'); hechas++;
+      if (hechas === 8) { const s = Math.round((Date.now() - t0) / 1000); clearInterval(iv); setTimeout(() => pantallaFin('memoria', Math.max(10, 1000 - (jug - 8) * 30 - s * 5), ` · ${plural(jug, 'jugada')} en ${s} s`, reto), 500); } }
+    else { bloq = true; setTimeout(() => { a.classList.remove('ab'); c.classList.remove('ab'); bloq = false; }, 750); }
+  };
+}
+// Preguntas: [pregunta, respuesta correcta, distractor, distractor, distractor]
+const TRIVIA = [
+  ['¿Qué fecha se celebra la independencia de Colombia?', '20 de julio', '7 de agosto', '12 de octubre', '11 de noviembre'],
+  ['¿En qué fecha fue la Batalla de Boyacá?', '7 de agosto de 1819', '20 de julio de 1810', '24 de junio de 1821', '9 de diciembre de 1824'],
+  ['¿Cuál es el ave nacional de Colombia?', 'El cóndor de los Andes', 'El colibrí', 'El tucán', 'La guacamaya'],
+  ['¿Cuál es el árbol nacional de Colombia?', 'La palma de cera', 'El guayacán', 'La ceiba', 'El roble'],
+  ['¿Cuál es la flor nacional de Colombia?', 'La orquídea', 'La rosa', 'El girasol', 'La heliconia'],
+  ['¿En qué año recibió Gabriel García Márquez el Nobel de Literatura?', '1982', '1967', '1975', '1990'],
+  ['¿Cuál es la capital del Quindío?', 'Armenia', 'Pereira', 'Manizales', 'Ibagué'],
+  ['¿Cuál es la capital de Risaralda?', 'Pereira', 'Armenia', 'Manizales', 'Cartago'],
+  ['¿Cuál es la capital de Santander?', 'Bucaramanga', 'Cúcuta', 'San Gil', 'Tunja'],
+  ['¿Cuál es la capital de Boyacá?', 'Tunja', 'Duitama', 'Sogamoso', 'Villa de Leyva'],
+  ['¿Cuál es la capital de Nariño?', 'Pasto', 'Ipiales', 'Tumaco', 'Popayán'],
+  ['¿Cuál es la capital del Huila?', 'Neiva', 'Florencia', 'Pitalito', 'Ibagué'],
+  ['¿Cuántos departamentos tiene Colombia?', '32', '30', '28', '34'],
+  ['¿Qué ciudad celebra el carnaval declarado patrimonio por la UNESCO?', 'Barranquilla', 'Cartagena', 'Santa Marta', 'Pasto'],
+  ['¿En qué ciudad se celebra la Feria de las Flores?', 'Medellín', 'Bogotá', 'Cali', 'Rionegro'],
+  ['¿Dónde se celebra el Festival de la Leyenda Vallenata?', 'Valledupar', 'Riohacha', 'Santa Marta', 'Montería'],
+  ['¿En qué departamento está el desierto de la Tatacoa?', 'Huila', 'La Guajira', 'Tolima', 'Cesar'],
+  ['¿En qué municipio está la Catedral de Sal?', 'Zipaquirá', 'Nemocón', 'Chía', 'Guatavita'],
+  ['¿En qué municipio está la Piedra del Peñol?', 'Guatapé', 'Santa Fe de Antioquia', 'Jardín', 'Rionegro'],
+  ['¿Qué río es conocido como el "río de los cinco colores"?', 'Caño Cristales', 'Río Magdalena', 'Río Cauca', 'Río Atrato'],
+  ['¿Qué departamentos forman el Eje Cafetero?', 'Caldas, Risaralda y Quindío', 'Antioquia, Caldas y Tolima', 'Quindío, Valle y Tolima', 'Risaralda, Chocó y Caldas'],
+  ['¿En qué año la UNESCO declaró patrimonio el Paisaje Cultural Cafetero?', '2011', '2003', '2015', '1998'],
+  ['¿Qué colombiano ganó el Tour de Francia en 2019?', 'Egan Bernal', 'Nairo Quintana', 'Rigoberto Urán', 'Esteban Chaves'],
+  ['¿En qué deporte ganó Mariana Pajón dos oros olímpicos?', 'BMX', 'Ciclismo de ruta', 'Patinaje', 'Pesas'],
+  ['¿En qué prueba ganó Caterine Ibargüen el oro en Río 2016?', 'Salto triple', 'Salto largo', 'Salto alto', '100 metros'],
+  ['¿Quién fue el goleador del Mundial de Brasil 2014?', 'James Rodríguez', 'Thomas Müller', 'Lionel Messi', 'Neymar'],
+  ['¿En qué ciudad nació Shakira?', 'Barranquilla', 'Cartagena', 'Bogotá', 'Santa Marta'],
+  ['¿Qué artista colombiano es famoso por sus figuras voluminosas?', 'Fernando Botero', 'Alejandro Obregón', 'Débora Arango', 'Omar Rayo'],
+  ['¿Quién escribió la novela "María"?', 'Jorge Isaacs', 'José Eustasio Rivera', 'Tomás Carrasquilla', 'Rafael Pombo'],
+  ['¿Quién escribió "La vorágine"?', 'José Eustasio Rivera', 'Jorge Isaacs', 'Gabriel García Márquez', 'José Asunción Silva'],
+  ['¿Qué ciudad colombiana es conocida como "La Ciudad Amurallada"?', 'Cartagena', 'Popayán', 'Santa Marta', 'Mompox'],
+  ['¿En qué sierra está Ciudad Perdida (Teyuna)?', 'Sierra Nevada de Santa Marta', 'Serranía de la Macarena', 'Sierra Nevada del Cocuy', 'Serranía del Perijá'],
+  ['¿De qué material se teje el sombrero vueltiao?', 'Caña flecha', 'Paja toquilla', 'Fique', 'Iraca'],
+  ['¿Cuál es el orden de los colores de la bandera de Colombia, de arriba abajo?', 'Amarillo, azul y rojo', 'Amarillo, rojo y azul', 'Azul, amarillo y rojo', 'Rojo, azul y amarillo'],
+  ['¿Qué islas colombianas están en el mar Caribe?', 'San Andrés y Providencia', 'Gorgona y Malpelo', 'Islas del Rosario y Gorgona', 'Malpelo y San Andrés'],
+  ['¿En qué océano está la isla Gorgona?', 'Pacífico', 'Atlántico', 'Índico', 'Mar Caribe'],
+  ['¿Cuál es el planeta más grande del sistema solar?', 'Júpiter', 'Saturno', 'Neptuno', 'La Tierra'],
+  ['¿Cuál es el planeta más cercano al Sol?', 'Mercurio', 'Venus', 'Marte', 'La Tierra'],
+  ['¿Cuál es el océano más grande del mundo?', 'Pacífico', 'Atlántico', 'Índico', 'Ártico'],
+  ['¿Cuántos huesos tiene el cuerpo humano adulto?', '206', '186', '226', '312'],
+  ['¿Cuál es el símbolo químico del oro?', 'Au', 'Or', 'Ag', 'Go'],
+  ['¿Cuál es el símbolo químico del hierro?', 'Fe', 'Hi', 'Ir', 'H'],
+  ['¿Qué gas es el más abundante en el aire que respiramos?', 'Nitrógeno', 'Oxígeno', 'Dióxido de carbono', 'Hidrógeno'],
+  ['¿Qué metal es líquido a temperatura ambiente?', 'Mercurio', 'Plomo', 'Estaño', 'Aluminio'],
+  ['¿Quién escribió "Don Quijote de la Mancha"?', 'Miguel de Cervantes', 'Lope de Vega', 'Francisco de Quevedo', 'Garcilaso de la Vega'],
+  ['¿Quién pintó la Mona Lisa?', 'Leonardo da Vinci', 'Miguel Ángel', 'Rafael', 'Botticelli'],
+  ['¿En qué año llegó Cristóbal Colón a América?', '1492', '1498', '1500', '1519'],
+  ['¿Cuál es el país más grande de Sudamérica?', 'Brasil', 'Argentina', 'Perú', 'Colombia'],
+  ['¿Cuál es la capital de Perú?', 'Lima', 'Cusco', 'Arequipa', 'Quito'],
+  ['¿Cuál es la capital de Ecuador?', 'Quito', 'Guayaquil', 'Cuenca', 'Lima'],
+  ['¿Cuál es la capital de Australia?', 'Canberra', 'Sídney', 'Melbourne', 'Perth'],
+  ['¿Cuál es la capital de Canadá?', 'Ottawa', 'Toronto', 'Montreal', 'Vancouver'],
+  ['¿Cuál es el río más caudaloso del mundo?', 'Amazonas', 'Nilo', 'Misisipi', 'Yangtsé'],
+  ['¿Cuál es el animal terrestre más rápido?', 'El guepardo', 'El león', 'El antílope', 'El caballo'],
+  ['¿Cuál es el animal más grande que existe?', 'La ballena azul', 'El elefante africano', 'El tiburón ballena', 'La jirafa'],
+  ['¿Cuántos lados tiene un hexágono?', '6', '5', '7', '8'],
+  ['¿Cuántos minutos tiene un día?', '1.440', '1.240', '1.400', '2.400'],
+  ['¿Cuál es la fórmula química del agua?', 'H₂O', 'CO₂', 'O₂', 'H₂O₂'],
+  ['¿Qué país tiene forma de bota?', 'Italia', 'Grecia', 'Portugal', 'Chile'],
+  ['¿Cuál es la montaña más alta del mundo?', 'El Everest', 'El K2', 'El Aconcagua', 'El Kilimanjaro'],
+  ['¿Cuál es la montaña más alta de América?', 'El Aconcagua', 'El Chimborazo', 'El Denali', 'El Huascarán'],
+  ['¿Qué moneda usa Colombia?', 'El peso', 'El sol', 'El bolívar', 'El colón'],
+  ['¿Con qué países limita Colombia por tierra?', 'Venezuela, Brasil, Perú, Ecuador y Panamá', 'Venezuela, Brasil, Perú y Ecuador', 'Venezuela, Perú, Ecuador, Panamá y Bolivia', 'Brasil, Perú, Ecuador y Panamá'],
+  ['¿Qué océano baña la costa del Chocó?', 'Pacífico', 'Atlántico', 'Mar Caribe', 'Índico'],
+  ['¿En qué departamento está el Parque Tayrona?', 'Magdalena', 'La Guajira', 'Atlántico', 'Cesar'],
+  ['¿Qué ciudad es la capital del Valle del Cauca?', 'Cali', 'Palmira', 'Buenaventura', 'Tuluá'],
+];
+const triviaDe = rng => shuffle(TRIVIA, rng).slice(0, 5).map(q => ({ q: q[0], ok: q[1], ops: shuffle(q.slice(1), rng) }));
+function jTrivia(rng, reto) {
+  const qs = triviaDe(rng); let k = 0, pts = 0, aciertos = 0, t0, iv;
+  const sig = () => {
+    clearInterval(iv);
+    if (k >= qs.length) return pantallaFin('trivia', pts, ` · ${aciertos} de ${qs.length} correctas`, reto);
+    const q = qs[k]; t0 = Date.now();
+    J.innerHTML = `<div class="j-barra"><i id="tB" style="width:100%"></i></div><div class="j-hud"><span>Pregunta ${k + 1} de ${qs.length}</span><span>${pts} puntos</span></div>
+      <div class="tv-q">${esc(q.q)}</div><div class="tv-o">${q.ops.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join('')}</div>`;
+    iv = setInterval(() => { const f = Math.max(0, 1 - (Date.now() - t0) / 15000); if ($('#tB')) $('#tB').style.width = f * 100 + '%'; if (f <= 0) responde(-1); }, 100);
+    limpiar = () => clearInterval(iv);
+    J.querySelector('.tv-o').onclick = e => { const b = e.target.closest('button'); if (b) responde(+b.dataset.i); };
+  };
+  const responde = i => {
+    clearInterval(iv); const q = qs[k], bs = J.querySelectorAll('.tv-o button'); if (!bs.length || J.querySelector('.tv-o.listo')) return;
+    J.querySelector('.tv-o').classList.add('listo');
+    bs.forEach((b, j) => { if (q.ops[j] === q.ok) b.classList.add('bien'); else if (j === i) b.classList.add('mal'); });
+    if (i >= 0 && q.ops[i] === q.ok) { aciertos++; pts += 100 + Math.round(Math.max(0, 15000 - (Date.now() - t0)) / 150); }
+    k++; setTimeout(sig, 1300);
+  };
+  sig();
+}
+
 { const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 3 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
 { const cd = store.get('cacheDep', null); if (cd && cd.ligas) { depDatos = cd; pintarDeportes(); } }
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
-cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes();
+cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarRetoCard(); pintarResumen();
 setInterval(cargarFinanzas, 60 * 60e3);
 setInterval(cargarClima, 30 * 60e3);
 setInterval(cargarNoticias, 15 * 60e3);
