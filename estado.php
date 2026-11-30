@@ -10,13 +10,14 @@ $edad = fn($f) => is_file($f) ? (int) round((time() - filemtime($f)) / 60) : nul
 // Feeds declarados en noticias.php
 preg_match_all("/^\s*'([a-z0-9]+)'\s*=>\s*(?:GN\(|')/m", file_get_contents(__DIR__ . '/noticias.php'), $m);
 $filas = []; $mal = 0;
+$fallas = is_file("$DIR/fallas.json") ? (json_decode(file_get_contents("$DIR/fallas.json"), true) ?: []) : [];
 foreach (array_unique($m[1]) as $k) {
     $f = "$DIR/v3-$k.json"; $it = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
     $n = count($it); $img = $n ? round(100 * count(array_filter($it, fn($x) => !empty($x['image']))) / $n) : 0;
     $ult = 0; foreach ($it as $x) $ult = max($ult, strtotime($x['date'] ?? '') ?: 0);
     $hUlt = $ult ? round((time() - $ult) / 3600, 1) : null; $e = $edad($f);
     $est = !$n ? 'mal' : ($e > 120 || $hUlt === null || $hUlt > 48 ? 'ojo' : 'ok'); if ($est !== 'ok') $mal++;
-    $filas[] = [$k, $n, $img, $hUlt, $e, $est];
+    $filas[] = [$k, $n, $img, $hUlt, $e, $est, $fallas[$k] ?? null];
 }
 usort($filas, fn($a, $b) => strcmp($a[5] === 'ok' ? 'z' : $a[5], $b[5] === 'ok' ? 'z' : $b[5]) ?: strcmp($a[0], $b[0]));
 $soc = []; foreach (glob("$DIR/social-v*.json") as $f) $soc = json_decode(file_get_contents($f), true) ?: $soc;
@@ -26,6 +27,7 @@ $extra = [
     ['Google Trends', count($soc['google'] ?? []), $sfE], ['Tendencias X (trends24)', count($soc['x'] ?? []), $sfE],
     ['Spotify Colombia (kworb)', count($soc['musica'] ?? []), $sfE], ['YouTube Colombia (kworb)', count($soc['yt'] ?? []), $sfE],
     ['Deportes: ligas con partidos', count($dep['ligas'] ?? []), $edad("$DIR/dep-partidos.json")],
+    ['Foto completa de noticias (todo.json)', is_file("$DIR/todo.json") ? count(json_decode(file_get_contents("$DIR/todo.json"), true)['feeds'] ?? []) : 0, $edad("$DIR/todo.json")],
 ];
 foreach ($extra as $x) if (!$x[1]) $mal++;
 ?><!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estado · Hoy.</title>
@@ -36,5 +38,5 @@ table{border-collapse:collapse;width:100%;max-width:760px;margin-bottom:22px}td,
 <p>Revisado <?= date('d/m/Y g:i a') ?>. "ojo" = sin renovar hace más de 2 h o sin notas nuevas en 48 h. "mal" = vacío.</p>
 <table><tr><th>Tendencias y deportes</th><th>Elementos</th><th>Caché (min)</th></tr>
 <?php foreach ($extra as $x): ?><tr><td><?= $h($x[0]) ?></td><td class="n <?= $x[1] ? 'ok' : 'mal' ?>"><?= $x[1] ?></td><td class="n"><?= $x[2] ?? '—' ?></td></tr><?php endforeach ?></table>
-<table><tr><th>Feed</th><th>Notas</th><th>% con foto</th><th>Última nota (h)</th><th>Caché (min)</th><th></th></tr>
-<?php foreach ($filas as $f): ?><tr><td><?= $h($f[0]) ?></td><td class="n"><?= $f[1] ?></td><td class="n"><?= $f[2] ?>%</td><td class="n"><?= $f[3] ?? '—' ?></td><td class="n"><?= $f[4] ?? '—' ?></td><td class="<?= $f[5] ?>"><?= $f[5] ?></td></tr><?php endforeach ?></table>
+<table><tr><th>Feed</th><th>Notas</th><th>% con foto</th><th>Última nota (h)</th><th>Caché (min)</th><th></th><th>Fallas</th></tr>
+<?php foreach ($filas as $f): ?><tr><td><?= $h($f[0]) ?></td><td class="n"><?= $f[1] ?></td><td class="n"><?= $f[2] ?>%</td><td class="n"><?= $f[3] ?? '—' ?></td><td class="n"><?= $f[4] ?? '—' ?></td><td class="<?= $f[5] ?>"><?= $f[5] ?></td><td class="n"><?= $f[6] ? $h($f[6]['n'] . ' (últ. ' . date('d/m g:i a', strtotime($f[6]['t'])) . ', código ' . $f[6]['code'] . ')') : '' ?></td></tr><?php endforeach ?></table>

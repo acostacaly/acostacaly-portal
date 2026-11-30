@@ -425,8 +425,12 @@ function normaliza(feed, x) {
 const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; return x; };
 const deFeeds = feeds => { const out = {}; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))); return out; };
 function guardarCacheNoti(feeds) {
-  const c = {}; for (const k in feeds) c[k] = feeds[k].slice(0, 14).map(x => ({ title: x.title, link: x.link, date: x.date, image: x.image, summary: String(x.summary || '').slice(0, 260) }));
-  store.set('cacheNoti', { t: Date.now(), f: c });
+  // Copia local para abrir al instante y para no quedar en blanco si el servidor no responde. Si no cabe, se achica.
+  for (const [n, r] of [[12, 220], [7, 140], [4, 0]]) {
+    const c = {}; for (const k in feeds) c[k] = feeds[k].slice(0, n).map(x => ({ title: x.title, link: x.link, date: x.date, image: x.image, summary: String(x.summary || '').slice(0, r) }));
+    try { localStorage.setItem('portal:cacheNoti', JSON.stringify({ t: Date.now(), f: c })); return; } catch {}
+  }
+  metrica('noti_cache_lleno');
 }
 let notiFallas = 0;
 async function cargarNoticias() {
@@ -434,7 +438,8 @@ async function cargarNoticias() {
   if (location.protocol.startsWith('http')) {
     // Dos intentos al servidor; si falla, se conserva lo que ya se ve (nunca se reemplaza por vacío).
     for (let k = 0; k < 2 && !porFeed; k++) {
-      try { const j = await getJSON('noticias.php?todo=1' + (k ? '&r=' + Date.now() : ''), k ? 30000 : 20000); if (j.feeds && Object.keys(j.feeds).length) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } } catch {}
+      try { const j = await getJSON('noticias.php?todo=1' + (k ? '&r=' + Date.now() : ''), k ? 30000 : 20000); if (j.feeds && Object.keys(j.feeds).length) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } }
+      catch (e) { metrica('noti_falla:' + (e && e.name === 'AbortError' ? 'tiempo' : /HTTP/.test(e && e.message) ? e.message.replace(/\D/g, '') : 'formato')); }
     }
     if (!porFeed) { notiFallas++; setTimeout(cargarNoticias, Math.min(notiFallas, 4) * 30e3); if (!noti) { noti = {}; armarCola(); } return; }
     notiFallas = 0;
@@ -1541,7 +1546,7 @@ function marcarDesliza(el) {
 new MutationObserver(() => $$('.cats').forEach(marcarDesliza)).observe($('#bloques'), { childList: true, subtree: true });
 $$('.cats').forEach(marcarDesliza);
 
-{ const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 3 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
+{ const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 7 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
 { const cd = store.get('cacheDep', null); if (cd && cd.ligas) { depDatos = cd; pintarDeportes(); } }
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
 cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial();

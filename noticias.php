@@ -2,7 +2,9 @@
 /**
  * Proxy de noticias del portal.
  *   noticias.php?f=clave   → un feed
- *   noticias.php?todo=1    → todos los feeds (en paralelo, con caché de 15 min por feed)
+ *   noticias.php?todo=1    → todos los feeds. Se sirve siempre una foto ya armada (cache/todo.json) al instante;
+ *                            la renovación ocurre aparte: tarea programada (cron) o, de respaldo, después de responder.
+ *   php noticias.php cron  → renueva todo (para la tarea programada de Hostinger, cada 10 minutos)
  * Devuelve título, enlace, fecha, imagen y un resumen corto de cada noticia.
  */
 header('Content-Type: application/json; charset=utf-8');
@@ -70,7 +72,8 @@ $FEEDS = [
     'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
 ];
 $TTL = 900;   // caché por feed (segundos)
-$MAX = 10;    // noticias por feed
+$MAX = 12;    // noticias que se leen de cada feed
+$GUARDA = 16; // noticias que se conservan por medio (se suman a las anteriores: si un medio falla, no se queda vacío)
 $GNEWS = ['espectador', 'caracoltv', 'cnn'];   // vía Google Noticias: se limpia el nombre del medio del título
 // Ruido que no es noticia (loterías, horóscopos)
 $RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la) (loter|sorteo))/iu';
@@ -148,17 +151,25 @@ function nuevoCurl($url) {
     ]);
     return $ch;
 }
+/** Une lo nuevo con lo que ya había (sin repetir), más reciente primero, sin notas de más de 3 días. */
+function unir(array $nuevas, array $viejas, $cap) {
+    $vistos = []; $out = [];
+    foreach (array_merge($nuevas, $viejas) as $x) { $l = $x['link'] ?? ''; if ($l === '' || isset($vistos[$l])) continue; $vistos[$l] = 1; $out[] = $x; }
+    usort($out, fn($a, $b) => strcmp($b['date'] ?? '', $a['date'] ?? ''));
+    $lim = date('c', time() - 3 * 86400);
+    $rec = array_values(array_filter($out, fn($x) => ($x['date'] ?? '') >= $lim));
+    return array_slice(count($rec) >= 4 ? $rec : $out, 0, $cap);
+}
 /** Devuelve [clave => items] usando caché; descarga en paralelo lo vencido. */
 function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
-    global $GNEWS;
+    global $GNEWS, $GUARDA;
     $out = []; $pend = [];
     foreach ($claves as $k) {
         $f = "$DIR/v3-$k.json";
         if (is_file($f) && time() - filemtime($f) < $TTL) { $out[$k] = json_decode(file_get_contents($f), true) ?: []; }
         else $pend[$k] = $f;
     }
-    // Marca lo vencido como "en renovación": las visitas simultáneas reciben la copia anterior y no repiten la descarga.
-    foreach ($pend as $f) if (is_file($f)) @touch($f);
+    foreach ($pend as $f) if (is_file($f)) @touch($f);   // marca "en renovación" para que nadie más repita la descarga
     if ($pend) {
         $mh = curl_multi_init(); $hs = [];
         foreach ($pend as $k => $f) { $hs[$k] = nuevoCurl($FEEDS[$k]); curl_multi_add_handle($mh, $hs[$k]); }
@@ -167,32 +178,46 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
         foreach ($hs as $k => $ch) {
             $xml = curl_multi_getcontent($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_multi_remove_handle($mh, $ch); curl_close($ch);
+            $viejas = is_file($pend[$k]) ? (json_decode(file_get_contents($pend[$k]), true) ?: []) : [];
             $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null;
-            if ($items) { @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
-            elseif (is_file($pend[$k])) { $out[$k] = json_decode(file_get_contents($pend[$k]), true) ?: []; }   // mejor algo viejo que nada
-            else { $out[$k] = []; @file_put_contents($pend[$k], '[]', LOCK_EX); }   // así un medio caído no obliga a esperar en cada visita
+            if ($items) { $items = unir($items, $viejas, $GUARDA); @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
+            else { $out[$k] = $viejas; if (!is_file($pend[$k])) @file_put_contents($pend[$k], '[]', LOCK_EX); registrarFalla($k, $code); }
         }
         curl_multi_close($mh);
     }
     return $out;
 }
+function registrarFalla($k, $code) {
+    global $DIR; $f = "$DIR/fallas.json"; $d = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
+    $d[$k] = ['n' => ($d[$k]['n'] ?? 0) + 1, 'code' => $code, 't' => date('c')]; @file_put_contents($f, json_encode($d), LOCK_EX);
+}
+/** Renueva todo y deja una foto completa en cache/todo.json. Un solo proceso a la vez. */
+function renovarTodo(array $FEEDS, $DIR, $TTL, $MAX, $forzar = false) {
+    $lk = fopen("$DIR/renovar.lock", 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return null;
+    @set_time_limit(120);
+    $feeds = obtener(array_keys($FEEDS), $FEEDS, $DIR, $forzar ? 0 : $TTL, $MAX);
+    $js = json_encode(['feeds' => $feeds, 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if (array_sum(array_map('count', $feeds)) > 50) { @file_put_contents("$DIR/todo.tmp", $js, LOCK_EX); @rename("$DIR/todo.tmp", "$DIR/todo.json"); }
+    flock($lk, LOCK_UN); fclose($lk);
+    return $js;
+}
+
+if (PHP_SAPI === 'cli') { renovarTodo($FEEDS, $DIR, 540, $MAX); echo "ok\n"; exit; }
 
 if (isset($_GET['todo'])) {
-    // Respuesta inmediata con lo guardado (aunque esté un poco vieja) y renovación después de enviarla,
-    // para que nadie espere las descargas de 50+ medios. Solo se espera si falta alguna copia.
-    $falta = false; $vencido = false;
-    foreach (array_keys($FEEDS) as $k) { $f = "$DIR/v3-$k.json"; if (!is_file($f)) { $falta = true; break; } if (time() - filemtime($f) >= $TTL) $vencido = true; }
-    $fin = function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : (function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : null);
-    if (!$falta && $vencido && $fin) {
-        $feeds = []; foreach (array_keys($FEEDS) as $k) $feeds[$k] = json_decode(file_get_contents("$DIR/v3-$k.json"), true) ?: [];
-        echo json_encode(['feeds' => $feeds, 'updated' => date('c'), 'stale' => true], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $fin(); ignore_user_abort(true); @set_time_limit(60);
-        obtener(array_keys($FEEDS), $FEEDS, $DIR, $TTL, $MAX);
+    $T = "$DIR/todo.json";
+    if (is_file($T)) {
+        // Siempre al instante: la foto guardada. Si está vieja, se renueva después de responder.
+        readfile($T);
+        if (time() - filemtime($T) >= $TTL) {
+            if (function_exists('litespeed_finish_request')) litespeed_finish_request(); elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request(); else exit;
+            ignore_user_abort(true); renovarTodo($FEEDS, $DIR, $TTL, $MAX);
+        }
         exit;
     }
-    $feeds = obtener(array_keys($FEEDS), $FEEDS, $DIR, $TTL, $MAX);
-    echo json_encode(['feeds' => $feeds, 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
+    $js = renovarTodo($FEEDS, $DIR, $TTL, $MAX);
+    if ($js === null) { $feeds = []; foreach (array_keys($FEEDS) as $k) { $f = "$DIR/v3-$k.json"; $feeds[$k] = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []; } $js = json_encode(['feeds' => $feeds, 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+    echo $js; exit;
 }
 $f = isset($_GET['f']) ? preg_replace('/[^a-z]/', '', strtolower($_GET['f'])) : '';
 if (!isset($FEEDS[$f])) salir(400, ['error' => 'feed desconocido']);
