@@ -82,6 +82,7 @@ function partido($e) {
 if (isset($_GET['partidos'])) {
     $cache = "$DIR/dep-partidos.json";
     if (is_file($cache) && time() - filemtime($cache) < 240) { readfile($cache); exit; }
+    if (is_file($cache)) @touch($cache);   // evita descargas repetidas si llegan varias visitas a la vez
     $hoy = new DateTime('now', new DateTimeZone('America/Bogota'));
     $meses = [(clone $hoy)->modify('first day of last month')->format('Ym'), $hoy->format('Ym'), (clone $hoy)->modify('first day of next month')->format('Ym')];
     $urls = [];
@@ -121,6 +122,7 @@ if (isset($_GET['tabla'])) {
     if (!isset($LIGAS[$l])) salir(400, ['error' => 'Liga no válida']);
     $cache = "$DIR/dep-tabla-" . preg_replace('/[^a-z0-9.]/', '', $l) . '.json';
     if (is_file($cache) && time() - filemtime($cache) < 1800) { readfile($cache); exit; }
+    if (is_file($cache)) @touch($cache);
     $j = trae_varios(['t' => "$BASE/v2/sports/soccer/$l/standings"])['t'];
     if (!$j) { if (is_file($cache)) { readfile($cache); exit; } salir(502, ['error' => 'Tabla no disponible']); }
     $grupos = [];

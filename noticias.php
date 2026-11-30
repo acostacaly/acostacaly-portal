@@ -66,7 +66,6 @@ $FEEDS = [
     'genbeta'       => 'https://www.genbeta.com/feedburner.xml',
     'tiempotec'     => 'https://www.eltiempo.com/rss/tecnosfera_novedades-tecnologia.xml',
     'xatakaredes'   => 'https://www.xataka.com/tag/redes-sociales/rss2.xml',
-    'infobaetend'   => 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml',
     'pubentre'      => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml',
     'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
 ];
@@ -158,6 +157,8 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
         if (is_file($f) && time() - filemtime($f) < $TTL) { $out[$k] = json_decode(file_get_contents($f), true) ?: []; }
         else $pend[$k] = $f;
     }
+    // Marca lo vencido como "en renovación": las visitas simultáneas reciben la copia anterior y no repiten la descarga.
+    foreach ($pend as $f) if (is_file($f)) @touch($f);
     if ($pend) {
         $mh = curl_multi_init(); $hs = [];
         foreach ($pend as $k => $f) { $hs[$k] = nuevoCurl($FEEDS[$k]); curl_multi_add_handle($mh, $hs[$k]); }

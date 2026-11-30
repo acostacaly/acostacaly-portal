@@ -12,8 +12,9 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $CF = "$DIR/social-v3.json";
-$debug = isset($_GET['debug']);
+$debug = false;   // sin modo de depuración público: cada llamada sin caché dispara 4 descargas externas
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
+if (is_file($CF)) @touch($CF);
 
 function traer(array $urls) {
     $mh = curl_multi_init(); $hs = [];

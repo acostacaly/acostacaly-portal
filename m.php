@@ -29,6 +29,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     flock($fh, LOCK_EX);
     $dat = json_decode(stream_get_contents($fh) ?: '{}', true) ?: [];
     $dat += ['u' => [], 'n' => [], 's' => []];
+    if (!isset($dat['u'][$j['id']]) && count($dat['u']) >= 50000) { flock($fh, LOCK_UN); fclose($fh); http_response_code(204); exit; }   // tope diario contra abuso
     $dat['u'][$j['id']] = $d0;
     foreach (array_slice($j['ev'], 0, 120) as $e) {
         $v = null;
