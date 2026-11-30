@@ -44,9 +44,35 @@ $FEEDS = [
     'espinof'       => 'https://www.espinof.com/feedburner.xml',
     'cinemania'     => 'https://www.20minutos.es/rss/cinemania/',
     'eom'           => 'https://elordenmundial.com/feed/',
+    'espectador'    => 'https://news.google.com/rss/search?q=site%3Aelespectador.com+when%3A1d&hl=es-419&gl=CO&ceid=CO%3Aes-419',
+    'caracoltv'     => 'https://news.google.com/rss/search?q=site%3Anoticiascaracol.com+when%3A1d&hl=es-419&gl=CO&ceid=CO%3Aes-419',
+    'caracolradio'  => 'https://caracol.com.co/arc/outboundfeeds/rss/?outputType=xml',
+    'colombiano'    => 'https://www.elcolombiano.com/rss/colombia.xml',
+    'heraldo'       => 'https://www.elheraldo.co/arc/outboundfeeds/rss/?outputType=xml',
+    'elpaiscali'    => 'https://www.elpais.com.co/arc/outboundfeeds/rss/?outputType=xml',
+    'infobaecol'    => 'https://www.infobae.com/arc/outboundfeeds/rss/category/colombia/?outputType=xml',
+    'silla'         => 'https://www.lasillavacia.com/feed/',
+    'orillas'       => 'https://www.las2orillas.co/feed/',
+    'infobaeam'     => 'https://www.infobae.com/arc/outboundfeeds/rss/?outputType=xml',
+    'cnn'           => 'https://news.google.com/rss/search?q=site%3Acnnespanol.cnn.com+when%3A1d&hl=es-419&gl=CO&ceid=CO%3Aes-419',
+    'dw'            => 'https://rss.dw.com/rdf/rss-sp-all',
+    'francia'       => 'https://www.france24.com/es/rss',
+    'elmundo'       => 'https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml',
+    'europapress'   => 'https://www.europapress.es/rss/rss.aspx',
+    'rtve'          => 'https://api2.rtve.es/rss/temas_noticias.xml',
+    'valora'        => 'https://www.valoraanalitik.com/feed/',
+    'semanaeco'     => 'https://www.semana.com/arc/outboundfeeds/rss/category/economia/?outputType=xml',
+    'semanadep'     => 'https://www.semana.com/arc/outboundfeeds/rss/category/deportes/?outputType=xml',
+    'genbeta'       => 'https://www.genbeta.com/feedburner.xml',
+    'tiempotec'     => 'https://www.eltiempo.com/rss/tecnosfera_novedades-tecnologia.xml',
+    'xatakaredes'   => 'https://www.xataka.com/tag/redes-sociales/rss2.xml',
+    'infobaetend'   => 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml',
 ];
 $TTL = 900;   // caché por feed (segundos)
-$MAX = 12;    // noticias por feed
+$MAX = 10;    // noticias por feed
+$GNEWS = ['espectador', 'caracoltv', 'cnn'];   // vía Google Noticias: se limpia el nombre del medio del título
+// Ruido que no es noticia (loterías, horóscopos)
+$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la) (loter|sorteo))/iu';
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 
@@ -87,7 +113,8 @@ function imagen($it) {
     }
     return preg_match('#^https?://#i', $img) ? $img : '';
 }
-function parsear($xml, $max) {
+function parsear($xml, $max, $gn = false) {
+    global $RUIDO;
     libxml_use_internal_errors(true);
     $doc = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET);
     if ($doc === false) return null;
@@ -102,10 +129,11 @@ function parsear($xml, $max) {
         $fecha = (string) ($it->pubDate ?: $it->published ?: $it->updated);
         if ($fecha === '') { $dc = $it->children('http://purl.org/dc/elements/1.1/'); $fecha = (string) $dc->date; }
         $ts = $fecha ? strtotime($fecha) : false;
-        if ($titulo === '' || !preg_match('#^https?://#i', $link)) continue;
+        if ($gn) $titulo = preg_replace('/\s+-\s+[^-]{2,40}$/u', '', $titulo);
+        if ($titulo === '' || !preg_match('#^https?://#i', $link) || preg_match($RUIDO, $titulo)) continue;
         $resumen = limpio((string) $it->description);
         if ($resumen === '') $resumen = limpio((string) $it->summary . (string) $it->children('http://purl.org/rss/1.0/modules/content/')->encoded);
-        if ($resumen === $titulo) $resumen = '';
+        if ($resumen === $titulo || $gn) $resumen = '';
         $items[] = ['title' => $titulo, 'link' => $link, 'date' => $ts ? date('c', $ts) : null, 'image' => imagen($it), 'summary' => corta($resumen, 320)];
     }
     return $items;
@@ -115,12 +143,13 @@ function nuevoCurl($url) {
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
         CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 10, CURLOPT_ENCODING => '',
-        CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; PortalHoy/3.0)',
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 PortalHoy/4',
     ]);
     return $ch;
 }
 /** Devuelve [clave => items] usando caché; descarga en paralelo lo vencido. */
 function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
+    global $GNEWS;
     $out = []; $pend = [];
     foreach ($claves as $k) {
         $f = "$DIR/v3-$k.json";
@@ -135,7 +164,7 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
         foreach ($hs as $k => $ch) {
             $xml = curl_multi_getcontent($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_multi_remove_handle($mh, $ch); curl_close($ch);
-            $items = ($xml && $code < 400) ? parsear($xml, $MAX) : null;
+            $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null;
             if ($items) { @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
             elseif (is_file($pend[$k])) { $out[$k] = json_decode(file_get_contents($pend[$k]), true) ?: []; }   // mejor algo viejo que nada
             else $out[$k] = [];
