@@ -1,0 +1,1231 @@
+'use strict';
+/* =========================================================
+   Hoy · v3 (app)
+   ========================================================= */
+
+const FEEDS = {
+  eltiempo:      { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/colombia.xml' },
+  semana:        { n: 'Semana',           u: 'https://www.semana.com/arc/outboundfeeds/rss/?outputType=xml' },
+  bbc:           { n: 'BBC Mundo',        u: 'https://feeds.bbci.co.uk/mundo/rss.xml' },
+  elpais:        { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/america/portada' },
+  elpaisint:     { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/internacional/portada' },
+  xataka:        { n: 'Xataka',           u: 'https://www.xataka.com/index.xml' },
+  elpaistec:     { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/tecnologia/portada' },
+  tecnosfera:    { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/tecnosfera.xml' },
+  xatakaia:      { n: 'Xataka',           u: 'https://www.xataka.com/tag/inteligencia-artificial/rss2.xml' },
+  elpaisia:      { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/list/ep/site/elpais.com/tag/inteligencia_artificial_a' },
+  wwwhatia:      { n: "WWWhat's new",     u: 'https://wwwhatsnew.com/category/inteligencia-artificial/feed/' },
+  elpaiscien:    { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/ciencia/portada' },
+  bbccien:       { n: 'BBC Mundo',        u: 'https://feeds.bbci.co.uk/mundo/temas/ciencia/rss.xml' },
+  nasa:          { n: 'NASA Ciencia',     u: 'https://ciencia.nasa.gov/feed/' },
+  eltiemposalud: { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/salud.xml' },
+  bbcsalud:      { n: 'BBC Mundo',        u: 'https://feeds.bbci.co.uk/mundo/temas/salud/rss.xml' },
+  elpaissalud:   { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/salud-y-bienestar/portada' },
+  larepublica:   { n: 'La República',     u: 'https://www.larepublica.co/rss/' },
+  portafolio:    { n: 'Portafolio',       u: 'https://www.portafolio.co/rss/economia.xml' },
+  elpaiseco:     { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/economia/portada' },
+  eltiempodep:   { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/deportes.xml' },
+  marca:         { n: 'Marca',            u: 'https://e00-marca.uecdn.es/rss/portada.xml' },
+  md:            { n: 'Mundo Deportivo',  u: 'https://www.mundodeportivo.com/rss/home.xml' },
+  eltdepfut:     { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/deportes_futbol-colombiano.xml' },
+  elpdep:        { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/deportes/portada' },
+  semgente:      { n: 'Semana',           u: 'https://www.semana.com/arc/outboundfeeds/rss/category/gente/?outputType=xml' },
+  m20gente:      { n: '20minutos',        u: 'https://www.20minutos.es/rss/gente/' },
+  elpgente:      { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/gente/portada' },
+  elptv:         { n: 'El País',          u: 'https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/section/television/portada' },
+  eltentret:     { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/cultura_entretenimiento.xml' },
+  eltcine:       { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/cultura_cine-y-tv.xml' },
+  espinof:       { n: 'Espinof',          u: 'https://www.espinof.com/feedburner.xml' },
+  cinemania:     { n: 'Cinemanía',        u: 'https://www.20minutos.es/rss/cinemania/' },
+  eom:           { n: 'El Orden Mundial', u: 'https://elordenmundial.com/feed/' },
+};
+const CATS = [
+  { id: 'destacadas',  n: 'Destacadas' },
+  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana'] },
+  { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint'] },
+  { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'md', 'marca', 'elpdep'] },
+  { id: 'farandula',   n: 'Farándula',   f: ['semgente', 'm20gente', 'elpgente', 'elptv', 'eltentret'] },
+  { id: 'cine',        n: 'Cine',        f: ['eltcine', 'espinof', 'cinemania'] },
+  { id: 'tecnologia',  n: 'Tecnología',  f: ['xataka', 'elpaistec', 'tecnosfera'] },
+  { id: 'ia',          n: 'IA',          f: ['xatakaia', 'elpaisia', 'wwwhatia'] },
+  { id: 'ciencia',     n: 'Ciencia',     f: ['elpaiscien', 'bbccien', 'nasa'] },
+  { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
+  { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'elpaiseco'] },
+  { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
+];
+const MONEDAS = ['usd','eur','cop','mxn','brl','ars','clp','pen','uyu','pyg','bob','crc','gtq','dop','pab','cad','gbp','chf','jpy','cny','krw','inr','aud','nzd','sek','nok','dkk','pln','try','zar','aed','sar','ils','hkd','sgd','thb'];
+/*@@CIUDADES@@*/
+/*@@DATOS@@*/
+
+/* =========================================================
+   UTILIDADES
+   ========================================================= */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const pad = n => String(n).padStart(2, '0');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const cssUrl = u => `url('${String(u).replace(/'/g, '%27').replace(/"/g, '%22').replace(/[\\\n\r]/g, '')}')`;
+const nf = (n, d = 2) => new Intl.NumberFormat('es-CO', { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+const nfAuto = n => { const a = Math.abs(n); const d = a >= 1000 ? 0 : a >= 1 ? 2 : a >= 0.01 ? 4 : 6; return nf(n, d); };
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const deYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const diaN = d => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const hoy0 = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const MES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const DIA_C = ['dom','lun','mar','mié','jue','vie','sáb'];
+const fCorta = d => `${DIA_C[d.getDay()]} ${d.getDate()} ${MES_C[d.getMonth()]}`;
+const fCortaA = d => `${fCorta(d)} ${d.getFullYear()}`;
+const fLarga = d => d.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long' });
+const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
+const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' });
+function hace(fecha) {
+  if (!fecha || isNaN(fecha)) return '';
+  const s = (fecha - Date.now()) / 1000, a = Math.abs(s);
+  if (a < 3600) return rtf.format(Math.round(s / 60), 'minute');
+  if (a < 86400) return rtf.format(Math.round(s / 3600), 'hour');
+  return rtf.format(Math.round(s / 86400), 'day');
+}
+const store = {
+  get(k, def) { try { const v = localStorage.getItem('portal:' + k); return v === null ? def : JSON.parse(v); } catch { return def; } },
+  set(k, v) { try { localStorage.setItem('portal:' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('portal:' + k); } catch {} },
+};
+async function getJSON(url, ms = 10000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function datos(clave, url, minutos, transformar = x => x) {
+  const c = store.get('c:' + clave, null);
+  if (c && Date.now() - c.t < minutos * 60e3) return c.d;
+  try { const d = transformar(await getJSON(url)); store.set('c:' + clave, { t: Date.now(), d }); return d; }
+  catch (e) { if (c) return c.d; throw e; }
+}
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = (a, b, r = Math.random) => a + Math.floor(r() * (b - a + 1));
+const shuffle = (arr, r = Math.random) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const parseMonto = s => { s = String(s || '').trim().replace(/\s/g, '').replace(/[^\d.,-]/g, ''); if (/,\d{1,6}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else if (/\.\d{3}(\.|$)/.test(s) && !/\.\d{1,2}$/.test(s)) s = s.replace(/\./g, ''); else s = s.replace(/,/g, ''); const n = parseFloat(s); return isFinite(n) ? n : 0; };
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
+async function copiar(txt) { try { await navigator.clipboard.writeText(txt); toast('Copiado'); } catch { toast('No se pudo copiar'); } }
+const IC = {
+  atras: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  abajo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+  flecha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+  guardar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1z"/></svg>',
+  guardado: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1z"/></svg>',
+  compartir: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  buscar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>',
+};
+
+/* =========================================================
+   HOJAS (pantallas superpuestas con botón atrás)
+   ========================================================= */
+const hojas = [];
+function abrirHoja(titulo, render, alCerrar) {
+  const el = document.createElement('div');
+  el.className = 'hoja';
+  el.innerHTML = `<div class="hoja-top"><button class="atras" aria-label="Volver">${IC.atras}</button><h2>${esc(titulo)}</h2></div><div class="hoja-c"></div>`;
+  $('#app').appendChild(el);
+  const cuerpo = el.querySelector('.hoja-c');
+  hojas.push({ el, alCerrar });
+  el.querySelector('.atras').onclick = () => history.back();
+  try { history.pushState({ hoja: hojas.length }, ''); } catch {}
+  render(cuerpo, el);
+  requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
+  return cuerpo;
+}
+function quitarHoja() {
+  const h = hojas.pop(); if (!h) return;
+  try { h.alCerrar && h.alCerrar(); } catch {}
+  h.el.classList.remove('on');
+  setTimeout(() => h.el.remove(), 340);
+}
+addEventListener('popstate', () => { if (hojas.length) quitarHoja(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && hojas.length) history.back(); });
+
+/* =========================================================
+   MENÚ Y PÁGINAS
+   ========================================================= */
+const scroller = $('#bloques');
+$('#menu').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.mas) return abrirMas();
+  irA(document.getElementById(b.dataset.ir));
+});
+const relTop = p => p.offsetTop - $('#p-noticias').offsetTop;
+function irA(p) { scroller.scrollTo({ top: relTop(p), behavior: 'smooth' }); }
+function pagActual() { const pags = $$('.pag'), y = scroller.scrollTop; let i = 0; pags.forEach((p, k) => { if (relTop(p) <= y + 6) i = k; }); return { pags, i, y }; }
+// Rueda del mouse: un gesto = un bloque (si el bloque cabe en pantalla)
+let ruedaBloq = 0;
+scroller.addEventListener('wheel', e => {
+  if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || Math.abs(e.deltaY) < 2) return;
+  const { pags, i, y } = pagActual(), p = pags[i], H = scroller.clientHeight, ini = relTop(p), fin = ini + p.offsetHeight;
+  if (e.deltaY > 0 && y + H < fin - 4) return;          // el bloque es más alto que la pantalla: deja bajar dentro
+  if (e.deltaY < 0 && y > ini + 4) return;              // deja subir dentro del bloque
+  e.preventDefault();
+  if (Date.now() < ruedaBloq) return;
+  const dest = e.deltaY > 0 ? pags[i + 1] : pags[i - 1];
+  if (!dest) return;
+  ruedaBloq = Date.now() + 650;
+  scroller.scrollTo({ top: e.deltaY > 0 ? relTop(dest) : Math.max(0, relTop(dest) + dest.offsetHeight - H), behavior: 'smooth' });
+}, { passive: false });
+const obs = new IntersectionObserver(ents => {
+  ents.forEach(en => {
+    if (en.isIntersecting && en.intersectionRatio > 0.55) {
+      const m = en.target.dataset.menu;
+      $$('#menu button[data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === m));
+    }
+  });
+}, { root: scroller, threshold: [0.55, 0.8] });
+$$('.pag').forEach(p => obs.observe(p));
+// teclado en escritorio: flechas/AvPág saltan de página
+addEventListener('keydown', e => {
+  if (hojas.length || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const { pags, i } = pagActual();
+  if (['ArrowDown', 'PageDown'].includes(e.key) && pags[i + 1]) { e.preventDefault(); irA(pags[i + 1]); }
+  if (['ArrowUp', 'PageUp'].includes(e.key) && i > 0) { e.preventDefault(); irA(pags[i - 1]); }
+});
+
+/* ---------- tema / instalar ---------- */
+function ponerTema(t) { document.documentElement.dataset.theme = t; store.set('tema', t); $('meta[name=theme-color]').content = t === 'dark' ? '#0e0e0c' : '#f4f2ec'; }
+ponerTema(document.documentElement.dataset.theme || 'dark');
+let promptInstalar = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; });
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+/* =========================================================
+   FESTIVOS DE COLOMBIA
+   ========================================================= */
+/*@@FESTIVOS@@*/
+
+/* =========================================================
+   RELOJ Y FECHA
+   ========================================================= */
+function semanaISO(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const w = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - w); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return Math.ceil(((t - y0) / 864e5 + 1) / 7);
+}
+let ultimoDia = '';
+function tic() {
+  const now = new Date(), y = now.getFullYear(), H = now.getHours();
+  const hh = `${H % 12 || 12}:${pad(now.getMinutes())}`, ap = H < 12 ? 'a. m.' : 'p. m.';
+  $('#tHora').textContent = `${hh} ${ap}`;
+  $('#hH').textContent = hh; $('#hS').textContent = pad(now.getSeconds()); $('#hAp').textContent = ap;
+  if (ymd(now) !== ultimoDia) {
+    const primera = !ultimoDia; ultimoDia = ymd(now);
+    const total = diaN(new Date(y + 1, 0, 1)) - diaN(new Date(y, 0, 1)), doy = diaN(now) - diaN(new Date(y, 0, 1)) + 1;
+    $('#hFecha').textContent = cap(now.toLocaleDateString('es-CO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+    $('#hDatos').innerHTML = `<span>Día <b>${doy}</b> de ${total}</span><span>Semana <b>${semanaISO(now)}</b></span><span>Faltan <b>${total - doy}</b> días para ${y + 1}</span><span><b>${Math.round(doy / total * 100)} %</b> del año</span>`;
+    $('#hProg').style.width = (doy / total * 100).toFixed(1) + '%';
+    pintarFestivo(); pintarCielo(); pintarRetoCard(); pintarCinta();
+    if (!primera) { cargarDestacado(); pintarDato(true); }
+  }
+  if (now.getSeconds() % 30 === 0 && typeof relojesTick === 'function') relojesTick();
+}
+
+/* =========================================================
+   HOY: PRÓXIMO FESTIVO (primero) Y PUENTE
+   ========================================================= */
+function pintarFestivo() {
+  const hoy = hoy0(), h = diaN(hoy), f = proximosFestivos(hoy, 1)[0], p = proximoPuente(hoy);
+  const falta = diaN(f.d) - h, w = f.d.getDay();
+  let nota = '';
+  if (falta === 0) nota = '<div class="nota-p"><b>Hoy es festivo.</b> Disfrútalo.</div>';
+  else if (w === 1 || w === 5) { const ini = w === 1 ? addD(f.d, -2) : f.d, fin = w === 1 ? f.d : addD(f.d, 2); nota = `<div class="nota-p">Es <b>puente</b>: del ${fCorta(ini)} al ${fCorta(fin)}.</div>`; }
+  else if (w === 2) nota = `<div class="nota-p">Cae martes: si tomas el lunes ${addD(f.d, -1).getDate()}, son <b>4 días</b> de descanso.</div>`;
+  else if (w === 4) nota = `<div class="nota-p">Cae jueves: si tomas el viernes ${addD(f.d, 1).getDate()}, son <b>4 días</b> de descanso.</div>`;
+  let puente = '';
+  if (p && !p.fest.some(x => ymd(x.d) === ymd(f.d))) {
+    const fp = diaN(p.ini) - h;
+    puente = `<div class="puente-l"><span>Próximo puente: <b>${esc(p.fest.map(x => x.n).join(' y '))}</b></span><span>${fCorta(p.ini)} – ${fCorta(p.fin)} · ${fp <= 0 ? 'ahora' : 'en ' + fp + ' d'}</span></div>`;
+  }
+  $('#hFest').innerHTML = `<div class="lbl"><span>${falta === 0 ? 'Hoy es festivo' : 'Próximo festivo'}</span><span>${festivos(hoy.getFullYear()).lista.filter(x => diaN(x.d) >= h).length} restantes en ${hoy.getFullYear()}</span></div>
+    <div class="fest-n">${esc(f.n)}</div>
+    <div class="fest-d"><span class="f">${cap(fLarga(f.d))}</span><span class="e">${falta === 0 ? 'hoy' : falta === 1 ? 'mañana' : 'en ' + falta + ' días'}</span></div>
+    ${nota}${puente}
+    <button class="link-b" id="verCal">Calendario y todos los festivos ${IC.flecha}</button>`;
+  $('#verCal').onclick = abrirCalendario;
+}
+let calY, calM;
+function abrirCalendario() {
+  const h = new Date(); calY = h.getFullYear(); calM = h.getMonth();
+  abrirHoja('Calendario y festivos', c => {
+    c.innerHTML = `<div class="cal-head"><span class="m" id="calMes"></span><div class="cal-nav"><button id="calPrev" aria-label="Mes anterior">‹</button><button id="calHoy" style="font-family:var(--mono);font-size:11px">HOY</button><button id="calNext" aria-label="Mes siguiente">›</button></div></div>
+      <div class="cal" id="cal"></div><div class="sec-t" id="calListaT"></div><div id="calLista"></div>`;
+    $('#calPrev').onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } pintarCal(); };
+    $('#calNext').onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } pintarCal(); };
+    $('#calHoy').onclick = () => { calY = h.getFullYear(); calM = h.getMonth(); pintarCal(); };
+    pintarCal();
+  });
+}
+function pintarCal() {
+  const hoy = hoy0(), ini = new Date(calY, calM, 1), off = (ini.getDay() + 6) % 7, dias = new Date(calY, calM + 1, 0).getDate();
+  $('#calMes').textContent = cap(ini.toLocaleDateString('es-CO', { month: 'long' })) + ' ' + calY;
+  let html = ['L','M','M','J','V','S','D'].map(d => `<span class="dw">${d}</span>`).join('');
+  for (let i = 0; i < Math.ceil((off + dias) / 7) * 7; i++) {
+    const d = new Date(calY, calM, 1 - off + i), f = festivoDe(d);
+    html += `<span class="${['d', d.getMonth() !== calM && 'fuera', finde(d) && 'finde', f && 'fest', ymd(d) === ymd(hoy) && 'hoy'].filter(Boolean).join(' ')}"${f ? ` title="${esc(f)}"` : ''}>${d.getDate()}</span>`;
+  }
+  $('#cal').innerHTML = html;
+  $('#calListaT').textContent = `Festivos de ${calY}`;
+  const h = diaN(hoy);
+  $('#calLista').innerHTML = festivos(calY).lista.map(f => `<div class="lf${diaN(f.d) < h ? ' pas' : ''}"><span>${esc(f.n)}</span><span class="d">${fCorta(f.d)}${diaN(f.d) >= h ? ' · ' + enDias(diaN(f.d) - h) : ''}</span></div>`).join('');
+}
+
+/* =========================================================
+   CLIMA
+   ========================================================= */
+/*@@ICO@@*/
+let ciudad = store.get('ciudad', null), climaUlt = null;
+async function cargarClima() {
+  const chip = $('#tClima');
+  if (!ciudad) {
+    chip.innerHTML = `${ICO.parcial}<span>Tu ciudad</span>`;
+    $('#hClima').innerHTML = `<div class="lbl"><span>Clima</span></div><div class="fest-n" style="font-size:22px">¿Dónde estás?</div>
+      <p class="muted" style="font-size:13.5px;margin-top:6px">Activa tu ubicación o escribe tu ciudad para ver el clima y el pronóstico.</p>
+      <div class="pie" style="margin-top:12px"><button class="btn pri" id="clGeo">Usar mi ubicación</button><button class="btn" id="clBus">Buscar ciudad</button></div>`;
+    $('#clGeo').onclick = () => pedirUbicacion(); $('#clBus').onclick = abrirCiudad;
+    pintarCielo(); pintarCinta(); return;
+  }
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${ciudad.lat}&longitude=${ciudad.lon}` +
+    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=5';
+  try {
+    const j = await datos('clima:' + (+ciudad.lat).toFixed(2) + ',' + (+ciudad.lon).toFixed(2), url, 20);
+    const c = j.current, [desc, ic0] = WMO(c.weather_code), ic = !c.is_day && ic0 === 'sol' ? 'luna' : ic0;
+    climaUlt = { t: Math.round(c.temperature_2m), desc, ic };
+    chip.innerHTML = `${ICO[ic]}<span>${climaUlt.t}° · ${esc(ciudad.nombre)}</span>`;
+    $('#hClima').innerHTML = `<div class="lbl"><span>Clima · ${esc(ciudad.nombre)}</span><button class="link-b" id="clCam" style="margin:0;font-family:var(--sans);letter-spacing:0;text-transform:none">Cambiar</button></div>
+      <div class="cl-hoy">${ICO[ic]}<div class="t">${climaUlt.t}°</div><div><div class="d">${desc}</div><div class="s">Máx ${Math.round(j.daily.temperature_2m_max[0])}° · Mín ${Math.round(j.daily.temperature_2m_min[0])}° · Sensación ${Math.round(c.apparent_temperature)}°<br>Humedad ${c.relative_humidity_2m} % · Viento ${Math.round(c.wind_speed_10m)} km/h</div></div></div>
+      <div class="dias">${j.daily.time.slice(1, 5).map((t, k) => { const i = k + 1, [d, ico] = WMO(j.daily.weather_code[i]), f = deYmd(t);
+        return `<div class="dia" title="${d}"><div class="n">${DIA_C[f.getDay()]}</div>${ICO[ico]}<div class="r">${Math.round(j.daily.temperature_2m_max[i])}° <span>${Math.round(j.daily.temperature_2m_min[i])}°</span></div></div>`; }).join('')}</div>
+      <div class="cielo" id="cielo"></div>`;
+    $('#clCam').onclick = abrirCiudad;
+    pintarCielo(j.daily.sunrise[0].slice(11, 16), j.daily.sunset[0].slice(11, 16));
+  } catch {
+    chip.innerHTML = `${ICO.nube}<span>${esc(ciudad.nombre)}</span>`;
+    $('#hClima').innerHTML = `<div class="lbl"><span>Clima · ${esc(ciudad.nombre)}</span></div><p class="err">Sin datos del clima por ahora.</p>`;
+  }
+  pintarCinta();
+}
+$('#tClima').onclick = () => { if (!ciudad) return abrirCiudad(); irA($('#p-hoy')); };
+const h12 = s => { if (!s) return '—'; const [H, M] = s.split(':').map(Number); return `${H % 12 || 12}:${pad(M)} ${H < 12 ? 'a. m.' : 'p. m.'}`; };
+function faseLunar(d = new Date()) {
+  const SIN = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+  let p = ((d - ref) / 864e5 / SIN) % 1; if (p < 0) p += 1;
+  const nombres = ['Luna nueva', 'Luna creciente', 'Cuarto creciente', 'Gibosa creciente', 'Luna llena', 'Gibosa menguante', 'Cuarto menguante', 'Luna menguante'];
+  return { p, ilum: (1 - Math.cos(2 * Math.PI * p)) / 2, nombre: nombres[Math.floor(p * 8 + 0.5) % 8] };
+}
+function svgLuna(p) {
+  const r = 11, k = Math.cos(2 * Math.PI * p), rx = Math.abs(k) * r, crec = p < 0.5;
+  const s1 = crec ? 1 : 0, s2 = crec ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0);
+  return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="${r}" fill="var(--card2)" stroke="var(--line)"/><path d="M12,1 A${r},${r} 0 0,${s1} 12,23 A${rx.toFixed(2)},${r} 0 0,${s2} 12,1Z" fill="var(--text)" opacity=".88"/></svg>`;
+}
+let solUlt = null;
+function pintarCielo(sale, pone) {
+  if (sale) solUlt = [sale, pone];
+  const el = $('#cielo'); if (!el) return;
+  const l = faseLunar();
+  el.innerHTML = `${svgLuna(l.p)}<div><b>${l.nombre}</b> · ${Math.round(l.ilum * 100)} %${solUlt ? `<br>Sol: sale ${h12(solUlt[0])} · se oculta ${h12(solUlt[1])}` : ''}</div>`;
+}
+function elegirCiudad(c) { ciudad = c; store.set('ciudad', c); cargarClima(); }
+function pedirUbicacion(alTerminar) {
+  if (!navigator.geolocation) { toast('Tu navegador no permite ubicación'); alTerminar && alTerminar(false); return; }
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = +pos.coords.latitude.toFixed(4), lon = +pos.coords.longitude.toFixed(4);
+    let nombre = 'Tu ubicación';
+    try { const j = await getJSON(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=es`, 6000); nombre = j.city || j.locality || j.principalSubdivision || nombre; } catch {}
+    elegirCiudad({ nombre, lat, lon, geo: true }); alTerminar && alTerminar(true);
+  }, () => { toast('No se pudo obtener la ubicación'); alTerminar && alTerminar(false); }, { timeout: 12000, maximumAge: 1800e3 });
+}
+function abrirCiudad() {
+  abrirHoja('Tu ciudad', c => {
+    c.innerHTML = `<input class="campo" id="ciuIn" placeholder="Escribe tu ciudad…" autocomplete="off" style="width:100%">
+      <button class="btn-lg" id="ciuGeo" style="margin-top:10px">Usar mi ubicación</button><div id="ciuRes" style="margin-top:8px"></div>`;
+    let t, lista = [];
+    const inp = $('#ciuIn'); setTimeout(() => inp.focus(), 350);
+    inp.oninput = () => { clearTimeout(t); const q = inp.value.trim(); if (q.length < 2) { $('#ciuRes').innerHTML = ''; return; }
+      t = setTimeout(async () => { try {
+        const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=es`);
+        lista = (j.results || []).map(r => ({ nombre: r.name, region: [r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude }));
+        $('#ciuRes').innerHTML = lista.length ? lista.map((r, i) => `<button class="res-c" data-i="${i}">${esc(r.nombre)} <small>${esc(r.region)}</small></button>`).join('') : '<p class="err" style="padding:10px 4px">Sin resultados.</p>';
+      } catch { $('#ciuRes').innerHTML = '<p class="err" style="padding:10px 4px">No se pudo buscar ahora.</p>'; } }, 280); };
+    $('#ciuRes').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { elegirCiudad(lista[+b.dataset.i]); history.back(); } };
+    $('#ciuGeo').onclick = () => { $('#ciuGeo').textContent = 'Buscando…'; pedirUbicacion(ok => { if (ok) history.back(); else $('#ciuGeo').textContent = 'Usar mi ubicación'; }); };
+  });
+}
+
+/* =========================================================
+   NOTICIAS
+   ========================================================= */
+let noti = null;            // { feed: [items] }
+let catActual = store.get('cat', 'destacadas'); if (!CATS.some(c => c.id === catActual)) catActual = 'destacadas';
+let vistas = store.get('vistas', {}), guardadas = store.get('guardadas', []);
+(() => { const lim = Date.now() - 4 * 864e5; for (const k in vistas) if (vistas[k] < lim) delete vistas[k]; store.set('vistas', vistas); })();
+const catDeFeed = {}; CATS.forEach(c => (c.f || []).forEach(f => { if (!catDeFeed[f]) catDeFeed[f] = c.id; }));
+const nomCat = id => (CATS.find(c => c.id === id) || {}).n || '';
+const primeraImg = html => { const m = /<img[^>]+src=["']([^"']+)["']/i.exec(html || ''); return m ? m[1] : ''; };
+const limpiaTxt = html => { const d = document.createElement('div'); d.innerHTML = String(html || '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, ''); return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
+const recorta = (s, n) => s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s;
+function normaliza(feed, x) {
+  const fecha = x.date ? new Date(x.date) : null;
+  return { title: x.title, link: x.link, image: /^https?:/.test(x.image || '') ? x.image : '', summary: x.summary || '', date: fecha && !isNaN(fecha) ? fecha : null, src: FEEDS[feed].n, feed, cat: catDeFeed[feed] };
+}
+const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; return x; };
+async function cargarNoticias() {
+  let porFeed = null;
+  if (location.protocol.startsWith('http')) {
+    try { const j = await getJSON('noticias.php?todo=1', 25000); if (j.feeds) { porFeed = {}; for (const k in j.feeds) if (FEEDS[k]) porFeed[k] = j.feeds[k].map(x => conCats(k, normaliza(k, x))); } } catch {}
+  }
+  if (!porFeed) {   // respaldo sin servidor: rss2json
+    porFeed = {};
+    await Promise.allSettled(Object.keys(FEEDS).map(async k => {
+      const j = await getJSON('https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(FEEDS[k].u), 10000);
+      if (j.status !== 'ok') return;
+      porFeed[k] = j.items.map(x => conCats(k, normaliza(k, { title: limpiaTxt(x.title), link: x.link, date: x.pubDate ? x.pubDate.replace(' ', 'T') + 'Z' : null,
+        image: x.thumbnail || (x.enclosure && x.enclosure.link && !/audio|video/.test(x.enclosure.type || '') ? x.enclosure.link : '') || primeraImg(x.description) || primeraImg(x.content),
+        summary: recorta(limpiaTxt(x.description || x.content), 320) })));
+    }));
+  }
+  noti = porFeed; todasNotas = Object.values(noti).flat();
+  armarCola(); if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
+}
+let todasNotas = [];
+function itemsCat(id) {
+  if (!noti) return [];
+  const vist = new Set(), out = [];
+  const add = x => { if (x.title && x.link && !vist.has(x.link)) { vist.add(x.link); out.push(x); } };
+  const deCat = c => todasNotas.filter(x => x.cats && x.cats.includes(c)).sort((a, b) => (b.date || 0) - (a.date || 0));
+  if (id === 'destacadas') {
+    CATS.filter(c => c.f && c.id !== 'geopolitica').forEach(c => deCat(c.id).filter(x => x.image && x.cat === c.id).slice(0, 2).forEach(x => add({ ...x, cat: c.id })));
+  } else deCat(id).forEach(x => add({ ...x, cat: id }));
+  return out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, id === 'destacadas' ? 26 : 40);
+}
+function pintarCats() {
+  $('#cats').innerHTML = CATS.map(c => `<button data-c="${c.id}" class="${c.id === catActual ? 'on' : ''}">${c.n}</button>`).join('');
+}
+$('#cats').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.c === catActual) return;
+  catActual = b.dataset.c; store.set('cat', catActual);
+  $$('#cats button').forEach(x => x.classList.toggle('on', x === b));
+  b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  armarCola();
+});
+/* ---------- Clasificador de temas: evita que se cuelen noticias de otra categoría ---------- */
+const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret']);
+const TEMAS = {
+  deporte: ['futbol', 'futbolista', 'gol', 'goles', 'golazo', 'liga betplay', 'dimayor', 'seleccion colombia', 'champions', 'libertadores', 'sudamericana', 'premier league', 'laliga', 'la liga', 'bundesliga', 'serie a de italia', 'tenis', 'tenista', 'ciclismo', 'ciclista', 'tour de francia', 'giro de italia', 'nba', 'formula 1', 'f1', 'gran premio', 'mundial de clubes', 'eliminatorias', 'millonarios', 'atletico nacional', 'america de cali', 'junior de barranquilla', 'independiente santa fe', 'deportivo cali', 'real madrid', 'fc barcelona', 'barca', 'atletico de madrid', 'manchester', 'liverpool', 'chelsea', 'arsenal', 'juventus', 'psg', 'bayern', 'messi', 'cristiano ronaldo', 'mbappe', 'james rodriguez', 'luis diaz', 'egan bernal', 'entrenador', 'director tecnico', 'fichaje', 'delantero', 'arquero', 'portero', 'mediocampista', 'estadio', 'hinchas', 'medalla de oro', 'juegos olimpicos', 'boxeo', 'ufc', 'beisbol', 'mlb', 'nfl', 'atletismo', 'patinaje'],
+  farandula: ['farandula', 'actriz', 'cantante', 'reality', 'influencer', 'influenciadora', 'celebridad', 'famosa', 'famoso', 'presentadora', 'presentador', 'boda', 'divorcio', 'romance', 'shakira', 'karol g', 'j balvin', 'maluma', 'feid', 'bad bunny', 'kardashian', 'taylor swift', 'princesa', 'reina letizia', 'familia real', 'alfombra roja', 'telenovela', 'protagonista', 'concierto', 'gira', 'grammy', 'latin grammy', 'videoclip', 'rapero', 'reggaeton', 'miss universo', 'la casa de los famosos'],
+  cine: ['pelicula', 'peliculas', 'cine', 'cineasta', 'estreno', 'estrenos', 'taquilla', 'netflix', 'hbo', 'disney+', 'prime video', 'apple tv', 'trailer', 'oscar', 'premios oscar', 'globos de oro', 'cannes', 'festival de cine', 'director de cine', 'saga', 'secuela', 'marvel', 'star wars', 'documental', 'episodio', 'showrunner', 'anime', 'serie de television', 'miniserie', 'reparto', 'guion'],
+  tecnologia: ['tecnologia', 'tecnologica', 'iphone', 'android', 'smartphone', 'apple', 'samsung', 'xiaomi', 'microsoft', 'windows', 'software', 'ciberseguridad', 'hacker', 'hackers', 'ciberataque', 'videojuego', 'videojuegos', 'consola', 'playstation', 'xbox', 'nintendo', 'redes sociales', 'whatsapp', 'tiktok', 'instagram', 'chip', 'chips', 'semiconductores', 'gadget', 'portatil', 'robot', 'startup', 'elon musk', 'spacex', 'tesla'],
+  ia: ['inteligencia artificial', 'ia', 'chatgpt', 'openai', 'gemini', 'claude', 'anthropic', 'copilot', 'llm', 'modelo de lenguaje', 'modelos de lenguaje', 'ia generativa', 'deepseek', 'nvidia', 'aprendizaje automatico', 'machine learning', 'agentes de ia', 'sam altman'],
+  ciencia: ['cientificos', 'cientifico', 'investigadores', 'estudio revela', 'nasa', 'telescopio', 'astronomia', 'astronomos', 'planeta', 'galaxia', 'asteroide', 'fosil', 'fosiles', 'especie', 'especies', 'dinosaurio', 'evolucion', 'genetica', 'adn', 'fisica', 'quimica', 'biologia', 'oceano', 'glaciar', 'cambio climatico', 'volcan', 'arqueologos', 'arqueologia'],
+  salud: ['salud', 'medico', 'medicos', 'medica', 'hospital', 'clinica', 'enfermedad', 'enfermedades', 'cancer', 'vacuna', 'vacunacion', 'eps', 'paciente', 'pacientes', 'diabetes', 'virus', 'dengue', 'nutricion', 'dieta', 'obesidad', 'cardiaco', 'colesterol', 'ansiedad', 'depresion', 'salud mental', 'sintomas', 'tratamiento', 'medicamento', 'medicamentos', 'pandemia'],
+  finanzas: ['dolar', 'peso colombiano', 'inflacion', 'banco de la republica', 'tasas de interes', 'tasa de interes', 'bolsa de valores', 'economia', 'economico', 'economica', 'pib', 'impuestos', 'reforma tributaria', 'petroleo', 'ecopetrol', 'mercados', 'inversion', 'inversionistas', 'credito', 'bancos', 'banca', 'empresas', 'exportaciones', 'aranceles', 'desempleo', 'salario minimo', 'presupuesto', 'deuda', 'bitcoin', 'criptomonedas'],
+  geopolitica: ['otan', 'guerra', 'ucrania', 'rusia', 'putin', 'zelenski', 'china', 'xi jinping', 'taiwan', 'aranceles', 'sanciones', 'diplomacia', 'diplomatico', 'onu', 'consejo de seguridad', 'gaza', 'israel', 'hamas', 'iran', 'corea del norte', 'cumbre', 'trump', 'casa blanca', 'union europea', 'bruselas', 'migrantes', 'tratado'],
+};
+const _norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const _esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const TEMAS_RE = Object.fromEntries(Object.entries(TEMAS).map(([k, l]) => [k, new RegExp('(^|[^a-z0-9])(' + l.map(_esc).join('|') + ')(?=$|[^a-z0-9])', 'g')]));
+function puntajes(x) {
+  const t = _norm(x.title), s = _norm(x.summary), out = {};
+  for (const k in TEMAS_RE) out[k] = ((t.match(TEMAS_RE[k]) || []).length * 2) + (s.match(TEMAS_RE[k]) || []).length;
+  return out;
+}
+function clasificar(feed, x) {
+  const def = catDeFeed[feed], p = puntajes(x), cats = new Set();
+  let best = null; for (const k in p) if (k !== def && (!best || p[k] > p[best])) best = k;
+  if (GENERALES.has(feed)) {
+    // Un medio general: la nota va al tema que claramente trata; si no, se queda en su sección.
+    if (best && p[best] >= 3 && p[best] > (p[def] || 0) && best !== 'geopolitica') cats.add(best);
+    else cats.add(def);
+  } else {
+    // Un feed especializado se respeta, salvo que la nota sea claramente de otro mundo (deportes, farándula, cine).
+    if (!(p[def] > 0) && best && p[best] >= 4 && ['deporte', 'farandula', 'cine'].includes(best)) cats.add(best);
+    else cats.add(def);
+  }
+  if (p.ia >= 2 && ['tecnologia', 'ciencia', 'finanzas', 'mundo', 'colombia'].includes(def)) cats.add('ia');
+  if (p.geopolitica >= 4 && ['mundo', 'colombia', 'finanzas'].includes(def) && cats.has(def)) cats.add('geopolitica');
+  return [...cats];
+}
+
+/* ---------- Mazo de tarjetas reutilizable (inicio y deportes) ----------
+   Deslizar a la izquierda → siguiente noticia. Deslizar a la derecha → la anterior. */
+function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave }) {
+  const M = { items: [], pos: 0 };
+  let volando = false, tocado = false;
+  const tarj = (x, k) => {
+    const img = x.image ? `<div class="tarj-img" style="background-image:${cssUrl(x.image)}"><span class="tarj-cat">${esc(nomCat(x.cat))}</span></div>`
+      : `<div class="tarj-img sin"><span class="tarj-cat">${esc(nomCat(x.cat))}</span><span>${esc(x.src.charAt(0))}</span></div>`;
+    return `<article class="tarj" data-k="${k}">${img}<div class="tarj-txt"><div class="tarj-meta">${esc(x.src)}${x.date ? ` · <span class="hace">${esc(hace(x.date))}</span>` : ''}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
+      <span class="sello s-ant">‹ ANTERIOR</span><span class="sello s-sig">SIGUIENTE ›</span></article>`;
+  };
+  const marcaGuar = () => {
+    const x = M.items[M.pos], on = !!(x && esGuardada(x));
+    if (bGuar) { bGuar.classList.toggle('on', on); bGuar.innerHTML = on ? IC.guardado : IC.guardar; bGuar.setAttribute('aria-label', on ? 'Quitar de guardadas' : 'Guardar para después'); }
+    if (bPrev) bPrev.disabled = M.pos <= 0;
+  };
+  const contador = () => { if (cont) cont.textContent = M.items.length ? `${Math.min(M.pos + 1, M.items.length)} / ${M.items.length}` : '—'; marcaGuar(); };
+  M.pintar = (entra) => {
+    if (!noti) { el.innerHTML = '<div class="skel" style="position:absolute;inset:0;border-radius:22px"></div>'; if (cont) cont.textContent = '—'; return; }
+    const rest = M.items.slice(M.pos, M.pos + 3);
+    if (!rest.length) {
+      el.innerHTML = `<div class="mazo-vacio"><h3>${M.items.length ? 'Estás al día' : 'Sin noticias por ahora'}</h3><p>${M.items.length ? `Ya pasaste todas las noticias de ${esc(nombre())}.` : 'Intenta de nuevo en unos minutos.'}</p>
+        ${M.items.length ? '<button class="btn" data-rever>Volver al inicio</button>' : ''}</div>`;
+      const r = el.querySelector('[data-rever]'); if (r) r.onclick = () => { M.pos = 0; M.pintar(); };
+      contador(); return;
+    }
+    el.innerHTML = rest.map((x, i) => tarj(x, i)).reverse().join('');
+    const top = el.querySelector('.tarj[data-k="0"]');
+    if (entra) { top.classList.add('entra'); requestAnimationFrame(() => requestAnimationFrame(() => top.classList.remove('entra'))); }
+    activar(top); contador(); pista();
+  };
+  M.cargar = () => {
+    const items = lista();
+    const nuevas = items.filter(x => !vistas[x.link]), viejas = items.filter(x => vistas[x.link]);
+    M.items = [...nuevas, ...viejas]; M.pos = 0; M.pintar();
+  };
+  M.sig = (dy = 0) => {
+    const top = el.querySelector('.tarj[data-k="0"]'); if (!top || volando) return;
+    volando = true; tocado = true;
+    const x = M.items[M.pos]; vistas[x.link] = Date.now(); store.set('vistas', vistas);
+    top.style.transition = 'transform .4s cubic-bezier(.4,0,1,1), opacity .4s';
+    top.style.transform = `translate(${-(top.offsetWidth * 1.4 + 60)}px, ${dy * 0.3 - 20}px) rotate(-22deg)`; top.style.opacity = '0';
+    setTimeout(() => {
+      top.remove(); M.pos++;
+      $$('.tarj', el).forEach(t => { t.dataset.k = +t.dataset.k - 1; });
+      const nueva = M.items[M.pos + 2];
+      if (nueva) { el.insertAdjacentHTML('afterbegin', tarj(nueva, 2)); const t = el.querySelector('.tarj[data-k="2"]'); t.style.opacity = '0'; requestAnimationFrame(() => { t.style.opacity = ''; }); }
+      volando = false;
+      if (M.pos >= M.items.length) M.pintar(); else { activar(el.querySelector('.tarj[data-k="0"]')); contador(); }
+    }, 280);
+  };
+  M.ant = () => {
+    if (volando) return;
+    tocado = true;
+    if (M.pos <= 0) { const top = el.querySelector('.tarj[data-k="0"]'); if (top) { top.classList.add('tope'); setTimeout(() => top.classList.remove('tope'), 420); } toast('Esta es la primera noticia'); return; }
+    M.pos--; M.pintar(true);
+  };
+  function activar(top) {
+    if (!top) return;
+    const sA = top.querySelector('.sello.s-ant'), sS = top.querySelector('.sello.s-sig');
+    let x0 = null, y0, dx = 0, dy = 0, modo = null, t0, pid;
+    top.addEventListener('pointerdown', e => { if (e.button > 0) return; x0 = e.clientX; y0 = e.clientY; dx = dy = 0; modo = null; t0 = Date.now(); pid = e.pointerId; top.classList.remove('pista'); });
+    top.addEventListener('pointermove', e => {
+      if (x0 === null || e.pointerId !== pid) return;
+      dx = e.clientX - x0; dy = e.clientY - y0;
+      if (!modo) {
+        if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.1) { modo = 'h'; try { top.setPointerCapture(pid); } catch {} top.classList.add('arrastre'); }
+        else if (Math.abs(dy) > 10) modo = 'v';
+      }
+      if (modo === 'h') {
+        const lim = dx > 0 && M.pos === 0 ? dx * 0.35 : dx;   // resistencia si no hay anterior
+        top.style.transform = `translate(${lim}px, ${dy * 0.12}px) rotate(${lim / 20}deg)`;
+        sS.style.opacity = Math.max(0, Math.min(1, -dx / 90)); sA.style.opacity = M.pos > 0 ? Math.max(0, Math.min(1, dx / 90)) : 0;
+      }
+    });
+    const fin = e => {
+      if (x0 === null) return;
+      const dt = Date.now() - t0, w = top.offsetWidth;
+      if (modo === 'h') {
+        top.classList.remove('arrastre');
+        const pasa = Math.abs(dx) > w * 0.26 || Math.abs(dx) / dt > 0.55;
+        if (pasa && dx < 0) M.sig(dy);
+        else { top.style.transform = ''; sA.style.opacity = sS.style.opacity = 0; if (pasa && dx > 0) M.ant(); }
+      } else if (!modo && e.type === 'pointerup' && dt < 400) abrirLector(M.items[M.pos], M.items, M.pos);
+      x0 = null; modo = null;
+    };
+    top.addEventListener('pointerup', fin);
+    top.addEventListener('pointercancel', () => { if (modo === 'h') { top.classList.remove('arrastre'); top.style.transform = ''; sA.style.opacity = sS.style.opacity = 0; } x0 = null; modo = null; });
+  }
+  // Pista animada: la tarjeta "se asoma" hacia la izquierda para enseñar el gesto (una vez por sesión, y otra si no se ha tocado)
+  let pistas = 0, tPista;
+  function pista() {
+    clearTimeout(tPista);
+    let yaSesion = false; try { yaSesion = sessionStorage.getItem('portal:pista:' + clave) === '2'; } catch {}
+    if (tocado || yaSesion || pistas >= 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    tPista = setTimeout(() => {
+      const top = el.querySelector('.tarj[data-k="0"]'); if (!top || tocado) return;
+      const r = el.getBoundingClientRect(), bv = document.getElementById('bienv'); if (r.bottom < 60 || r.top > innerHeight - 60 || (bv && !bv.hidden) || document.querySelector('.hoja.on')) { tPista = setTimeout(pista, 1500); return; }
+      pistas++; try { sessionStorage.setItem('portal:pista:' + clave, String(pistas)); } catch {}
+      top.classList.remove('pista'); void top.offsetWidth; top.classList.add('pista');
+      setTimeout(() => top.classList.remove('pista'), 2000);
+      if (pistas < 2) pista();
+    }, pistas ? 9000 : 1400);
+  }
+  if (bNext) bNext.onclick = () => M.sig();
+  if (bPrev) bPrev.onclick = () => M.ant();
+  if (bAbrir) bAbrir.onclick = () => { const x = M.items[M.pos]; if (x) abrirLector(x, M.items, M.pos); };
+  if (bGuar) bGuar.onclick = () => { const x = M.items[M.pos]; if (!x) return; alternarGuardada(x); tocado = true; marcaGuar(); };
+  return M;
+}
+
+let mazoDep = null;
+const mazoIni = crearMazo({ el: $('#mazo'), cont: $('#nCont'), bPrev: $('#nPrev'), bNext: $('#nNext'), bGuar: $('#nGuar'), bAbrir: $('#nAbrir'),
+  lista: () => itemsCat(catActual), nombre: () => nomCat(catActual), clave: 'ini' });
+function armarCola() { mazoIni.cargar(); }
+function pintarMazo() { mazoIni.pintar(); }
+$('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
+/* ---------- Lector y lista de titulares (v4) ---------- */
+let leidas = store.get('leidas', {});
+(() => { const lim = Date.now() - 10 * 864e5; for (const k in leidas) if (leidas[k] < lim) delete leidas[k]; store.set('leidas', leidas); })();
+const marcarLeida = x => { leidas[x.link] = Date.now(); store.set('leidas', leidas); };
+const esGuardada = x => guardadas.some(z => z.link === x.link);
+function alternarGuardada(x) {
+  const ya = esGuardada(x);
+  guardadas = ya ? guardadas.filter(z => z.link !== x.link) : [x, ...guardadas].slice(0, 80);
+  store.set('guardadas', guardadas); toast(ya ? 'Quitada de guardadas' : 'Guardada');
+  return !ya;
+}
+const COLCAT = { colombia: '#ff9a5c', mundo: '#5cc8ff', deporte: '#ff4757', farandula: '#ff7eb6', cine: '#b89cff', tecnologia: '#9aa8ff', ia: '#34e0b4', ciencia: '#22d3ee', salud: '#7be495', finanzas: '#2dd4bf', geopolitica: '#a3aec2' };
+const dominio = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const favUrl = u => { const d = dominio(u); return d ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64` : ''; };
+const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function imgNota(x, clase) {
+  const c = COLCAT[x.cat] || '#7f7c72';
+  const ph = `<span class="ph" style="--c:${c}">${esc((nomCat(x.cat) || x.src || '·').slice(0, 2))}</span>`;
+  if (!x.image) return `<div class="${clase} sin">${ph}</div>`;
+  return `<div class="${clase}">${ph}<img loading="lazy" decoding="async" alt="" src="${esc(x.image)}" onload="this.classList.add('ok')" onerror="this.remove()"></div>`;
+}
+const metaNota = (x, nuevo) => `<span class="fuente"><img alt="" src="${esc(favUrl(x.link))}" onerror="this.remove()">${esc(x.src)}</span>${x.date ? `<span>·</span><span class="hace">${esc(hace(x.date))}</span>` : ''}${nuevo ? '<i class="nuevo">Nuevo</i>' : ''}`;
+
+function abrirLector(x, lista, idx) {
+  abrirHoja(x.src, (c, el) => {
+    const pinta = (x, i) => {
+      marcarLeida(x);
+      el.querySelector('.hoja-top h2').textContent = x.src;
+      const sig = lista && lista[i + 1];
+      c.innerHTML = `<article class="lector">
+        ${x.image ? `<div class="img"><img alt="" src="${esc(x.image)}" onload="this.classList.add('ok')" onerror="this.parentNode.remove()"></div>` : ''}
+        <div class="meta">${x.cat ? `<span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat))}</span>` : ''}${metaNota(x)}</div>
+        <h1>${esc(x.title)}</h1>
+        ${x.summary ? `<p>${esc(x.summary)}</p>` : ''}
+        <div class="acc2"><a class="btn-lg pri" href="${esc(x.link)}" target="_blank" rel="noopener">Leer completa ${IC.flecha}</a>
+          <button class="btn-lg ico" id="lGuar" aria-label="Guardar">${esGuardada(x) ? IC.guardado : IC.guardar}</button>
+          <button class="btn-lg ico" id="lComp" aria-label="Compartir">${IC.compartir}</button></div>
+        <div class="aviso">Resumen publicado por ${esc(x.src)}. La nota completa abre en su sitio.</div>
+        ${sig ? `<button class="sig" id="lSig"><span class="lbl">Siguiente · ${(i + 2)} de ${lista.length}</span>
+          <span class="sig-c">${imgNota(sig, 'sig-i')}<span class="sig-t">${esc(sig.title)}</span></span></button>` : ''}
+      </article>`;
+      $('#lGuar').onclick = () => { $('#lGuar').innerHTML = alternarGuardada(x) ? IC.guardado : IC.guardar; };
+      $('#lComp').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: x.title, url: x.link }); return; } catch {} } copiar(x.link); };
+      if (sig) $('#lSig').onclick = () => { pinta(sig, i + 1); c.scrollTop = 0; };
+    };
+    pinta(x, idx || 0);
+  });
+}
+
+function abrirTitulares(ini) {
+  let sel = ini || 'todas', q = '';
+  const vistoAntes = store.get('titVisto', 0);
+  abrirHoja('Titulares', c => {
+    const chips = () => [{ id: 'todas', n: 'Todo' }, { id: 'guardadas', n: 'Guardadas', k: guardadas.length }, ...CATS.filter(x => x.f)];
+    c.innerHTML = `<div class="tl-top"><label class="tl-bus">${IC.buscar}<input type="search" id="tBus" placeholder="Buscar en titulares" autocomplete="off" enterkeyhint="search"></label>
+      <div class="tit-cats" id="tcats"></div></div><div id="tlista"></div>`;
+    const lista = $('#tlista');
+    let actual = [], obs = null;
+    const nuevo = x => vistoAntes && x.date && x.date > vistoAntes && !leidas[x.link];
+    const fila = (x, i) => `<article class="tr${leidas[x.link] ? ' leida' : ''}" data-i="${i}">
+        <div class="tr-tx"><div class="tr-m">${metaNota(x, nuevo(x))}</div><h3>${esc(x.title)}</h3></div>
+        ${imgNota(x, 'tr-img')}
+        <button class="tr-g${esGuardada(x) ? ' on' : ''}" aria-label="Guardar">${esGuardada(x) ? IC.guardado : IC.guardar}</button></article>`;
+    const grande = (x, i) => `<article class="tg${leidas[x.link] ? ' leida' : ''}" data-i="${i}">${imgNota(x, 'tg-img')}
+        <div class="tg-tx"><div class="tr-m">${metaNota(x, nuevo(x))}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div></article>`;
+    const hero = (x, i) => `<article class="th" data-i="${i}">${imgNota(x, 'th-img')}<div class="th-tx">
+        ${x.cat ? `<span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat))}</span>` : ''}
+        <h3>${esc(x.title)}</h3><div class="tr-m">${metaNota(x, nuevo(x))}</div></div></article>`;
+    const tarjeta = (x, i) => `<article class="tc${leidas[x.link] ? ' leida' : ''}" data-i="${i}">${imgNota(x, 'tc-img')}<h3>${esc(x.title)}</h3><div class="tr-m">${metaNota(x)}</div></article>`;
+
+    const todas = () => { const v = new Set(); return CATS.filter(x => x.f).flatMap(x => itemsCat(x.id)).filter(x => !v.has(x.link) && v.add(x.link)).sort((a, b) => (b.date || 0) - (a.date || 0)); };
+    const base = () => sel === 'guardadas' ? guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null })) : (sel === 'todas' || sel === '__lista') ? todas() : itemsCat(sel);
+
+    const pintaChips = () => {
+      $('#tcats').innerHTML = chips().map(x => `<button data-c="${x.id}" class="${x.id === (sel === '__lista' ? 'todas' : sel) ? 'on' : ''}"${x.id !== 'todas' && x.id !== 'guardadas' ? ` style="--c:${COLCAT[x.id]}"` : ''}>${esc(x.n)}${x.k ? ` <b>${x.k}</b>` : ''}</button>`).join('');
+    };
+
+    const pinta = () => {
+      pintaChips();
+      if (obs) { obs.disconnect(); obs = null; }
+      lista.scrollTop = 0; c.scrollTop = 0;
+      if (!noti && sel !== 'guardadas') { lista.innerHTML = Array.from({ length: 6 }, () => '<div class="tr"><span class="skel" style="height:62px;grid-column:1/-1"></span></div>').join(''); return; }
+      let items = base();
+      if (q) { const n = normTxt(q); items = items.filter(x => normTxt(x.title + ' ' + x.summary + ' ' + x.src).includes(n)); }
+      actual = items;
+      if (!items.length) {
+        lista.innerHTML = `<div class="tl-vacio">${sel === 'guardadas' && !q ? `${IC.guardar}<b>Aún no guardas nada</b><span>Desliza una tarjeta a la derecha o toca el marcador de cualquier titular.</span>` : `<b>Sin resultados</b><span>${q ? 'Prueba con otra palabra o cambia de categoría.' : 'No hay titulares por ahora.'}</span>`}</div>`;
+        return;
+      }
+      // Portada "Todo": destacado + lo último + carruseles por categoría
+      if (sel === 'todas' && !q) {
+        const conImg = items.findIndex(x => x.image); const h = conImg < 0 ? 0 : conImg;
+        let html = hero(items[h], h) + '<div class="tl-sec"><h4>Lo último</h4></div>';
+        let n = 0;
+        for (let i = 0; i < items.length && n < 6; i++) if (i !== h) { html += fila(items[i], i); n++; }
+        CATS.filter(x => x.f).forEach(cat => {
+          const idx = []; items.forEach((x, i) => { if (x.cat === cat.id && idx.length < 8) idx.push(i); });
+          if (idx.length < 3) return;
+          html += `<div class="tl-sec"><h4><i style="background:${COLCAT[cat.id]}"></i>${esc(cat.n)}</h4><button data-ver="${cat.id}">Ver todo ${IC.flecha}</button></div>
+            <div class="tl-carru">${idx.map(i => tarjeta(items[i], i)).join('')}</div>`;
+        });
+        html += `<button class="tl-todo" data-ver="__lista">Ver los ${items.length} titulares en orden ${IC.flecha}</button>`;
+        lista.innerHTML = html;
+        return;
+      }
+      // Lista por categoría / guardadas / búsqueda, en bloques
+      const hoyN = diaN(hoy0());
+      let hecho = 0, grupo = '';
+      const conHero = !q && sel !== 'guardadas' && sel !== '__lista';
+      lista.innerHTML = '';
+      const tanda = () => {
+        let html = '';
+        const fin = Math.min(items.length, hecho + 24);
+        for (let i = hecho; i < fin; i++) {
+          const x = items[i];
+          if (i === 0 && conHero && x.image) { html += hero(x, i); continue; }
+          const g = !x.date ? 'Sin fecha' : diaN(x.date) === hoyN ? 'Hoy' : diaN(x.date) === hoyN - 1 ? 'Ayer' : cap(fCorta(x.date));
+          if (g !== grupo && sel !== 'guardadas') { grupo = g; html += `<div class="tl-sec"><h4>${g}</h4></div>`; }
+          html += (i % 7 === 4 && x.image && !q) ? grande(x, i) : fila(x, i);
+        }
+        hecho = fin;
+        lista.insertAdjacentHTML('beforeend', html);
+        if (hecho < items.length) {
+          const s = document.createElement('div'); s.className = 'tl-mas'; s.textContent = 'Cargando más…'; lista.appendChild(s);
+          obs = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { obs.disconnect(); s.remove(); tanda(); } }, { root: c, rootMargin: '600px' });
+          obs.observe(s);
+        } else if (items.length > 8) lista.insertAdjacentHTML('beforeend', `<div class="tl-fin">Estás al día · ${items.length} titulares</div>`);
+      };
+      tanda();
+    };
+
+    lista.onclick = e => {
+      const ver = e.target.closest('[data-ver]');
+      if (ver) { sel = ver.dataset.ver; pinta(); centra(); return; }
+      const art = e.target.closest('[data-i]'); if (!art) return;
+      const x = actual[+art.dataset.i];
+      const g = e.target.closest('.tr-g');
+      if (g) { const on = alternarGuardada(x); g.classList.toggle('on', on); g.innerHTML = on ? IC.guardado : IC.guardar; pintaChips(); return; }
+      art.classList.add('leida');
+      abrirLector(x, actual, +art.dataset.i);
+    };
+    const centra = () => setTimeout(() => { const b = $(`#tcats [data-c="${sel === '__lista' ? 'todas' : sel}"]`); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 30);
+    $('#tcats').onclick = e => { const b = e.target.closest('button'); if (b) { sel = b.dataset.c; pinta(); centra(); } };
+    let tq; $('#tBus').oninput = e => { clearTimeout(tq); tq = setTimeout(() => { q = e.target.value.trim(); pinta(); }, 160); };
+    $('#tBus').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+    pinta(); centra();
+    abrirTitulares.repinta = () => { if (!q) pinta(); };
+  }, () => { store.set('titVisto', Date.now()); abrirTitulares.repinta = null; });
+}
+
+function pintarFinNotis() {
+  const it = itemsCat('finanzas').slice(0, 5);
+  $('#fNotis').innerHTML = it.length ? it.map((x, i) => `<button class="lm" data-i="${i}"><div><div class="t">${esc(x.title)}</div><div class="m">${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</div></div>${x.image ? `<div class="i" style="background-image:${cssUrl(x.image)}"></div>` : '<div></div>'}</button>`).join('')
+    : '<p class="err" style="padding:16px">Sin noticias de finanzas por ahora.</p>';
+  $('#fNotis').onclick = e => { const b = e.target.closest('.lm'); if (b) abrirLector(it[+b.dataset.i], it, +b.dataset.i); };
+}
+$('#fMas').onclick = () => abrirTitulares('finanzas');
+
+/* =========================================================
+   FINANZAS: TRM, EURO, CONVERSOR, GRÁFICO
+   ========================================================= */
+let trm = null, eurusd = null;   // trm: [{v,de,a}] desc ; eurusd: [{d,v}] asc
+function trmEn(fecha) { if (!trm) return null; const r = trm.find(x => x.de <= fecha && x.a >= fecha) || trm.find(x => x.de <= fecha); return r ? r.v : null; }
+function euEn(fecha) { if (!eurusd) return null; let v = null; for (const p of eurusd) { if (p.d <= fecha) v = p.v; else break; } return v; }
+async function cargarFinanzas() {
+  const desde = ymd(addD(hoy0(), -372));
+  const pT = datos('trm1a', `https://www.datos.gov.co/resource/32sa-8pi3.json?$select=valor,vigenciadesde,vigenciahasta&$where=vigenciadesde%3E%27${desde}%27&$order=vigenciadesde%20DESC&$limit=420`, 60,
+    j => j.map(r => ({ v: +r.valor, de: r.vigenciadesde.slice(0, 10), a: r.vigenciahasta.slice(0, 10) })));
+  const pE = datos('eurusd1a', `https://api.frankfurter.dev/v1/${desde}..?from=EUR&to=USD`, 360, j => Object.entries(j.rates).map(([d, r]) => ({ d, v: r.USD })).sort((a, b) => a.d < b.d ? -1 : 1));
+  const [rT, rE] = await Promise.allSettled([pT, pE]);
+  if (rT.status === 'fulfilled') trm = rT.value;
+  if (rE.status === 'fulfilled') eurusd = rE.value;
+  pintarFinanzas(); pintarCinta();
+}
+let fx = null; // tasas por USD: {usd, eur, cop}
+function pintarFinanzas() {
+  if (!trm) { $('#tasas').innerHTML = '<p class="err" style="grid-column:1/-1">No se pudo cargar la TRM. Se reintenta en unos minutos.</p>'; return; }
+  const hoy = ymd(new Date());
+  let i = trm.findIndex(r => r.de <= hoy && r.a >= hoy); if (i < 0) i = trm.findIndex(r => r.de <= hoy); if (i < 0) i = 0;
+  const act = trm[i], ant = trm[i + 1], man = i > 0 && trm[i - 1].de > hoy ? trm[i - 1] : null;
+  const euHoy = eurusd ? eurusd[eurusd.length - 1] : null, euAnt = eurusd ? eurusd[eurusd.length - 2] : null;
+  fx = { usd: 1, cop: act.v, eur: euHoy ? 1 / euHoy.v : null };
+  const fd = s => { const [, M, D] = s.split('-'); return `${+D} ${MES_C[M - 1]}`; };
+  $('#fFecha').textContent = `TRM vigente ${fd(act.de)}${act.a !== act.de ? ' – ' + fd(act.a) : ''}`;
+  const pct = (a, b) => b ? (a / b - 1) * 100 : 0;
+  const vDiv = (p, inv) => { const cls = p > 0.005 ? (inv ? 'neg' : 'pos') : p < -0.005 ? (inv ? 'pos' : 'neg') : 'muted'; return `<span class="${cls}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`; };
+  const eurCop = euHoy ? act.v * euHoy.v : null, eurCopAnt = euAnt && ant ? ant.v * euAnt.v : null;
+  $('#tasas').innerHTML = `
+    <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div></div>
+    <div class="tasa"><div class="k">Euro · con TRM</div><div class="v">${eurCop ? '$' + nf(eurCop) : '—'}</div><div class="d">${eurCop && eurCopAnt ? vDiv(pct(eurCop, eurCopAnt), true) : ''}</div></div>
+    <div class="tasa"><div class="k">Euro / dólar</div><div class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</div><div class="d">${euHoy && euAnt ? vDiv(pct(euHoy.v, euAnt.v)) : ''}</div></div>`;
+  $('#convNota').textContent = `TRM oficial: 1 USD = $${nf(act.v)}${eurCop ? ` · 1 EUR = $${nf(eurCop)}` : ''} COP. Escribe en cualquier moneda.`;
+  { const v0 = store.get('convV', 1); if (v0 === null) $$('#conv .fm input').forEach(i => { i.value = ''; i.placeholder = '0'; }); else convDesde(store.get('convM', 'usd'), v0, true); }
+  pintarGrafico();
+}
+// --- Conversor (como el de Google) ---
+const fmtConv = (m, v) => !isFinite(v) ? '' : nf(v, m === 'cop' && Math.abs(v) >= 100 ? 0 : 2);
+function convDesde(m, v, init) {
+  if (!fx || !fx[m]) return;
+  const usd = v / fx[m];
+  $$('#conv .fm').forEach(f => { const k = f.dataset.m, inp = f.querySelector('input'); if (k === m && !init && document.activeElement === inp) return; inp.value = fx[k] ? fmtConv(k, usd * fx[k]) : '—'; });
+  store.set('convM', m); store.set('convV', v);
+}
+$$('#conv .fm input').forEach(inp => {
+  inp.addEventListener('input', () => convDesde(inp.closest('.fm').dataset.m, parseMonto(inp.value)));
+  inp.addEventListener('focus', () => setTimeout(() => inp.select(), 0));
+  inp.addEventListener('blur', () => { if (!inp.value.trim()) return; const m = inp.closest('.fm').dataset.m; inp.value = fmtConv(m, parseMonto(inp.value)); });
+});
+$('#convLimpiar').onclick = () => {
+  $$('#conv .fm input').forEach(i => { i.value = ''; }); store.set('convV', null);
+  const u = $('#conv .fm[data-m="usd"] input'); if (u) u.focus();
+};
+// --- Gráfico ---
+let gPar = 'usd', gRango = 30;
+function serieGraf() {
+  if (gPar === 'usd') return trm ? trm.slice().reverse().map(r => ({ d: r.de, v: r.v })) : [];
+  if (gPar === 'eurusd') return eurusd || [];
+  if (!eurusd || !trm) return [];
+  return eurusd.map(p => { const t = trmEn(p.d); return t ? { d: p.d, v: t * p.v } : null; }).filter(Boolean);
+}
+function pintarGrafico() {
+  const lim = ymd(addD(hoy0(), -gRango));
+  const s = serieGraf().filter(p => p.d >= lim && p.d <= ymd(new Date()));
+  const box = $('#gSvg');
+  if (s.length < 2) { box.innerHTML = '<p class="err" style="padding-top:30px">Sin datos suficientes para este rango.</p>'; $('#gInfo').innerHTML = ''; $('#gEj').innerHTML = ''; return; }
+  const W = 600, H = 200, vs = s.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), rg = (mx - mn) || 1;
+  const X = i => i / (s.length - 1) * W, Y = v => H - 8 - (v - mn) / rg * (H - 20);
+  const line = s.map((p, i) => `${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+  const dec = gPar === 'eurusd' ? 4 : 2, pre = gPar === 'eurusd' ? '' : '$';
+  const ch = (vs[vs.length - 1] / vs[0] - 1) * 100;
+  const fd = d => { const [y, m, dd] = d.split('-'); return `${+dd} ${MES_C[m - 1]}${gRango > 200 ? ' ' + y.slice(2) : ''}`; };
+  const info = (i, fijo) => { const p = s[i]; $('#gInfo').innerHTML = `<span class="v">${pre}${nf(p.v, dec)}</span>${fijo ? `<span class="c ${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '+' : '−'}${nf(Math.abs(ch))} % en el periodo</span>` : ''}<span class="f">${fijo ? 'último · ' : ''}${fd(p.d)}</span>`; };
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="gg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".25"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${H} ${line} ${W},${H}" fill="url(#gg)"/><polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+    <line id="gx" x1="0" x2="0" y1="0" y2="${H}" stroke="var(--muted)" stroke-width="1" vector-effect="non-scaling-stroke" stroke-dasharray="3 3" opacity="0"/>
+    <circle id="gp" r="4" fill="var(--accent)" stroke="var(--bg)" stroke-width="2" vector-effect="non-scaling-stroke" cx="${X(s.length - 1)}" cy="${Y(vs[vs.length - 1])}"/></svg>`;
+  $('#gEj').innerHTML = `<span>${fd(s[0].d)}</span><span>mín ${pre}${nf(mn, gPar === 'eurusd' ? 4 : 0)} · máx ${pre}${nf(mx, gPar === 'eurusd' ? 4 : 0)}</span><span>${fd(s[s.length - 1].d)}</span>`;
+  info(s.length - 1, true);
+  const svg = box.querySelector('svg'), gx = svg.querySelector('#gx'), gp = svg.querySelector('#gp');
+  const mover = e => { const r = svg.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), i = Math.round(f * (s.length - 1));
+    gx.setAttribute('x1', X(i)); gx.setAttribute('x2', X(i)); gx.setAttribute('opacity', 1); gp.setAttribute('cx', X(i)); gp.setAttribute('cy', Y(s[i].v)); info(i, false); };
+  const salir = () => { gx.setAttribute('opacity', 0); gp.setAttribute('cx', X(s.length - 1)); gp.setAttribute('cy', Y(vs[vs.length - 1])); info(s.length - 1, true); };
+  box.onpointermove = mover; box.onpointerdown = mover; box.onpointerleave = salir; box.onpointerup = e => { if (e.pointerType !== 'mouse') salir(); };
+}
+$('#gPar').onclick = e => { const b = e.target.closest('button'); if (!b) return; gPar = b.dataset.p; $$('#gPar button').forEach(x => x.classList.toggle('on', x === b)); pintarGrafico(); };
+$('#gRango').onclick = e => { const b = e.target.closest('button'); if (!b) return; gRango = +b.dataset.r; $$('#gRango button').forEach(x => x.classList.toggle('on', x === b)); pintarGrafico(); };
+
+/* =========================================================
+   CINTA INFORMATIVA
+   ========================================================= */
+let cintaT;
+function pintarCinta() {
+  clearTimeout(cintaT);
+  cintaT = setTimeout(() => {
+    const it = [];
+    if (trm) {
+      const hoy = ymd(new Date()); let i = trm.findIndex(r => r.de <= hoy && r.a >= hoy); if (i < 0) i = 0;
+      const a = trm[i], b = trm[i + 1], p = b ? (a.v / b.v - 1) * 100 : 0;
+      it.push(`Dólar TRM <b>$${nf(a.v)}</b>${b ? ` <span class="${p > 0 ? 'up' : 'dn'}">${p > 0 ? '▲' : '▼'} ${nf(Math.abs(p))} %</span>` : ''}`);
+      const eu = eurusd ? eurusd[eurusd.length - 1].v : null; if (eu) it.push(`Euro <b>$${nf(a.v * eu)}</b>`);
+    }
+    if (climaUlt && ciudad) it.push(`${esc(ciudad.nombre)} <b>${climaUlt.t}°</b> ${climaUlt.desc.toLowerCase()}`);
+    const hoy = hoy0(), f = proximosFestivos(hoy, 1)[0], fa = diaN(f.d) - diaN(hoy);
+    it.push(`Próximo festivo: <b>${esc(f.n)}</b> · ${fCorta(f.d)} (${enDias(fa)})`);
+    const r = retoInfo(); it.push(`Reto del día <b>#${r.n} · ${JUEGOS[r.tipo].t}</b>`);
+    const y = hoy.getFullYear(), doy = diaN(hoy) - diaN(new Date(y, 0, 1)) + 1; it.push(`Día <b>${doy}</b> del año`);
+    if (noti) itemsCat('destacadas').slice(0, 4).forEach(x => it.push(`${esc(x.src)}: <b>${esc(recorta(x.title, 90))}</b>`));
+    const html = it.map(x => `<span class="ci">${x}</span>`).join('');
+    const ci = $('#cintaIn'); ci.innerHTML = html + html;
+    requestAnimationFrame(() => { ci.style.setProperty('--dur', Math.max(25, ci.scrollWidth / 2 / 45) + 's'); });
+  }, 120);
+}
+$('#cinta').onclick = () => $('#cinta').classList.toggle('pausa');
+
+/* =========================================================
+   HOY: EFEMÉRIDES, DATO CURIOSO, FOTO DEL DÍA
+   ========================================================= */
+let destacado = null;
+async function cargarDestacado() {
+  const intentar = d => datos('feat-' + ymd(d), `https://api.wikimedia.org/feed/v1/wikipedia/es/featured/${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`, 180, j => {
+    const i = j.image;
+    return {
+      img: i && i.thumbnail ? { th: i.thumbnail.source, w: i.image?.width || 0, desc: (i.description?.text || '').replace(/\s+/g, ' ').trim(), autor: (i.artist?.text || '').replace(/\s+/g, ' ').trim(), lic: i.license?.type || '', url: i.file_page || '' } : null,
+      efes: (j.onthisday || []).map(e => ({ y: e.year, t: e.text, u: e.pages?.[0]?.content_urls?.desktop?.page || '', th: e.pages?.[0]?.thumbnail?.source || '' })),
+    };
+  });
+  try { destacado = await intentar(hoy0()); if (!destacado.img) throw 0; }
+  catch { try { destacado = await intentar(addD(hoy0(), -1)); } catch {} }
+  pintarEfes(); pintarFoto();
+}
+function pintarEfes() {
+  const E = destacado?.efes || [], h = new Date();
+  $('#efeFecha').textContent = `${h.getDate()} de ${h.toLocaleDateString('es-CO', { month: 'long' })}`;
+  $('#efes').innerHTML = E.length ? E.map(e => `<a class="efe" href="${esc(e.u || '#')}" target="_blank" rel="noopener">${e.th ? `<div class="img" style="background-image:${cssUrl(e.th)}"></div>` : ''}
+      <div class="tx"><div class="y">${e.y} · hace ${h.getFullYear() - e.y} años</div><p>${esc(cap(e.t))}</p></div></a>`).join('')
+    : '<p class="err">Sin efemérides por ahora.</p>';
+}
+function pintarFoto() {
+  const i = destacado?.img; if (!i) return;
+  const fondo = $('#fondo'), im = new Image();
+  im.onload = () => { fondo.style.backgroundImage = cssUrl(im.src); fondo.classList.add('on'); }; im.src = i.th;
+  const box = $('#fotoDia'); box.hidden = false;
+  box.innerHTML = `<div class="lbl"><span>Foto del día</span><span>Wikimedia Commons</span></div><a class="foto-d" href="${esc(i.url || '#')}" target="_blank" rel="noopener"><div class="img" style="background-image:${cssUrl(i.th)}"></div>
+    <div><p>${esc(i.desc)}</p><small>${esc(i.autor)}${i.lic ? ' · ' + esc(i.lic) : ''}</small></div></a>`;
+}
+let datoIdx = 0, datoModo = 'lista';
+function pintarDato(reset) {
+  if (reset || !datoIdx) datoIdx = (diaN(hoy0()) * 7) % DATOS.length;
+  datoModo = 'lista';
+  $('#datoC').innerHTML = `<p class="dato">${esc(DATOS[datoIdx])}</p>`;
+}
+async function datoWiki() {
+  $('#datoC').innerHTML = '<span class="skel" style="height:70px"></span>';
+  for (let i = 0; i < 4; i++) {
+    try {
+      const j = await getJSON('https://es.wikipedia.org/api/rest_v1/page/random/summary');
+      if (!j.extract || j.extract.length < 140 || j.type === 'disambiguation') continue;
+      $('#datoC').innerHTML = `<a href="${esc(j.content_urls?.desktop?.page || '#')}" target="_blank" rel="noopener"><p class="dato" style="font-size:18px"><b style="font-weight:500">${esc(j.title)}.</b> ${esc(recorta(j.extract, 240))}</p></a>`;
+      return;
+    } catch { break; }
+  }
+  pintarDato();
+}
+$('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; datoWiki(); } else { datoIdx = (datoIdx + 1) % DATOS.length; pintarDato(); } };
+
+/* =========================================================
+   JUEGOS + RETO DEL DÍA
+   ========================================================= */
+let J = null, limpiar = () => {};
+const JUEGOS = {
+  calculo: { t: 'Cálculo', ic: '+−', d: 'Resuelve todas las operaciones que puedas en 60 segundos. Escribe la respuesta: si es correcta, pasa sola.', c: 'Agilidad mental', u: 'aciertos' },
+  orden:   { t: 'Orden', ic: '1·2', d: 'Memoriza dónde están los números. Toca el 1 y los demás se ocultan: sigue en orden. Tres errores y se acaba.', c: 'Memoria de trabajo', u: 'números' },
+  colores: { t: 'Colores', ic: 'Aa', d: 'Elige el color de la tinta, no lo que dice la palabra. 30 segundos.', c: 'Atención y control', u: 'puntos' },
+};
+const RETO_EPOCA = new Date(2026, 10, 25);
+const retoInfo = () => { const h = hoy0(), n = diaN(h) - diaN(RETO_EPOCA) + 1, tipo = ['calculo', 'orden', 'colores'][((n % 3) + 3) % 3]; return { n, tipo, fecha: ymd(h), seed: +ymd(h).replace(/-/g, '') }; };
+function racha() { const jug = store.get('retoHist', {}); let d = hoy0(), c = 0; if (jug[ymd(d)] === undefined) d = addD(d, -1); while (jug[ymd(d)] !== undefined) { c++; d = addD(d, -1); } return c; }
+function pintarRetoCard() {
+  const r = retoInfo(), g = JUEGOS[r.tipo], s = store.get('retoHist', {})[r.fecha], rc = racha();
+  $('#retoCard').innerHTML = `<div class="tag">Reto del día #${r.n} · ${g.t}</div><h3>${s !== undefined ? `Hoy hiciste ${s} ${g.u}` : 'El mismo reto para todos'}</h3>
+    <p>${s !== undefined ? 'Vuelve mañana por un reto nuevo. Mientras tanto, practica libre.' : g.c + ' · un solo intento al día.'}</p>
+    <div class="fila"><span class="rach">${rc ? `Racha: ${plural(rc, 'día')}` : 'Juega a diario para sumar racha'}</span><button class="btn pri" id="retoBtn">${s !== undefined ? 'Ver resultado' : 'Jugar el reto'}</button></div>`;
+  $('#retoBtn').onclick = () => abrirJuego('reto');
+  const recs = id => store.get('rec:' + id, 0);
+  $('#jgrid').innerHTML = Object.entries(JUEGOS).map(([id, g]) => `<button class="jc" data-j="${id}"><span class="ic">${g.ic}</span><b>${g.t}</b><small>${g.c}</small><span class="r">${recs(id) ? 'Récord ' + recs(id) : 'Sin récord'}</span></button>`).join('');
+  $('#jgrid').onclick = e => { const b = e.target.closest('.jc'); if (b) abrirJuego(b.dataset.j); };
+}
+function abrirJuego(id) {
+  const reto = id === 'reto', r = retoInfo(), tipo = reto ? r.tipo : id;
+  abrirHoja(reto ? `Reto del día #${r.n}` : JUEGOS[tipo].t, c => { c.innerHTML = '<div class="juego" id="juego"></div>'; J = c.querySelector('#juego'); introJuego(id); }, () => { limpiar(); limpiar = () => {}; pintarRetoCard(); pintarCinta(); });
+}
+const lanzar = (id, rng, reto) => ({ calculo: jCalculo, orden: jOrden, colores: jColores })[id](rng, reto);
+function introJuego(id) {
+  limpiar(); limpiar = () => {};
+  if (id === 'reto') {
+    const r = retoInfo(), g = JUEGOS[r.tipo], hist = store.get('retoHist', {});
+    if (hist[r.fecha] !== undefined) return pantallaFin(r.tipo, hist[r.fecha], '', true);
+    J.innerHTML = `<div class="j-intro"><div class="tag">Reto #${r.n} · ${g.t}</div><h3>Un solo intento</h3><p>${g.d}</p><button class="btn pri" id="jIr">Empezar</button>
+      <div class="rec">${racha() ? `Racha: ${plural(racha(), 'día')}` : 'Juega cada día para sumar racha'}</div></div>`;
+    $('#jIr').onclick = () => lanzar(r.tipo, mulberry32(r.seed), true);
+    return;
+  }
+  const g = JUEGOS[id], rec = store.get('rec:' + id, 0);
+  J.innerHTML = `<div class="j-intro"><div class="tag">Práctica libre</div><h3>${g.t}</h3><p>${g.d}</p><button class="btn pri" id="jIr">Empezar</button><div class="rec">${rec ? `Récord: ${rec} ${g.u}` : 'Aún sin récord'}</div></div>`;
+  $('#jIr').onclick = () => lanzar(id, Math.random, false);
+}
+function pantallaFin(id, score, extra, reto) {
+  limpiar(); limpiar = () => {};
+  const g = JUEGOS[id];
+  if (reto) {
+    const r = retoInfo(), hist = store.get('retoHist', {});
+    if (hist[r.fecha] === undefined) { hist[r.fecha] = score; store.set('retoHist', hist); }
+    const s = hist[r.fecha], txt = `Reto diario #${r.n} · ${g.t}: ${s} ${g.u}${racha() > 1 ? ` · racha de ${racha()} días` : ''}\n${location.origin}/`;
+    J.innerHTML = `<div class="fin"><div class="tag" style="font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--accent);margin-bottom:12px">RETO #${r.n} · ${g.t.toUpperCase()}</div>
+      <div class="score">${s}</div><div class="k">${g.u}${extra} · racha: ${plural(racha(), 'día')}<br>Nuevo reto mañana a las 12:00 a. m.</div>
+      <div class="acc2"><button class="btn pri" id="jComp">Compartir resultado</button><button class="btn" id="jLibre">Practicar ${g.t}</button></div></div>`;
+    $('#jComp').onclick = async () => { if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch {} } copiar(txt); };
+    $('#jLibre').onclick = () => introJuego(id);
+    return;
+  }
+  const rec = store.get('rec:' + id, 0), nuevo = score > rec; if (nuevo) store.set('rec:' + id, score);
+  J.innerHTML = `<div class="fin"><div class="score">${score}</div><div class="k">${g.u}${extra} · ${nuevo ? '<span style="color:var(--accent)">¡nuevo récord!</span>' : 'récord: ' + rec}</div>
+    <div class="acc2"><button class="btn pri" id="jOtra">Otra vez</button></div></div>`;
+  $('#jOtra').onclick = () => lanzar(id, Math.random, false); $('#jOtra').focus();
+}
+/*@@JUEGOS@@*/
+
+/* =========================================================
+   MÁS: HERRAMIENTAS, MONEDAS, AJUSTES
+   ========================================================= */
+const H = {};
+/*@@HERR@@*/
+function pintarAjustes() {
+  const t = document.documentElement.dataset.theme;
+  $('#masC').innerHTML = `
+    <div class="sec-t" style="margin-top:4px">Apariencia</div>
+    <div class="seg" id="ajTema"><button data-t="dark" class="${t === 'dark' ? 'on' : ''}">Oscuro</button><button data-t="light" class="${t === 'light' ? 'on' : ''}">Claro</button></div>
+    <div class="sec-t">Ubicación del clima</div>
+    <div class="res"><div class="det" style="margin:0">${ciudad ? `Ciudad actual: <b>${esc(ciudad.nombre)}</b>` : 'Aún no eliges ciudad.'}</div><div class="pie" style="margin-top:12px"><button class="btn" id="ajCiu">Cambiar ciudad</button><button class="btn" id="ajGeo">Usar mi ubicación</button></div></div>
+    <div class="sec-t">App</div>
+    <div class="res"><div class="det" style="margin:0">Instálala en tu celular o computador para abrirla como una app.</div><div class="pie" style="margin-top:12px"><button class="btn pri" id="ajInst">Instalar</button></div><div class="leyenda-c" id="ajInstN" style="margin-top:8px"></div></div>
+    <div class="sec-t">Datos</div>
+    <div class="res"><div class="det" style="margin:0">Tus guardadas, récords y preferencias se guardan solo en este navegador.</div><div class="pie" style="margin-top:12px"><button class="btn" id="ajBorrar">Borrar mis datos</button></div></div>`;
+  $('#ajTema').onclick = e => { const b = e.target.closest('button'); if (!b) return; ponerTema(b.dataset.t); $$('#ajTema button').forEach(x => x.classList.toggle('on', x === b)); pintarGrafico(); };
+  $('#ajCiu').onclick = abrirCiudad;
+  $('#ajGeo').onclick = () => pedirUbicacion(ok => { if (ok) { toast('Ubicación actualizada'); pintarAjustes(); } });
+  $('#ajInst').onclick = async () => {
+    if (promptInstalar) { promptInstalar.prompt(); await promptInstalar.userChoice; promptInstalar = null; return; }
+    $('#ajInstN').textContent = /iphone|ipad/i.test(navigator.userAgent) ? 'En iPhone: toca Compartir y luego «Agregar a inicio».' : 'Usa el menú del navegador: «Instalar app» o «Agregar a pantalla de inicio».';
+  };
+  let armado = false;
+  $('#ajBorrar').onclick = e => {
+    if (!armado) { armado = true; e.target.textContent = 'Toca otra vez para confirmar'; setTimeout(() => { armado = false; if (e.target.isConnected) e.target.textContent = 'Borrar mis datos'; }, 4000); return; }
+    try { Object.keys(localStorage).filter(k => k.startsWith('portal:')).forEach(k => localStorage.removeItem(k)); } catch {}
+    toast('Datos borrados'); setTimeout(() => location.reload(), 600);
+  };
+}
+// --- Monedas (calculadora multi-moneda con análisis) ---
+const nomMoneda = (() => { let dn = null; try { dn = new Intl.DisplayNames(['es'], { type: 'currency' }); } catch {} return c => { const u = c.toUpperCase(); try { const n = dn && dn.of(u); return n && n !== u ? n : u; } catch { return u; } }; })();
+const calc = { monto: store.get('cMonto', '100'), base: store.get('cBase', 'usd'), destinos: store.get('cDest', ['cop', 'eur', 'mxn', 'gbp', 'brl']) };
+const FX_DIAS = [30, 26, 22, 18, 14, 10, 7, 4, 1];
+let fxm = null;
+const fxRecorte = j => { const m = {}; MONEDAS.forEach(c => { if (j.usd && j.usd[c]) m[c] = j.usd[c]; }); return { fecha: j.date, m }; };
+async function fxDia(tag) {
+  for (const u of [`https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${tag}/v1/currencies/usd.json`, `https://${tag}.currency-api.pages.dev/v1/currencies/usd.json`]) { try { return fxRecorte(await getJSON(u, 8000)); } catch {} }
+  throw new Error('fx');
+}
+async function cargarFXM() {
+  const hoy = hoy0();
+  let ultimo = store.get('fx:latest', null);
+  if (!ultimo || Date.now() - ultimo.t > 3 * 3600e3) { try { ultimo = { t: Date.now(), d: await fxDia('latest') }; store.set('fx:latest', ultimo); } catch {} }
+  const hist = await Promise.all(FX_DIAS.map(async k => { const tag = ymd(addD(hoy, -k)), c = store.get('fx:' + tag, null); if (c) return c; try { const d = await fxDia(tag); store.set('fx:' + tag, d); return d; } catch { return null; } }));
+  try { Object.keys(localStorage).filter(k => /^portal:fx:\d{4}-/.test(k) && k.slice(10) < ymd(addD(hoy, -40))).forEach(k => localStorage.removeItem(k)); } catch {}
+  fxm = { ultimo: ultimo && ultimo.d, hist: hist.filter(Boolean) };
+}
+function tasaM(code, snap) { if (code === 'usd') return 1; if (code === 'cop' && trm) { const t = trmEn(snap.fecha); if (t) return t; } return snap.m[code]; }
+async function pintarMonedas() {
+  $('#masC').innerHTML = `<div class="fila"><input class="campo mono" id="cMonto" inputmode="decimal" style="width:150px;font-size:18px"><select class="campo" id="cBase" style="flex:1;min-width:180px"></select></div>
+    <div class="chipsm" id="cChips"></div><div id="cTabla"><span class="skel" style="height:160px;margin-top:14px"></span></div><div class="analisis" id="cAnalisis"></div><div class="leyenda-c" id="cLeyenda" style="margin-top:8px"></div>`;
+  const ctrl = () => {
+    $('#cBase').innerHTML = MONEDAS.map(c => `<option value="${c}"${c === calc.base ? ' selected' : ''}>${c.toUpperCase()} · ${esc(nomMoneda(c))}</option>`).join('');
+    $('#cMonto').value = calc.monto;
+    const libres = MONEDAS.filter(c => c !== calc.base && !calc.destinos.includes(c));
+    $('#cChips').innerHTML = calc.destinos.filter(c => c !== calc.base).map(c => `<span class="chm">${c.toUpperCase()}<button type="button" data-q="${c}" aria-label="Quitar">×</button></span>`).join('') +
+      `<select class="campo" id="cAdd" style="font-size:12px;padding:6px 8px;border-radius:99px"><option value="">+ Añadir moneda</option>${libres.map(c => `<option value="${c}">${c.toUpperCase()} · ${esc(nomMoneda(c))}</option>`).join('')}</select>`;
+    $('#cAdd').onchange = e => { if (e.target.value) { calc.destinos.push(e.target.value); store.set('cDest', calc.destinos); ctrl(); render(); } };
+  };
+  $('#cChips').onclick = e => { const b = e.target.closest('button[data-q]'); if (!b) return; calc.destinos = calc.destinos.filter(c => c !== b.dataset.q); store.set('cDest', calc.destinos); ctrl(); render(); };
+  $('#cMonto').oninput = e => { calc.monto = e.target.value; store.set('cMonto', calc.monto); render(); };
+  $('#cBase').onchange = e => { calc.base = e.target.value; store.set('cBase', calc.base); ctrl(); render(); };
+  const render = () => {
+    if (!$('#cTabla')) return;
+    if (!fxm || !fxm.ultimo) { $('#cTabla').innerHTML = fxm ? '<p class="err" style="margin-top:14px">No se pudieron cargar las tasas.</p>' : '<span class="skel" style="height:160px;margin-top:14px"></span>'; return; }
+    const B = calc.base, monto = parseMonto(calc.monto), U = fxm.ultimo;
+    const cross = (snap, c) => { const tb = tasaM(B, snap), tc = tasaM(c, snap); return tb && tc ? tc / tb : NaN; };
+    const hist = fxm.hist.slice().sort((a, b) => a.fecha < b.fecha ? -1 : 1);
+    const haceK = k => { const f = ymd(addD(hoy0(), -k)); return hist.filter(s => s.fecha <= f).pop() || hist[0]; };
+    const filas = calc.destinos.filter(c => c !== B).map(c => { const now = cross(U, c), h7 = haceK(7), h30 = haceK(30);
+      return { c, now, eq: monto * now, v7: h7 ? (now / cross(h7, c) - 1) * 100 : NaN, v30: h30 ? (now / cross(h30, c) - 1) * 100 : NaN }; });
+    const pv = v => isFinite(v) ? `<span class="${v > 0.005 ? 'pos' : v < -0.005 ? 'neg' : ''}">${v > 0 ? '+' : v < 0 ? '−' : ''}${nf(Math.abs(v))} %</span>` : '<span class="faint">—</span>';
+    $('#cTabla').innerHTML = filas.length ? `<table class="tabla"><thead><tr><th>Moneda</th><th>Equivale</th><th>7 días</th><th>30 días</th></tr></thead><tbody>${filas.map(f =>
+      `<tr><td><b>${f.c.toUpperCase()}</b><small>${esc(nomMoneda(f.c))}</small></td><td>${nfAuto(f.eq)}</td><td>${pv(f.v7)}</td><td>${pv(f.v30)}</td></tr>`).join('')}</tbody></table>` : '<p class="err" style="margin-top:14px">Añade al menos una moneda.</p>';
+    const ok = filas.filter(f => isFinite(f.v30)); let txt = '';
+    if (ok.length === 1) txt = `En 30 días, 1 ${B.toUpperCase()} pasó de <b>${nfAuto(ok[0].now / (1 + ok[0].v30 / 100))}</b> a <b>${nfAuto(ok[0].now)} ${ok[0].c.toUpperCase()}</b> (${pv(ok[0].v30)}).`;
+    else if (ok.length > 1) { const s = ok.slice().sort((a, b) => b.v30 - a.v30), mx = s[0], mn = s[s.length - 1];
+      txt = mn.v30 > 0 ? `En 30 días, el <b>${B.toUpperCase()}</b> se fortaleció frente a todas; más frente al <b>${mx.c.toUpperCase()}</b> (${pv(mx.v30)}).`
+        : mx.v30 < 0 ? `En 30 días, el <b>${B.toUpperCase()}</b> se debilitó frente a todas; más frente al <b>${mn.c.toUpperCase()}</b> (${pv(mn.v30)}).`
+        : `En 30 días, el <b>${B.toUpperCase()}</b> ganó más frente al <b>${mx.c.toUpperCase()}</b> (${pv(mx.v30)}) y perdió más frente al <b>${mn.c.toUpperCase()}</b> (${pv(mn.v30)}).`; }
+    $('#cAnalisis').innerHTML = txt;
+    $('#cLeyenda').textContent = `Positivo: el ${B.toUpperCase()} compra más de esa moneda. Tasas de mercado de cierre diario (${U.fecha}); COP con la TRM oficial.`;
+  };
+  ctrl(); render();
+  if (!fxm) { await cargarFXM(); render(); }
+}
+
+/* =========================================================
+   BIENVENIDA (primera vez) Y ARRANQUE
+   ========================================================= */
+function bienvenida() {
+  if (store.get('bienv', 0)) {
+    // si ya dio permiso, refresca su ubicación sin preguntar
+    if (ciudad && ciudad.geo && navigator.permissions) navigator.permissions.query({ name: 'geolocation' }).then(p => { if (p.state === 'granted') pedirUbicacion(); }).catch(() => {});
+    return;
+  }
+  const b = $('#bienv'); b.hidden = false;
+  const cerrar = () => { store.set('bienv', 1); b.hidden = true; };
+  $('#bUbic').onclick = () => { $('#bUbic').textContent = 'Buscando tu ubicación…'; pedirUbicacion(() => cerrar()); };
+  $('#bCiudad').onclick = () => { cerrar(); abrirCiudad(); };
+  $('#bLuego').onclick = cerrar;
+}
+
+pintarCats(); pintarMazo(); pintarDato(true);
+tic(); setInterval(tic, 1000);
+bienvenida();
+/* =========================================================
+   DEPORTES — resultados, próximos partidos, tablas y noticias
+   ========================================================= */
+const LIGAS_DEP = [
+  { id: 'hoy', n: 'Hoy' },
+  { id: 'col.1', n: 'Liga BetPlay', g: 'Colombia' },
+  { id: 'seleccion', n: 'Selección', g: 'Colombia', sinTabla: true },
+  { id: 'col.copa', n: 'Copa Colombia', g: 'Colombia' },
+  { id: 'conmebol.libertadores', n: 'Libertadores', g: 'Sudamérica' },
+  { id: 'conmebol.sudamericana', n: 'Sudamericana', g: 'Sudamérica' },
+  { id: 'uefa.champions', n: 'Champions', g: 'Europa' },
+  { id: 'eng.1', n: 'Premier', g: 'Europa' },
+  { id: 'esp.1', n: 'LaLiga', g: 'Europa' },
+  { id: 'ita.1', n: 'Serie A', g: 'Europa' },
+  { id: 'ger.1', n: 'Bundesliga', g: 'Europa' },
+];
+const nomLiga = id => (LIGAS_DEP.find(l => l.id === id) || {}).n || '';
+let depDatos = null, depLiga = store.get('depLiga', 'hoy'), depVista = 'res', depTablas = {}, depNot = 'nac';
+if (!LIGAS_DEP.some(l => l.id === depLiga)) depLiga = 'hoy';
+
+const ESPN = 'https://site.api.espn.com/apis';
+// Compacta un partido de ESPN igual que deportes.php (respaldo si el servidor no responde)
+function compactaPartido(e) {
+  const c = (e.competitions || [])[0] || {}; let loc = null, vis = null;
+  const eq = k => ({ n: k.team.shortDisplayName || k.team.displayName, full: k.team.displayName, ab: k.team.abbreviation, logo: k.team.logo || '', g: k.score === undefined || k.score === '' ? null : k.score, win: !!k.winner });
+  (c.competitors || []).forEach(k => { if (k.homeAway === 'home') loc = eq(k); else vis = eq(k); });
+  if (!loc || !vis) return null;
+  const ty = (e.status || {}).type || {};
+  return { id: e.id, f: e.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: (e.status || {}).displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '' };
+}
+async function cargarDeportes(forzar) {
+  try {
+    if (!location.protocol.startsWith('http')) throw 0;
+    const j = await getJSON('deportes.php?partidos=1' + (forzar ? '&_=' + Date.now() : ''), 20000);
+    if (!j.ligas) throw 0;
+    depDatos = j;
+  } catch {
+    // Respaldo directo (solo la liga elegida y el mes actual/siguiente)
+    const ids = depLiga === 'hoy' || depLiga === 'seleccion' ? LIGAS_DEP.filter(l => l.g && l.id !== 'seleccion').map(l => l.id) : [depLiga];
+    const d = new Date(), m0 = d.getFullYear() * 100 + d.getMonth() + 1, m1 = d.getMonth() === 11 ? (d.getFullYear() + 1) * 100 + 1 : m0 + 1;
+    const ligas = {};
+    await Promise.allSettled(ids.flatMap(l => [m0, m1].map(async m => {
+      const j = await getJSON(`${ESPN}/site/v2/sports/soccer/${l}/scoreboard?dates=${m}`, 12000);
+      (ligas[l] = ligas[l] || []).push(...(j.events || []).map(compactaPartido).filter(Boolean));
+    })));
+    for (const l in ligas) ligas[l].sort((a, b) => a.f.localeCompare(b.f));
+    if (!Object.keys(ligas).length && !depDatos) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
+    depDatos = { ligas: { ...(depDatos ? depDatos.ligas : {}), ...ligas }, act: new Date().toISOString() };
+  }
+  pintarDeportes();
+}
+async function cargarTabla(l) {
+  if (depTablas[l] && Date.now() - depTablas[l].t < 15 * 60e3) return depTablas[l].d;
+  let d = null;
+  try { if (!location.protocol.startsWith('http')) throw 0; d = await getJSON('deportes.php?tabla=' + encodeURIComponent(l), 15000); if (!d.grupos) throw 0; }
+  catch {
+    const j = await getJSON(`${ESPN}/v2/sports/soccer/${l}/standings`, 12000);
+    const hijos = j.children || [{ name: j.name, standings: j.standings }];
+    d = { grupos: hijos.map(g => ({ n: g.name, filas: ((g.standings || {}).entries || []).map(en => { const s = {}; (en.stats || []).forEach(x => s[x.name] = x.displayValue); return { pos: +s.rank || 0, n: en.team.shortDisplayName || en.team.displayName, logo: ((en.team.logos || [])[0] || {}).href || '', pj: s.gamesPlayed, g: s.wins, e: s.ties, p: s.losses, dg: s.pointDifferential, pts: s.points, nota: (en.note || {}).description || '', color: (en.note || {}).color || '' }; }).sort((a, b) => (a.pos || 99) - (b.pos || 99)) })).filter(g => g.filas.length) };
+  }
+  depTablas[l] = { t: Date.now(), d };
+  return d;
+}
+
+const fechaCorta = d => { const x = new Date(d); return `${DIA_C ? DIA_C[x.getDay()] : ''} ${x.getDate()} ${MES_C[x.getMonth()]}`.trim(); };
+const horaCorta = d => new Date(d).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }).replace(/\s*p\.\s*m\./i, ' pm').replace(/\s*a\.\s*m\./i, ' am');
+const diaClave = d => { const x = new Date(d); return `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`; };
+function etiquetaDia(d) {
+  const hoyK = diaClave(new Date()), k = diaClave(d);
+  if (k === hoyK) return 'Hoy';
+  const m = new Date(); m.setDate(m.getDate() + 1); if (k === diaClave(m)) return 'Mañana';
+  const a = new Date(); a.setDate(a.getDate() - 1); if (k === diaClave(a)) return 'Ayer';
+  return cap(fechaCorta(d));
+}
+function filaPartido(p, conLiga) {
+  const eq = (t, otro) => `<div class="pt-eq${p.st === 'post' && t.win ? ' gana' : ''}${p.st === 'post' && otro.win ? ' pierde' : ''}">
+      ${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i></i>'}<span>${esc(t.n)}</span><b>${p.st === 'pre' || t.g === null ? '' : esc(t.g)}</b></div>`;
+  const estado = p.st === 'in' ? `<span class="vivo">EN VIVO</span><small>${esc(p.min || p.det)}</small>`
+    : p.st === 'post' ? `<span class="fin">${/pen|AET|ET/i.test(p.det) ? esc(p.det) : 'Final'}</span>`
+    : `<span class="hora">${esc(horaCorta(p.f))}</span>${/postp|aplaz|susp|canc/i.test(p.det) ? `<small class="aviso">${esc(p.det)}</small>` : ''}`;
+  return `<div class="pt${p.st === 'in' ? ' en-vivo' : ''}"><div class="pt-est">${estado}</div><div class="pt-eqs">${eq(p.loc, p.vis)}${eq(p.vis, p.loc)}</div>
+    ${conLiga || p.nota || p.comp ? `<div class="pt-nota">${esc([conLiga ? nomLiga(conLiga) : '', p.comp || '', p.nota].filter(Boolean).join(' · '))}</div>` : ''}</div>`;
+}
+function grupoPorDia(lista, conLiga) {
+  let html = '', dia = '';
+  lista.forEach(({ p, l }) => { const k = etiquetaDia(p.f); if (k !== dia) { dia = k; html += `<div class="pt-dia">${k}</div>`; } html += filaPartido(p, conLiga ? l : null); });
+  return html;
+}
+function partidosDe(l) { return ((depDatos && depDatos.ligas[l]) || []).map(p => ({ p, l })); }
+function pintarLigas() {
+  $('#dLigas').innerHTML = LIGAS_DEP.map(l => {
+    const vivos = depDatos ? (l.id === 'hoy' ? LIGAS_DEP.filter(x => x.g).flatMap(x => partidosDe(x.id)) : partidosDe(l.id)).filter(x => x.p.st === 'in').length : 0;
+    return `<button data-l="${l.id}" class="${l.id === depLiga ? 'on' : ''}">${l.n}${vivos ? ' <i class="pv"></i>' : ''}</button>`;
+  }).join('');
+}
+async function pintarDeportes() {
+  pintarLigas();
+  const liga = LIGAS_DEP.find(l => l.id === depLiga);
+  $('#dAct').textContent = liga.g ? liga.g : 'Fútbol · todas las ligas';
+  const sinTabla = liga.id === 'hoy' || liga.sinTabla;
+  if (sinTabla && depVista === 'tabla') depVista = 'res';
+  $$('#dVista button').forEach(b => { b.classList.toggle('on', b.dataset.v === depVista); b.hidden = b.dataset.v === 'tabla' && sinTabla; });
+  $$('#dVista button[data-v="res"]').forEach(b => b.textContent = liga.id === 'hoy' ? 'En juego y recientes' : 'Resultados');
+  $$('#dVista button[data-v="prox"]').forEach(b => b.textContent = liga.id === 'hoy' ? 'Próximos 3 días' : 'Próximos');
+  const box = $('#dPartidos');
+  if (!depDatos) { box.innerHTML = '<span class="skel" style="height:180px"></span>'; return; }
+  const ahora = Date.now();
+  if (depVista === 'tabla') {
+    box.innerHTML = '<span class="skel" style="height:220px"></span>';
+    try {
+      const t = await cargarTabla(liga.id); if (depLiga !== liga.id || depVista !== 'tabla') return;
+      box.innerHTML = t.grupos.length ? t.grupos.map(g => `<div class="tb">${t.grupos.length > 1 ? `<div class="pt-dia">${esc(g.n)}</div>` : ''}
+        <table><thead><tr><th>#</th><th class="eq">Equipo</th><th>PJ</th><th>DG</th><th>Pts</th></tr></thead><tbody>
+        ${g.filas.map(f => `<tr${f.color ? ` style="--z:#${esc(f.color)}"` : ''} title="${esc(f.nota)}"><td class="ps">${f.pos || ''}</td><td class="eq">${f.logo ? `<img src="${esc(f.logo)}" alt="" loading="lazy">` : ''}<span>${esc(f.n)}</span></td><td>${esc(f.pj)}</td><td>${esc(f.dg)}</td><td class="pts">${esc(f.pts)}</td></tr>`).join('')}
+        </tbody></table></div>`).join('') + (t.grupos.some(g => g.filas.some(f => f.nota)) ? `<div class="tb-leyenda">${[...new Map(t.grupos.flatMap(g => g.filas).filter(f => f.nota).map(f => [f.nota, f.color])).entries()].slice(0, 5).map(([n, c]) => `<span><i style="background:#${esc(c)}"></i>${esc(n)}</span>`).join('')}</div>` : '')
+        : '<p class="vacio">Tabla no disponible para esta competición.</p>';
+    } catch { box.innerHTML = '<p class="err">No se pudo cargar la tabla.</p>'; }
+    return;
+  }
+  let lista;
+  if (liga.id === 'hoy') {
+    const todos = LIGAS_DEP.filter(l => l.g).flatMap(l => partidosDe(l.id));
+    if (depVista === 'res') {
+      lista = todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < 36 * 3600e3))
+        .sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f));
+      box.innerHTML = lista.length ? lista.map(x => filaPartido(x.p, x.l)).join('') : '<p class="vacio">No hay partidos en juego ni resultados de las últimas horas en estas ligas.</p>';
+    } else {
+      lista = todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < 3 * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f));
+      box.innerHTML = lista.length ? grupoPorDia(lista.slice(0, 40), true) : '<p class="vacio">No hay partidos programados en los próximos 3 días.</p>';
+    }
+    return;
+  }
+  const ps = partidosDe(liga.id);
+  if (depVista === 'res') {
+    lista = ps.filter(x => x.p.st !== 'pre').sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 24);
+    box.innerHTML = lista.length ? grupoPorDia(lista) : '<p class="vacio">Sin resultados recientes en esta competición.</p>';
+  } else {
+    lista = ps.filter(x => x.p.st === 'pre').slice(0, 24);
+    box.innerHTML = lista.length ? grupoPorDia(lista) : `<p class="vacio">No hay partidos programados por ahora${liga.id === 'seleccion' ? ' para la Selección' : ''}.</p>`;
+  }
+}
+$('#dLigas').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.l === depLiga) return;
+  depLiga = b.dataset.l; store.set('depLiga', depLiga);
+  b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  if (depDatos && !depDatos.ligas[depLiga] && depLiga !== 'hoy' && depLiga !== 'seleccion') cargarDeportes(); else pintarDeportes();
+});
+$('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
+
+// Noticias deportivas en tarjetas (mismo gesto que el inicio)
+const FEEDS_NAC = new Set(['eltiempodep', 'eltdepfut', 'eltiempo', 'semana']);
+const RE_COL = /colombi|betplay|dimayor|millonarios|atl[eé]tico nacional|am[eé]rica de cali|junior|santa fe|deportivo cali|medell[ií]n|once caldas|tolima|bucaramanga|pereira|james rodr|luis d[ií]az|egan bernal|nairo/i;
+function notasDep() {
+  const items = itemsCat('deporte');
+  return items.filter(x => { const nac = FEEDS_NAC.has(x.feed) || RE_COL.test(x.title + ' ' + x.summary); return depNot === 'nac' ? nac : !nac; });
+}
+mazoDep = crearMazo({ el: $('#dMazo'), cont: $('#dCont'), bPrev: $('#dPrev'), bNext: $('#dNext'), bGuar: $('#dGuar'), bAbrir: $('#dAbrir'),
+  lista: notasDep, nombre: () => depNot === 'nac' ? 'deportes nacionales' : 'deportes internacionales', clave: 'dep' });
+$('#dNotSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.dataset.n === depNot) return; depNot = b.dataset.n; $$('#dNotSeg button').forEach(x => x.classList.toggle('on', x === b)); mazoDep.cargar(); });
+
+cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes();
+setInterval(cargarFinanzas, 60 * 60e3);
+setInterval(cargarClima, 30 * 60e3);
+setInterval(cargarNoticias, 15 * 60e3);
+(function refrescoDep() { const vivo = depDatos && Object.values(depDatos.ligas).some(l => l.some(p => p.st === 'in')); setTimeout(() => { cargarDeportes(true).finally(refrescoDep); }, vivo ? 90e3 : 10 * 60e3); })();
+window.__appOk = true; try { sessionStorage.removeItem('portal:reparado'); } catch {}
