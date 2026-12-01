@@ -1107,13 +1107,13 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .mazo-vacio .link-b{margin-top:14px;font-size:13px}
 .tarj-img{background-color:color-mix(in srgb,var(--a3) 14%,var(--card2))}
 /* Versículo del día */
-.vd blockquote{font-family:var(--serif);font-size:20px;line-height:1.45;margin:8px 0 6px;color:var(--text)}
+.vd blockquote{font-family:var(--serif);font-size:19px;line-height:1.42;margin:6px 0 4px;color:var(--text)}
 .vd blockquote::before{content:"“";color:var(--a1)}.vd blockquote::after{content:"”";color:var(--a1)}
 .vd-ref{font-size:13.5px;font-weight:700;color:var(--a1)}
-.vd-acc{display:flex;gap:8px;margin-top:12px}.vd-acc .btn{flex:1;justify-content:center;text-align:center;font-size:13.5px}
+.vd-acc{display:flex;gap:8px;margin-top:10px}.vd-acc .btn{flex:1;justify-content:center;text-align:center;font-size:13.5px}
 .hoja .vd{margin:16px 0 4px}
-.vd{position:relative;overflow:hidden;padding-top:118px}
-.vd-fondo{position:absolute;left:0;right:0;top:0;height:150px;background:center/cover;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent);opacity:.9}
+.vd{position:relative;overflow:hidden;padding-top:78px}
+.vd-fondo{position:absolute;left:0;right:0;top:0;height:104px;background:center/cover;-webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent);opacity:.9}
 .vd>*:not(.vd-fondo){position:relative}
 /* Música cristiana */
 .sc{width:180px;display:flex;flex-direction:column;gap:3px;text-align:left}
@@ -1121,9 +1121,14 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .sc-img i{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;background:#1ed760;color:#000;font-style:normal;display:grid;place-items:center;font-size:15px}
 .sc b{font-size:14px;font-weight:600;margin-top:6px;line-height:1.3}.sc small{font-size:12.5px;color:var(--muted)}
 .sp-emb{width:100%;height:480px;border:0;border-radius:14px;background:var(--card2)}
+/* Compartir */
+.comp{display:flex;flex-direction:column;gap:8px}
+.comp-b{display:flex;flex-direction:column;align-items:flex-start;padding:15px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15.5px;font-weight:600;text-align:left}
+.comp-b small{font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
+.l-hist{display:block;margin-top:10px;font-size:13.5px}
 /* Lector: cómo lo cuentan otros medios */
 .om{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
-.om .lbl{margin-bottom:4px}
+.om .lbl{margin-bottom:4px;display:flex;justify-content:space-between;gap:10px}
 .om-i{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
 .om-i:last-child{border-bottom:0}
 .om-i .fuente{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
@@ -1298,7 +1303,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=14" defer onerror="__reparar()"></script>
+<script src="app.js?v=15" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

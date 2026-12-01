@@ -748,7 +748,8 @@ function abrirLector(x, lista, idx) {
         <div class="acc2"><a class="btn-lg pri" href="${esc(x.link)}" target="_blank" rel="noopener">Leer completa ${IC.flecha}</a>
           <button class="btn-lg ico" id="lGuar" aria-label="Guardar">${esGuardada(x) ? IC.guardado : IC.guardar}</button>
           <button class="btn-lg ico wa" id="lWa" aria-label="Compartir por WhatsApp">${IC_WA}</button>
-          <button class="btn-lg ico" id="lComp" aria-label="Compartir">${IC.compartir}</button></div>
+          <button class="btn-lg ico" id="lComp" aria-label="Compartir en otras apps">${IC.compartir}</button></div>
+        <button class="link-b l-hist" id="lHist">Compartir como historia ↗ Instagram, Estados</button>
         <div class="aviso">Resumen publicado por ${esc(x.src)}. La nota completa abre en su sitio.</div>
         ${otrosMedios(x)}
         ${sig ? `<button class="sig" id="lSig"><span class="lbl">Siguiente · ${(i + 2)} de ${lista.length}</span>
@@ -756,7 +757,8 @@ function abrirLector(x, lista, idx) {
       </article>`;
       $('#lGuar').onclick = () => { $('#lGuar').innerHTML = alternarGuardada(x) ? IC.guardado : IC.guardar; };
       $('#lWa').onclick = () => porWhatsApp(`${x.title}\n${x.link}`);
-      $('#lComp').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: x.title, url: x.link }); return; } catch {} } copiar(x.link); };
+      $('#lComp').onclick = () => compartirTodo({ titulo: x.title, texto: x.title, url: x.link, origen: 'noticia' });
+      $('#lHist').onclick = async () => { const f = await imagenHistoria({ etiqueta: nomCat(x.cat) || 'Noticias', titulo: x.title, pie: x.src, sub: x.date ? hace(x.date) : '' }); compartirTodo({ titulo: x.title, texto: `${x.title}\n${x.link}`, archivo: f, origen: 'historia' }); };
       if (sig) $('#lSig').onclick = () => { pinta(sig, i + 1); c.scrollTop = 0; };
       const om = otrosMedios.l || []; c.querySelectorAll('.om-i').forEach(b => b.onclick = () => { metrica('otros_medios'); const y = om[+b.dataset.om], k = lista ? lista.indexOf(y) : -1; pinta(y, k >= 0 ? k : i); c.scrollTop = 0; });
     };
@@ -1053,7 +1055,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 14;
+const VER = 15;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1347,7 +1349,45 @@ $('#dNotSeg').addEventListener('click', e => { const b = e.target.closest('butto
    v8 · TANDA 2: compartir, lo más contado, mi equipo, resumen del día,
    indicadores de Colombia
    ========================================================= */
-// ---------- compartir por WhatsApp ----------
+// ---------- compartir: menú del teléfono (Instagram, WhatsApp, Telegram, Facebook…) y, si no existe, un menú propio ----------
+async function compartirTodo({ titulo = '', texto = '', url = '', archivo = null, origen = 'general' }) {
+  metrica('compartir:' + origen);
+  const datosC = { title: titulo || 'Hoy.', text: texto, ...(url ? { url } : {}) };
+  if (archivo && navigator.canShare && navigator.canShare({ files: [archivo] })) { try { await navigator.share({ files: [archivo], text: texto }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (!archivo && navigator.share) { try { await navigator.share(datosC); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  const todo = [texto, url].filter(Boolean).join('\n'), q = encodeURIComponent(todo), u = encodeURIComponent(url || location.origin);
+  const ops = [['WhatsApp', 'https://wa.me/?text=' + q], ['Telegram', `https://t.me/share/url?url=${u}&text=${encodeURIComponent(texto)}`], ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + u],
+    ['X', `https://x.com/intent/post?text=${encodeURIComponent(texto)}&url=${u}`], ['Correo', `mailto:?subject=${encodeURIComponent(titulo || 'Te comparto esto')}&body=${q}`]];
+  abrirHoja('Compartir', c => {
+    c.innerHTML = `<div class="comp">${archivo ? `<button class="comp-b" data-desc>Descargar imagen<small>para subirla a Instagram u otra red</small></button>` : ''}
+      ${ops.map(([n, h]) => `<a class="comp-b" href="${esc(h)}" target="_blank" rel="noopener">${n}</a>`).join('')}<button class="comp-b" data-cop>Copiar ${url ? 'enlace' : 'texto'}</button></div>`;
+    c.onclick = e => {
+      if (e.target.closest('[data-cop]')) copiar(url || todo);
+      if (e.target.closest('[data-desc]')) { const a = document.createElement('a'); a.href = URL.createObjectURL(archivo); a.download = archivo.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Imagen descargada'); }
+    };
+  });
+}
+// Imagen vertical (formato historia) con el titular, para Instagram, WhatsApp Estados, etc.
+async function imagenHistoria({ etiqueta, titulo, pie, sub }) {
+  const w = 1080, h = 1920, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const f = g.createLinearGradient(0, 0, w, h); f.addColorStop(0, '#0b1424'); f.addColorStop(.55, '#11243a'); f.addColorStop(1, '#2a1630'); g.fillStyle = f; g.fillRect(0, 0, w, h);
+  const luz = (x, y, r, col) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, col); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); };
+  luz(w * .15, h * .12, w * .8, 'rgba(52,224,180,.35)'); luz(w * .9, h * .85, w * .9, 'rgba(255,71,87,.28)');
+  const pad = 96; g.textAlign = 'left';
+  let fs = 82; const lin = () => { g.font = `600 ${fs}px Georgia, 'Times New Roman', serif`; const o = []; let cur = ''; for (const p of titulo.split(' ')) { const t = cur ? cur + ' ' + p : p; if (g.measureText(t).width > w - pad * 2 && cur) { o.push(cur); cur = p; } else cur = t; } if (cur) o.push(cur); return o; };
+  let L = lin(); while (L.length * fs * 1.22 > 900 && fs > 48) { fs -= 4; L = lin(); }
+  const bloque = 60 + L.length * fs * 1.22 + 150, y0 = Math.max(260, (h - bloque) / 2 - 80);   // el bloque de texto va centrado
+  g.fillStyle = '#34e0b4'; g.font = '700 38px system-ui, sans-serif'; g.fillText(etiqueta.toUpperCase(), pad, y0);
+  g.fillStyle = '#fff'; g.font = `600 ${fs}px Georgia, 'Times New Roman', serif`; L.forEach((t, i) => g.fillText(t, pad, y0 + 60 + i * fs * 1.22 + fs * .85));
+  g.fillStyle = '#34e0b4'; g.fillRect(pad, y0 + 60 + L.length * fs * 1.22 + 40, 90, 6);
+  const yb = y0 + 60 + L.length * fs * 1.22 + 110; g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '500 40px system-ui, sans-serif'; g.fillText(pie, pad, yb);
+  if (sub) { g.fillStyle = 'rgba(255,255,255,.55)'; g.font = '400 34px system-ui, sans-serif'; g.fillText(sub, pad, yb + 56); }
+  g.fillStyle = '#fff'; g.font = '600 64px Georgia, serif'; g.fillText('Hoy', pad, h - 170); g.fillStyle = '#34e0b4'; g.fillText('.', pad + g.measureText('Hoy').width, h - 170);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.font = '400 34px system-ui, sans-serif'; g.fillText(location.host + '  ·  lo importante del día', pad, h - 110);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+  return new File([blob], 'hoy-historia.jpg', { type: 'image/jpeg' });
+}
+// ---------- compartir por WhatsApp (botón directo) ----------
 const IC_WA = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5a9.4 9.4 0 0 0-8.1 14.2L2.6 21.4l4.8-1.3A9.4 9.4 0 1 0 12 2.5zm0 17.1a7.7 7.7 0 0 1-3.9-1.1l-.3-.2-2.8.8.8-2.8-.2-.3A7.7 7.7 0 1 1 12 19.6zm4.3-5.8c-.2-.1-1.4-.7-1.6-.8s-.4-.1-.5.1-.6.8-.8 1-.3.2-.5.1a6.3 6.3 0 0 1-3.1-2.7c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.7-1.7c-.2-.5-.4-.4-.5-.4h-.5a.9.9 0 0 0-.7.3 2.8 2.8 0 0 0-.9 2.1 4.9 4.9 0 0 0 1 2.6 11.2 11.2 0 0 0 4.3 3.8c1.6.7 2.2.7 3 .6a2.6 2.6 0 0 0 1.7-1.2 2.1 2.1 0 0 0 .1-1.2c0-.1-.2-.2-.4-.3z"/></svg>';
 function porWhatsApp(texto) { metrica('compartir_wa'); window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener'); }
 
@@ -1431,9 +1471,9 @@ function pintarMiEq() {
     ${i.vivo ? `<div class="me-f vivo"><span class="k">EN VIVO</span><span>${esc(i.vivo.p.loc.n)} ${esc(i.vivo.p.loc.g ?? '')} – ${esc(i.vivo.p.vis.g ?? '')} ${esc(i.vivo.p.vis.n)} <small>${esc(i.vivo.p.min || i.vivo.p.det)}</small></span></div>` : ''}
     <div class="me-f"><span class="k">Próximo</span><span>${i.prox ? `${esc(textoProx(i.prox))} <small>${nomLiga(i.prox.l)}</small>` : '<span class="faint">Sin partidos programados por ahora</span>'}</span></div>
     <div class="me-f"><span class="k">Último</span><span>${i.ult ? res(i.ult) : '<span class="faint">Sin resultados recientes</span>'}</span></div>
-    ${i.prox ? `<button class="me-wa" id="meWa">${IC_WA}Avisar por WhatsApp</button>` : ''}`;
+    ${i.prox ? `<button class="me-wa" id="meWa">${IC.compartir}Compartir el partido</button>` : ''}`;
   $('#meCam').onclick = elegirEquipo;
-  if ($('#meWa')) $('#meWa').onclick = () => porWhatsApp(`⚽ ${miEq.n} juega ${textoProx(i.prox)} (${nomLiga(i.prox.l)}). Visto en ${location.origin}/#deportes`);
+  if ($('#meWa')) $('#meWa').onclick = () => compartirTodo({ titulo: miEq.n, texto: `⚽ ${miEq.n} juega ${textoProx(i.prox)} (${nomLiga(i.prox.l)}).`, url: location.origin + '/#deportes', origen: 'mi_equipo' });
 }
 function elegirEquipo() {
   abrirHoja('Mi equipo', c => {
@@ -1617,12 +1657,10 @@ async function compartirVersiculo() {
   if (!versiculo) return; metrica('versiculo_imagen');
   const c = lienzoVersiculo(1080, 1350, true), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
   const archivo = new File([blob], `versiculo-${ymd(hoy0())}.jpg`, { type: 'image/jpeg' });
-  const txt = `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`;
-  try { if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = archivo.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Imagen descargada');
+  compartirTodo({ titulo: 'Versículo del día', texto: `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`, archivo, origen: 'versiculo' });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-vimg]')) compartirVersiculo(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; metrica('versiculo_compartir'); porWhatsApp(`«${versiculo.texto}» ${versiculo.ref} (RVR1960)\n\nVersículo del día en Hoy. ${location.origin}`); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; compartirTodo({ origen: 'versiculo_texto', texto: `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`, url: location.origin }); });
 
 /* ---------- Encabezado: "Hoy." y la hora llevan a la pestaña Hoy ---------- */
 ['.top .marca', '#tHora'].forEach(q => { const el = $(q); if (!el) return; el.setAttribute('role', 'button'); el.tabIndex = 0; el.style.cursor = 'pointer';
