@@ -30,6 +30,18 @@ $SELECCION = [
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 
+// Nombres de selecciones en español (ESPN los entrega en inglés) y categorías U17/U20 → Sub-17/Sub-20
+function pais($n) {
+    static $M = ['Japan' => 'Japón', 'Egypt' => 'Egipto', 'Brazil' => 'Brasil', 'Argentina' => 'Argentina', 'Uruguay' => 'Uruguay', 'Paraguay' => 'Paraguay', 'Chile' => 'Chile', 'Peru' => 'Perú', 'Ecuador' => 'Ecuador', 'Bolivia' => 'Bolivia', 'Venezuela' => 'Venezuela',
+        'Mexico' => 'México', 'United States' => 'Estados Unidos', 'USA' => 'Estados Unidos', 'Canada' => 'Canadá', 'Costa Rica' => 'Costa Rica', 'Honduras' => 'Honduras', 'Panama' => 'Panamá', 'Jamaica' => 'Jamaica', 'Haiti' => 'Haití', 'El Salvador' => 'El Salvador', 'Guatemala' => 'Guatemala',
+        'Spain' => 'España', 'France' => 'Francia', 'Germany' => 'Alemania', 'Italy' => 'Italia', 'England' => 'Inglaterra', 'Portugal' => 'Portugal', 'Netherlands' => 'Países Bajos', 'Belgium' => 'Bélgica', 'Croatia' => 'Croacia', 'Serbia' => 'Serbia', 'Switzerland' => 'Suiza', 'Poland' => 'Polonia',
+        'Sweden' => 'Suecia', 'Norway' => 'Noruega', 'Denmark' => 'Dinamarca', 'Austria' => 'Austria', 'Scotland' => 'Escocia', 'Wales' => 'Gales', 'Ireland' => 'Irlanda', 'Republic of Ireland' => 'Irlanda', 'Ukraine' => 'Ucrania', 'Czechia' => 'Chequia', 'Czech Republic' => 'Chequia', 'Turkey' => 'Turquía', 'Türkiye' => 'Turquía', 'Greece' => 'Grecia', 'Russia' => 'Rusia',
+        'Morocco' => 'Marruecos', 'Senegal' => 'Senegal', 'Nigeria' => 'Nigeria', 'Ghana' => 'Ghana', 'Cameroon' => 'Camerún', 'Ivory Coast' => 'Costa de Marfil', "Côte d'Ivoire" => 'Costa de Marfil', 'Tunisia' => 'Túnez', 'Algeria' => 'Argelia', 'South Africa' => 'Sudáfrica', 'Mali' => 'Malí', 'Burkina Faso' => 'Burkina Faso', 'Zambia' => 'Zambia',
+        'South Korea' => 'Corea del Sur', 'Korea Republic' => 'Corea del Sur', 'North Korea' => 'Corea del Norte', 'China' => 'China', 'China PR' => 'China', 'Australia' => 'Australia', 'New Zealand' => 'Nueva Zelanda', 'Saudi Arabia' => 'Arabia Saudita', 'Qatar' => 'Catar', 'Iran' => 'Irán', 'Iraq' => 'Irak', 'United Arab Emirates' => 'Emiratos Árabes', 'Uzbekistan' => 'Uzbekistán', 'Indonesia' => 'Indonesia', 'New Caledonia' => 'Nueva Caledonia', 'Fiji' => 'Fiyi', 'Tahiti' => 'Tahití'];
+    $suf = ''; if (preg_match('/\s+(?:U-?|Sub-?)(\d{2})$/i', $n, $m)) { $suf = ' Sub-' . $m[1]; $n = trim(substr($n, 0, -strlen($m[0]))); }
+    $n = preg_replace('/\s+(Women|W)$/i', '', $n);
+    return ($M[$n] ?? $n) . $suf;
+}
 function salir($code, $data) {
     http_response_code($code);
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -84,14 +96,14 @@ function partido($e) {
 }
 
 if (isset($_GET['partidos'])) {
-    $cache = "$DIR/dep-partidos2.json";
+    $cache = "$DIR/dep-partidos3.json";
     if (is_file($cache) && time() - filemtime($cache) < 240) { readfile($cache); exit; }
     if (is_file($cache)) @touch($cache);   // evita descargas repetidas si llegan varias visitas a la vez
     $hoy = new DateTime('now', new DateTimeZone('America/Bogota'));
     $meses = [(clone $hoy)->modify('first day of last month')->format('Ym'), $hoy->format('Ym'), (clone $hoy)->modify('first day of next month')->format('Ym')];
     $urls = [];
     foreach (array_merge(array_keys($LIGAS), array_keys($SELECCION)) as $l)
-        foreach ($meses as $m) $urls["$l|$m"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?dates=$m" . (isset($SELECCION[$l]) ? '&lang=es&region=co' : '');
+        foreach ($meses as $m) $urls["$l|$m"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?dates=$m";
     $res = trae_varios($urls);
     $out = ['act' => gmdate('c'), 'ligas' => []];
     $sel = [];
@@ -103,7 +115,7 @@ if (isset($_GET['partidos'])) {
             if (isset($SELECCION[$l])) {
                 if (stripos($p['loc']['full'] . $p['vis']['full'], 'Colombia') === false) continue;
                 $p['comp'] = $SELECCION[$l];
-                foreach (['loc', 'vis'] as $lado) foreach (['n', 'full'] as $c) $p[$lado][$c] = preg_replace(['/\bU-?(\d{2})\b/', '/\bSub-?(\d{2})\b/i'], 'Sub-$1', $p[$lado][$c]);
+                foreach (['loc', 'vis'] as $lado) foreach (['n', 'full'] as $c) $p[$lado][$c] = pais($p[$lado][$c]);
                 $sel[$p['id']] = $p;
             } else {
                 $out['ligas'][$l][$p['id']] = $p;
