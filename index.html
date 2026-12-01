@@ -1104,6 +1104,18 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .mazo-vacio .mv-ay{display:block;margin-top:8px;font-size:12.5px;color:var(--muted)}
 .mazo-vacio .link-b{margin-top:14px;font-size:13px}
 .tarj-img{background-color:color-mix(in srgb,var(--a3) 14%,var(--card2))}
+/* Versículo del día */
+.vd blockquote{font-family:var(--serif);font-size:20px;line-height:1.45;margin:8px 0 6px;color:var(--text)}
+.vd blockquote::before{content:"“";color:var(--a1)}.vd blockquote::after{content:"”";color:var(--a1)}
+.vd-ref{font-size:13.5px;font-weight:700;color:var(--a1)}
+.vd-acc{display:flex;gap:8px;margin-top:12px}.vd-acc .btn{flex:1;justify-content:center;text-align:center;font-size:13.5px}
+.hoja .vd{margin-bottom:14px}
+/* Música cristiana */
+.sc{width:180px;display:flex;flex-direction:column;gap:3px;text-align:left}
+.sc-img{width:180px;height:180px;border-radius:18px;background:linear-gradient(135deg,#ffb020,#a07cff) center/cover;position:relative;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.sc-img i{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;background:#1ed760;color:#000;font-style:normal;display:grid;place-items:center;font-size:15px}
+.sc b{font-size:14px;font-weight:600;margin-top:6px;line-height:1.3}.sc small{font-size:12.5px;color:var(--muted)}
+.sp-emb{width:100%;height:480px;border:0;border-radius:14px;background:var(--card2)}
 /* Lector: cómo lo cuentan otros medios */
 .om{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 .om .lbl{margin-bottom:4px}
@@ -1227,6 +1239,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
         <div class="h-fecha" id="hFecha">&nbsp;</div>
       </div>
       <div class="cardx rs" id="hRes"></div>
+      <div id="hVers"></div>
       <div class="chips-d" id="hDatos"></div>
       <div class="prog"><i id="hProg"></i></div>
       <div class="cardx" id="hFest"></div>
@@ -1280,7 +1293,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=12" defer onerror="__reparar()"></script>
+<script src="app.js?v=13" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

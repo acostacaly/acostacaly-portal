@@ -1039,7 +1039,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 12;
+const VER = 13;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1547,16 +1547,31 @@ function pintarSocial() {
     ${V.length ? `${sec('Virales y redes', 'desliza')}<div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
     ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
     ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
+    ${(S.cristiana || []).length ? `${sec('Música cristiana', 'playlists sugeridas')}<div class="so-car so-cri">${S.cristiana.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
     ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
   el.onclick = e => {
     const v = e.target.closest('.sv'); if (v) { metrica('social_viral'); abrirLector(V[+v.dataset.i], V, +v.dataset.i); return; }
     const g = e.target.closest('.sg'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
+    const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_cristiana'); const p = (S.cristiana || []).find(x => x.id === pl.dataset.pl);
+      abrirHoja(p ? p.t : 'Música cristiana', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
     const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
 }
 setInterval(cargarSocial, 20 * 60e3);
+
+/* ---------- Versículo del día (Reina-Valera 1960; se lee completo en YouVersion) ---------- */
+let versiculo = null;
+async function cargarVersiculo() { try { const v = await datos('versiculo', 'versiculo.php', 120); if (v && v.texto) versiculo = v; } catch {} pintarVersiculo(); }
+function htmlVersiculo() {
+  const v = versiculo; if (!v) return '';
+  return `<div class="cardx vd"><div class="lbl"><span>Versículo del día</span><span class="faint">${esc(v.version)}</span></div>
+    <blockquote>${esc(v.texto)}</blockquote><div class="vd-ref">${esc(v.ref)}</div>
+    <div class="vd-acc"><a class="btn" href="${esc(v.yv)}" target="_blank" rel="noopener">Leer en YouVersion ↗</a><button class="btn" data-vcomp>Compartir</button></div></div>`;
+}
+function pintarVersiculo() { const el = $('#hVers'); if (el) el.innerHTML = htmlVersiculo(); }
+document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; metrica('versiculo_compartir'); porWhatsApp(`«${versiculo.texto}» ${versiculo.ref} (RVR1960)\n\nVersículo del día en Hoy. ${location.origin}`); });
 
 /* ---------- Encabezado: "Hoy." y la hora llevan a la pestaña Hoy ---------- */
 ['.top .marca', '#tHora'].forEach(q => { const el = $(q); if (!el) return; el.setAttribute('role', 'button'); el.tabIndex = 0; el.style.cursor = 'pointer';
@@ -1580,7 +1595,7 @@ $$('.cats').forEach(marcarDesliza);
 { const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 7 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
 { const cd = store.get('cacheDep', null); if (cd && cd.ligas) { depDatos = cd; pintarDeportes(); } }
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
-cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial();
+cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial(); cargarVersiculo();
 if (tabActual === 'p-juegos') abrirJuegosTab();
 setInterval(cargarFinanzas, 60 * 60e3);
 setInterval(cargarClima, 30 * 60e3);
