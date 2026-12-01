@@ -509,8 +509,46 @@ function itemsCat(id) {
   return out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 40);
 }
 function pintarCats() {
-  $('#cats').innerHTML = CATS.filter(c => !c.oculta).map(c => `<button data-c="${c.id}" class="${c.id === catActual ? 'on' : ''}">${c.n}</button>`).join('');
+  $('#cats').innerHTML = CATS.filter(c => !c.oculta).map(c => `<button data-c="${c.id}" class="${c.id === catActual ? 'on' : ''}"${COLCAT[c.id] ? ` style="--c:${COLCAT[c.id]}"` : ''}>${c.n}<i class="nv" aria-hidden="true"></i></button>`).join('');
+  marcarNuevas();
 }
+/* ---------- Vitrina de categorías (v17) ----------
+   · Punto de color en las categorías con notas que aún no has visto.
+   · Por turnos (cada ~9 s y solo si no estás tocando nada), una categoría con novedades
+     se trae a la vista con un desplazamiento suave y recibe un destello. Nunca en movimiento continuo:
+     se pausa al tocar, se detiene cuando ya exploraste y respeta "reducir movimiento". */
+const vistoCat = store.get('vistoCat', {});
+function nuevasDe(id) {
+  if (id === 'destacadas' || id === catActual) return 0;
+  const desde = vistoCat[id] || Date.now() - 6 * 36e5;
+  return todasNotas.filter(x => x.cats && x.cats.includes(id) && (x.date || 0) > desde).length;
+}
+function verCat(id) { vistoCat[id] = Date.now(); store.set('vistoCat', vistoCat); }
+function marcarNuevas() {
+  $$('#cats button').forEach(b => { const n = nuevasDe(b.dataset.c); b.classList.toggle('nuevo', n > 1); b.title = n > 1 ? `${n} nuevas` : ''; });
+}
+const vitrina = (() => {
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let ultToque = Date.now(), tocoFila = 0, turnos = 0, i = 0;
+  ['pointerdown', 'touchstart', 'wheel', 'keydown'].forEach(t => addEventListener(t, () => { ultToque = Date.now(); }, { passive: true, capture: true }));
+  const fila = $('#cats');
+  ['pointerdown', 'touchstart', 'wheel'].forEach(t => fila.addEventListener(t, () => { tocoFila = 1; }, { passive: true }));
+  const visible = () => { if (document.hidden) return false; const r = fila.getBoundingClientRect(); if (r.width < 50 || r.bottom < 0 || r.top > innerHeight) return false;
+    const el = document.elementFromPoint(Math.min(r.left + r.width / 2, innerWidth - 2), r.top + r.height / 2); return !!(el && fila.contains(el)); };
+  function turno() {
+    if (quieto || turnos >= 10 || Date.now() - ultToque < 5000 || !visible()) return;
+    const c = $$('#cats button.nuevo'); if (!c.length) return;
+    const b = c[i++ % c.length]; turnos++;
+    if (!tocoFila) { const fr = fila.getBoundingClientRect(), br = b.getBoundingClientRect();
+      if (br.left < fr.left + 8 || br.right > fr.right - 8) fila.scrollTo({ left: fila.scrollLeft + br.left - fr.left - fr.width / 2 + br.width / 2, behavior: 'smooth' }); }
+    setTimeout(() => { b.classList.remove('brilla'); void b.offsetWidth; b.classList.add('brilla'); }, 450);
+    setTimeout(() => b.classList.remove('brilla'), 2400);
+    // Al terminar la ronda, la fila vuelve a dejar a la vista la categoría en la que estás
+    if (!tocoFila && turnos % c.length === 0) setTimeout(() => { const a = $('#cats button.on'); if (a && Date.now() - ultToque > 3000) a.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }, 3200);
+  }
+  setInterval(turno, 9000);
+  return { reiniciar() { turnos = 0; } };
+})();
 $('#cats').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.c === catActual) return;
   elegirCat(b.dataset.c);
@@ -694,12 +732,13 @@ const mazoIni = crearMazo({ el: $('#mazo'), cont: $('#nCont'), bPrev: $('#nPrev'
   siguiente: () => { const v = CATS.filter(c => !c.oculta && itemsCat(c.id).length), i = v.findIndex(c => c.id === catActual), c = v[(i + 1) % v.length];
     return c && c.id !== catActual ? { n: c.n, ir: () => { metrica('cat_siguiente'); elegirCat(c.id); } } : null; } });
 function elegirCat(id) {
-  catActual = id; store.set('cat', id);
+  if (catActual !== 'destacadas') verCat(catActual);
+  catActual = id; store.set('cat', id); verCat(id);
   $$('#cats button').forEach(x => x.classList.toggle('on', x.dataset.c === id));
   const b = $(`#cats button[data-c="${id}"]`); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  armarCola();
+  armarCola(); marcarNuevas();
 }
-function armarCola() { mazoIni.cargar(); }
+function armarCola() { mazoIni.cargar(); try { marcarNuevas(); } catch {} }
 function pintarMazo() { mazoIni.pintar(); }
 $('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
 /* ---------- Lector y lista de titulares (v4) ---------- */
@@ -1114,7 +1153,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 16;
+const VER = 17;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
