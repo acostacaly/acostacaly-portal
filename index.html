@@ -1010,6 +1010,100 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .c4-t i.gan{outline:3px solid #fff;outline-offset:-3px;animation:brilla .8s ease infinite alternate}
 @keyframes brilla{to{filter:brightness(1.35)}}
 .c4-acc{display:flex;gap:8px;margin-top:14px;min-height:44px}
+/* v12 · textos más legibles en el celular */
+@media (max-width:819px){
+  .p-tit .s{font-size:13px}
+  .sig button{font-size:11.5px}
+  .ci{font-size:13px}
+  .cats button{font-size:13.5px}
+  .tarj-meta{font-size:12px}
+  .contador{font-size:13px}
+  .btn{font-size:13.5px}
+  .fm .cod small{font-size:13px}
+  .conv-nota{font-size:13px}
+  .tasa .k{font-size:12.5px}
+  .tasa .d{font-size:12.5px}
+  .seg button{font-size:13.5px}
+  .g-info .c{font-size:13.5px}
+  .g-info .f{font-size:13px}
+  .lm .m{font-size:12px}
+  .chips-d span{font-size:12.5px}
+  .cardx .lbl{font-size:11.5px}
+  .nota-p{font-size:13.5px}
+  .puente-l span:last-child{font-size:13.5px}
+  .link-b{font-size:13.5px}
+  .cl-hoy .s{font-size:13px}
+  .cielo{font-size:13.5px}
+  .efe .y{font-size:13px}
+  .foto-d p{font-size:13.5px}
+  .foto-d small{font-size:12.5px}
+  .reto .rach{font-size:13px}
+  .jc small{font-size:13px}
+  .jc .r{font-size:12px}
+  .pronto{font-size:13.5px}
+  .j-intro .rec{font-size:12.5px}
+  .j-hud{font-size:13.5px}
+  .lector .meta{font-size:13px}
+  .lector .aviso{font-size:13px}
+  .sig .lbl{font-size:11.5px}
+  .cat{font-size:11.5px}
+  .tr-m{font-size:12.5px}
+  .tit-cats button{font-size:13.5px}
+  .tit-cats button b{font-size:12px}
+  .tl-sec h4{font-size:12px}
+  .tl-sec button{font-size:13.5px}
+  .tl-mas,.tl-fin{font-size:12px}
+  .falla span{font-size:13.5px}
+  .lf .d{font-size:13px}
+  select.campo{font-size:13.5px}
+  .sec-t{font-size:11.5px}
+  .fila label{font-size:13px}
+  .res .det{font-size:13.5px}
+  .leyenda-c{font-size:12.5px}
+  .chm{font-size:13px}
+  .chm button{font-size:13.5px}
+  .limpiar{font-size:13px}
+  .fuente-of{font-size:12px}
+  .lt small{font-size:13px}
+  .cat-p{font-size:13px}
+  .rg .f{font-size:12.5px}
+  .rg .v small{font-size:12px}
+  .leyenda-c,.fuente-of{font-size:13px}
+  .mc-n{font-size:13.5px}
+  .mc-t small{font-size:13px}
+  .me-vacio small{font-size:13.5px}
+  .me-f .k{font-size:13px}
+  .me-f small{font-size:13px}
+  .me-r{font-size:12px}
+  .me-wa{font-size:13.5px}
+  .me-op small{font-size:13px}
+  .ind small{font-size:13px}
+  .ind span{font-size:12.5px}
+  .tz-c button{font-size:13.5px}
+  .so-h span{font-size:13px}
+  .sv-t small{font-size:12.5px}
+  .sg-t small{font-size:12px}
+  .sm small{font-size:13px}
+  .so-x a small{font-size:12px}
+  .tasa .verif{font-size:12.5px}
+  .tt-q small{font-size:13px}
+  .tt-r small{font-size:13px}
+  .jd small{font-size:13px}
+  .om-i .fuente{font-size:13px}
+  .tarj-txt p{font-size:15px;line-height:1.5}
+  .lector p,.lector .res{font-size:17px}
+}
+/* Deportes: selector de vista como botones */
+#dVista{display:flex;width:100%;padding:4px;gap:4px;border-radius:14px;background:var(--card2);border:1px solid var(--line)}
+#dVista button{flex:1;font-size:14px;font-weight:600;padding:10px 8px;border-radius:10px;color:var(--text);opacity:.75;transition:background .2s,opacity .2s}
+#dVista button.on{opacity:1;background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 80%,#000),color-mix(in srgb,var(--a3) 70%,#000));color:#fff;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--a1) 60%,transparent)}
+#dVista button:not(.on):hover{background:var(--card)}
+.dep-top{display:block}
+/* Fin del mazo: seguir con la siguiente categoría */
+.mazo-vacio .mv-sig{margin-top:14px;font-size:15px;padding:12px 18px}
+.mazo-vacio .mv-ay{display:block;margin-top:8px;font-size:12.5px;color:var(--muted)}
+.mazo-vacio .link-b{margin-top:14px;font-size:13px}
+.tarj-img{background-color:color-mix(in srgb,var(--a3) 14%,var(--card2))}
 /* Lector: cómo lo cuentan otros medios */
 .om{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 .om .lbl{margin-bottom:4px}
@@ -1186,7 +1280,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=11" defer onerror="__reparar()"></script>
+<script src="app.js?v=12" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

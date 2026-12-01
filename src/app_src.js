@@ -201,7 +201,6 @@ function irTab(id, sub) {
     $$('.pag').forEach(p => p.classList.toggle('vis', p.dataset.menu === id));
     $$('#menu button[data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === id));
     scroller.scrollTop = 0;
-    try { history.replaceState(history.state, '', id === 'p-noticias' ? location.pathname + location.search : '#' + TAB_HASH[id]); } catch {}
     metrica('tab:' + TAB_HASH[id]);
     document.dispatchEvent(new CustomEvent('tab', { detail: id }));
   }
@@ -212,10 +211,28 @@ function irA(p) { irTab(p.dataset.menu, p.id); }
 $('#menu').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.mas) return abrirMas();
-  if (b.dataset.ir === tabActual) { scroller.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  if (b.dataset.ir === tabActual) { reiniciarSeccion(tabActual); return; }   // tocar de nuevo el ícono activo = volver al inicio de esa sección
   irTab(b.dataset.ir);
 });
-{ const h = location.hash.slice(1), id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h); irTab(id || 'p-noticias'); }
+{ const h = location.hash.slice(1), id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h); irTab(id || 'p-noticias');   // un enlace compartido (#juegos) sí abre su sección
+  if (h) try { history.replaceState(history.state, '', location.pathname + location.search); } catch {} }
+function reiniciarSeccion(id) {
+  scroller.scrollTo({ top: 0, behavior: 'smooth' });
+  const pag = $(`.pag[data-menu="${id}"]`); if (pag) $$('.cats,.so-car,.tz-c', pag).forEach(c => c.scrollTo({ left: 0, behavior: 'smooth' }));
+  if (id === 'p-noticias' && typeof elegirCat === 'function') elegirCat('destacadas');
+  if (id === 'p-deportes' && typeof pintarDeportes === 'function') { depLiga = 'hoy'; depVista = 'prox'; pintarDeportes(); }
+  metrica('reinicio:' + (TAB_HASH[id] || id));
+}
+// Si la app estuvo en segundo plano más de 20 minutos, al volver arranca de cero en el inicio y con datos frescos.
+let _oculta = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { _oculta = Date.now(); return; }
+  if (!_oculta || Date.now() - _oculta < 20 * 60e3) return;
+  _oculta = 0;
+  if (hojas.length) { const n = hojas.length; while (hojas.length) quitarHoja(); try { history.go(-n); } catch {} }
+  irTab('p-noticias'); reiniciarSeccion('p-noticias');
+  try { cargarNoticias(); cargarFinanzas(); cargarSocial(); cargarDeportes(); cargarClima(); } catch {}
+});
 
 /* ---------- tema / instalar ---------- */
 function ponerTema(t) { document.documentElement.dataset.theme = t; store.set('tema', t); $('meta[name=theme-color]').content = t === 'dark' ? '#0e0e0c' : '#f4f2ec'; }
@@ -410,7 +427,7 @@ function abrirCiudad() {
    NOTICIAS
    ========================================================= */
 let noti = null;            // { feed: [items] }
-let catActual = store.get('cat', 'destacadas'); if (!CATS.some(c => c.id === catActual && !c.oculta)) catActual = 'destacadas';
+let catActual = 'destacadas';   // la app siempre abre en el inicio
 let vistas = store.get('vistas', {}), guardadas = store.get('guardadas', []);
 (() => { const lim = Date.now() - 4 * 864e5; for (const k in vistas) if (vistas[k] < lim) delete vistas[k]; store.set('vistas', vistas); })();
 const catDeFeed = {}; CATS.forEach(c => (c.f || []).forEach(f => { if (!catDeFeed[f]) catDeFeed[f] = c.id; }));
@@ -495,10 +512,7 @@ function pintarCats() {
 }
 $('#cats').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.c === catActual) return;
-  catActual = b.dataset.c; store.set('cat', catActual);
-  $$('#cats button').forEach(x => x.classList.toggle('on', x === b));
-  b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  armarCola();
+  elegirCat(b.dataset.c);
 });
 /* ---------- Clasificador de temas: evita que se cuelen noticias de otra categoría ---------- */
 const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'rtve']);
@@ -541,7 +555,9 @@ function clasificar(feed, x) {
 
 /* ---------- Mazo de tarjetas reutilizable (inicio y deportes) ----------
    Deslizar a la izquierda → siguiente noticia. Deslizar a la derecha → la anterior. */
-function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave }) {
+const _prec = new Set();
+function precargar(u) { if (!u || _prec.has(u) || _prec.size > 300) return; _prec.add(u); const i = new Image(); i.decoding = 'async'; i.src = u; }
+function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave, siguiente }) {
   const M = { items: [], pos: 0 };
   let volando = false, tocado = false;
   const tarj = (x, k) => {
@@ -561,12 +577,19 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
     if (!noti) { el.innerHTML = '<div class="skel" style="position:absolute;inset:0;border-radius:22px"></div>'; if (cont) cont.textContent = '—'; return; }
     const rest = M.items.slice(M.pos, M.pos + 3);
     if (!rest.length) {
+      const sg = M.items.length && siguiente ? siguiente() : null;
       el.innerHTML = `<div class="mazo-vacio"><h3>${M.items.length ? 'Estás al día' : noti ? 'Sin noticias por ahora' : 'Cargando noticias…'}</h3><p>${M.items.length ? `Ya pasaste todas las noticias de ${esc(nombre())}.` : noti ? 'Estamos reintentando solos. En un momento aparecen.' : 'Un momento.'}</p>
-        ${M.items.length ? '<button class="btn" data-rever>Volver al inicio</button>' : ''}</div>`;
+        ${sg ? `<button class="btn pri mv-sig" data-sig>Seguir con ${esc(sg.n)} <span aria-hidden="true">→</span></button><small class="mv-ay">o desliza hacia la izquierda</small>` : ''}
+        ${M.items.length ? '<button class="link-b" data-rever>Volver a la primera noticia</button>' : ''}</div>`;
       const r = el.querySelector('[data-rever]'); if (r) r.onclick = () => { M.pos = 0; M.pintar(); };
+      const b = el.querySelector('[data-sig]'); if (b) b.onclick = () => sg.ir();
+      if (sg) { const v = el.querySelector('.mazo-vacio'); let x0 = null;
+        v.addEventListener('pointerdown', e => { x0 = e.clientX; });
+        v.addEventListener('pointerup', e => { if (x0 != null && e.clientX - x0 < -60) sg.ir(); x0 = null; }); }
       contador(); return;
     }
     el.innerHTML = rest.map((x, i) => tarj(x, i)).reverse().join('');
+    M.items.slice(M.pos, M.pos + 5).forEach(x => precargar(x.image));
     const top = el.querySelector('.tarj[data-k="0"]');
     if (entra) { top.classList.add('entra'); requestAnimationFrame(() => requestAnimationFrame(() => top.classList.remove('entra'))); }
     activar(top); contador(); pista();
@@ -585,7 +608,7 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
     setTimeout(() => {
       top.remove(); M.pos++;
       $$('.tarj', el).forEach(t => { t.dataset.k = +t.dataset.k - 1; });
-      const nueva = M.items[M.pos + 2];
+      const nueva = M.items[M.pos + 2]; precargar((M.items[M.pos + 4] || {}).image);
       if (nueva) { el.insertAdjacentHTML('afterbegin', tarj(nueva, 2)); const t = el.querySelector('.tarj[data-k="2"]'); t.style.opacity = '0'; requestAnimationFrame(() => { t.style.opacity = ''; }); }
       volando = false;
       if (M.pos >= M.items.length) M.pintar(); else { activar(el.querySelector('.tarj[data-k="0"]')); contador(); }
@@ -644,7 +667,7 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
       if (pistas < 2) pista();
     }, pistas ? 9000 : 1400);
   }
-  if (bNext) bNext.onclick = () => M.sig();
+  if (bNext) bNext.onclick = () => { if (M.pos >= M.items.length && siguiente) { const sg = siguiente(); if (sg) return sg.ir(); } M.sig(); };
   if (bPrev) bPrev.onclick = () => M.ant();
   if (bAbrir) bAbrir.onclick = () => { const x = M.items[M.pos]; if (x) abrirLector(x, M.items, M.pos); };
   if (bGuar) bGuar.onclick = () => { const x = M.items[M.pos]; if (!x) return; alternarGuardada(x); tocado = true; marcaGuar(); };
@@ -653,7 +676,15 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
 
 let mazoDep = null;
 const mazoIni = crearMazo({ el: $('#mazo'), cont: $('#nCont'), bPrev: $('#nPrev'), bNext: $('#nNext'), bGuar: $('#nGuar'), bAbrir: $('#nAbrir'),
-  lista: () => itemsCat(catActual), nombre: () => nomCat(catActual), clave: 'ini' });
+  lista: () => itemsCat(catActual), nombre: () => nomCat(catActual), clave: 'ini',
+  siguiente: () => { const v = CATS.filter(c => !c.oculta && itemsCat(c.id).length), i = v.findIndex(c => c.id === catActual), c = v[(i + 1) % v.length];
+    return c && c.id !== catActual ? { n: c.n, ir: () => { metrica('cat_siguiente'); elegirCat(c.id); } } : null; } });
+function elegirCat(id) {
+  catActual = id; store.set('cat', id);
+  $$('#cats button').forEach(x => x.classList.toggle('on', x.dataset.c === id));
+  const b = $(`#cats button[data-c="${id}"]`); if (b) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  armarCola();
+}
 function armarCola() { mazoIni.cargar(); }
 function pintarMazo() { mazoIni.pintar(); }
 $('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
@@ -1008,7 +1039,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 11;
+const VER = 12;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1145,7 +1176,7 @@ const LIGAS_DEP = [
   { id: 'ger.1', n: 'Bundesliga', g: 'Europa' },
 ];
 const nomLiga = id => (LIGAS_DEP.find(l => l.id === id) || {}).n || '';
-let depDatos = null, depLiga = store.get('depLiga', 'hoy'), depVista = 'prox', depTablas = {}, depNot = 'nac';
+let depDatos = null, depLiga = 'hoy', depVista = 'prox', depTablas = {}, depNot = 'nac';
 if (!LIGAS_DEP.some(l => l.id === depLiga)) depLiga = 'hoy';
 
 const ESPN = 'https://site.api.espn.com/apis';
@@ -1235,8 +1266,8 @@ async function pintarDeportes() {
   const sinTabla = liga.id === 'hoy' || liga.sinTabla;
   if (sinTabla && depVista === 'tabla') depVista = 'res';
   $$('#dVista button').forEach(b => { b.classList.toggle('on', b.dataset.v === depVista); b.hidden = b.dataset.v === 'tabla' && sinTabla; });
-  $$('#dVista button[data-v="res"]').forEach(b => b.textContent = 'Resultados recientes');
-  $$('#dVista button[data-v="prox"]').forEach(b => b.textContent = 'Próximos partidos');
+  $$('#dVista button[data-v="res"]').forEach(b => b.textContent = 'Resultados');
+  $$('#dVista button[data-v="prox"]').forEach(b => b.textContent = 'Próximos');
   const box = $('#dPartidos');
   if (!depDatos) { box.innerHTML = '<span class="skel" style="height:180px"></span>'; return; }
   const ahora = Date.now();
