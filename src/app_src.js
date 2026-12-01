@@ -477,6 +477,7 @@ async function cargarNoticias() {
 function aplicarNoti(porFeed) {
   noti = porFeed; todasNotas = Object.values(noti).flat();
   try { agrupar(); pintarMasContado(); } catch {}
+  try { probarFotos(); } catch {}
   if (!MET.ttfc && todasNotas.length) { MET.ttfc = 1; metrica('ttfc', performance.now() - MET.t0); }
   armarCola(); try { pintarSocial(); } catch {} if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
 }
@@ -555,14 +556,27 @@ function clasificar(feed, x) {
 
 /* ---------- Mazo de tarjetas reutilizable (inicio y deportes) ----------
    Deslizar a la izquierda → siguiente noticia. Deslizar a la derecha → la anterior. */
+// Fotos que no cargan: algunos medios bloquean que sus imágenes se vean en otros sitios. Se respeta: esas notas no van en tarjetas.
+const FOTO_MAL = (() => { const d = store.get('fotoMal', {}), lim = Date.now() - 2 * 864e5; for (const h in d) if (d[h] < lim) delete d[h]; return d; })();
+const hostDe = u => { try { return new URL(u).host; } catch { return ''; } };
+const fotoOk = u => !!u && !FOTO_MAL[hostDe(u)];
+function fotoFalla(u) {
+  const h = hostDe(u); if (!h || FOTO_MAL[h]) return;
+  FOTO_MAL[h] = Date.now(); store.set('fotoMal', FOTO_MAL); metrica('foto_mal:' + h.replace(/^www\./, '').slice(0, 30));
+  try { if (mazoIni.pos < 3) mazoIni.cargar(); } catch {}   // si la tarjeta visible quedó sin foto, se rearma el mazo
+}
+function probarFotos() {   // una foto de prueba por medio, apenas llegan las noticias
+  const por = {}; todasNotas.forEach(x => { const h = hostDe(x.image); if (h && !FOTO_MAL[h] && !por[h]) por[h] = x.image; });
+  Object.values(por).forEach(u => { const i = new Image(); i.onerror = () => fotoFalla(u); i.src = u; });
+}
 const _prec = new Set();
-function precargar(u) { if (!u || _prec.has(u) || _prec.size > 300) return; _prec.add(u); const i = new Image(); i.decoding = 'async'; i.src = u; }
+function precargar(u) { if (!u || _prec.has(u) || _prec.size > 300) return; _prec.add(u); const i = new Image(); i.decoding = 'async'; i.onerror = () => fotoFalla(u); i.src = u; }
 function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave, siguiente }) {
   const M = { items: [], pos: 0 };
   let volando = false, tocado = false;
   const tarj = (x, k) => {
     const tag = x._tag ? `<span class="tarj-tag${x._tag === 'Lo último' ? ' ult' : ''}">${esc(x._tag)}</span>` : '';
-    const img = x.image ? `<div class="tarj-img" style="background-image:${cssUrl(x.image)}"><span class="tarj-cat">${esc(nomCat(x.cat))}</span>${tag}</div>`
+    const img = fotoOk(x.image) ? `<div class="tarj-img"><img class="tarj-foto" src="${esc(x.image)}" alt="" decoding="async" fetchpriority="${k === 0 ? 'high' : 'low'}" onerror="this.parentNode.classList.add('sin');this.remove();fotoFalla('${esc(x.image).replace(/'/g, '%27')}')"><span class="tarj-cat">${esc(nomCat(x.cat))}</span>${tag}</div>`
       : `<div class="tarj-img sin"><span class="tarj-cat">${esc(nomCat(x.cat))}</span><span>${esc(x.src.charAt(0))}</span></div>`;
     return `<article class="tarj" data-k="${k}">${img}<div class="tarj-txt"><div class="tarj-meta">${esc(x.src)}${x.date ? ` · <span class="hace">${esc(hace(x.date))}</span>` : ''}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
       <span class="sello s-ant">‹ ANTERIOR</span><span class="sello s-sig">SIGUIENTE ›</span></article>`;
@@ -595,7 +609,7 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
     activar(top); contador(); pista();
   };
   M.cargar = () => {
-    const todos = lista(), conFoto = todos.filter(x => x.image), items = conFoto.length >= 4 ? conFoto : todos;   // las tarjetas van con foto
+    const todos = lista(), conFoto = todos.filter(x => fotoOk(x.image)), items = conFoto.length >= 4 ? conFoto : todos;   // las tarjetas van con foto que sí carga
     const nuevas = items.filter(x => !vistas[x.link]), viejas = items.filter(x => vistas[x.link]);
     M.items = [...nuevas, ...viejas]; M.pos = 0; M.pintar();
   };
@@ -1039,7 +1053,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 13;
+const VER = 14;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1566,11 +1580,48 @@ let versiculo = null;
 async function cargarVersiculo() { try { const v = await datos('versiculo', 'versiculo.php', 120); if (v && v.texto) versiculo = v; } catch {} pintarVersiculo(); }
 function htmlVersiculo() {
   const v = versiculo; if (!v) return '';
-  return `<div class="cardx vd"><div class="lbl"><span>Versículo del día</span><span class="faint">${esc(v.version)}</span></div>
+  return `<div class="cardx vd"><div class="vd-fondo" style="background-image:url('${imgVersiculo()}')"></div><div class="lbl"><span>Versículo del día</span><span class="faint">${esc(v.version)}</span></div>
     <blockquote>${esc(v.texto)}</blockquote><div class="vd-ref">${esc(v.ref)}</div>
-    <div class="vd-acc"><a class="btn" href="${esc(v.yv)}" target="_blank" rel="noopener">Leer en YouVersion ↗</a><button class="btn" data-vcomp>Compartir</button></div></div>`;
+    <div class="vd-acc"><a class="btn" href="${esc(v.yv)}" target="_blank" rel="noopener">Leer en YouVersion ↗</a><button class="btn pri" data-vimg>Compartir imagen</button></div></div>`;
 }
 function pintarVersiculo() { const el = $('#hVers'); if (el) el.innerHTML = htmlVersiculo(); }
+// Imagen propia del versículo (fondo generado, nada copiado de otras apps): se ve en la tarjeta y se comparte como foto.
+const PALETAS_V = [['#0f3b46', '#1f8a70', '#f2c14e'], ['#1b1f3b', '#5b4b8a', '#f39c6b'], ['#0b2545', '#13315c', '#8da9c4'], ['#2d1e2f', '#a23b72', '#f18f01'], ['#102a43', '#1d6f72', '#c6e2a7'], ['#3a1c32', '#7b3f61', '#f7c59f'], ['#0d1b2a', '#415a77', '#e0e1dd']];
+let _vimg = null;
+function lienzoVersiculo(w, h, conTexto) {
+  const v = versiculo, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const n = diaN(hoy0()), [a, b, l] = PALETAS_V[n % PALETAS_V.length], rnd = mulberry32(n * 31 + 7);
+  const fondo = g.createLinearGradient(0, 0, w, h); fondo.addColorStop(0, a); fondo.addColorStop(1, b); g.fillStyle = fondo; g.fillRect(0, 0, w, h);
+  // luz suave, como amanecer
+  const sol = g.createRadialGradient(w * (.25 + rnd() * .5), h * (.18 + rnd() * .2), 0, w * .5, h * .25, w * .9);
+  sol.addColorStop(0, l + 'cc'); sol.addColorStop(.35, l + '33'); sol.addColorStop(1, l + '00'); g.fillStyle = sol; g.fillRect(0, 0, w, h);
+  // montañas en capas
+  for (let k = 0; k < 3; k++) {
+    g.beginPath(); const base = h * (.62 + k * .12); g.moveTo(0, h); g.lineTo(0, base);
+    for (let x = 0; x <= w; x += w / 8) g.lineTo(x, base - (rnd() * .12 + .02) * h * (1 - k * .25));
+    g.lineTo(w, h); g.closePath(); g.fillStyle = `rgba(0,0,0,${.18 + k * .14})`; g.fill();
+  }
+  if (!conTexto) return c;
+  const pad = w * .09, maxW = w - pad * 2; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = w * .02;
+  let fs = w * .062; const lineas = t => { g.font = `500 ${fs}px Georgia, 'Times New Roman', serif`; const out = []; let cur = ''; for (const p of t.split(' ')) { const pr = cur ? cur + ' ' + p : p; if (g.measureText(pr).width > maxW && cur) { out.push(cur); cur = p; } else cur = pr; } if (cur) out.push(cur); return out; };
+  let L = lineas('“' + v.texto + '”'); while (L.length * fs * 1.4 > h * .52 && fs > w * .035) { fs *= .92; L = lineas('“' + v.texto + '”'); }
+  const alto = L.length * fs * 1.4, y0 = h * .44 - alto / 2;
+  L.forEach((t, i) => g.fillText(t, w / 2, y0 + (i + 1) * fs * 1.4 - fs * .35));
+  g.font = `700 ${w * .038}px system-ui, sans-serif`; g.fillStyle = l; g.fillText(v.ref.toUpperCase(), w / 2, y0 + alto + w * .08);
+  g.font = `400 ${w * .026}px system-ui, sans-serif`; g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText('Reina-Valera 1960', w / 2, y0 + alto + w * .125);
+  g.shadowBlur = 0; g.font = `600 ${w * .03}px Georgia, serif`; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText('Hoy.  ·  ' + location.host, w / 2, h - w * .06);
+  return c;
+}
+function imgVersiculo() { if (!_vimg || _vimg.n !== diaN(hoy0())) _vimg = { n: diaN(hoy0()), u: lienzoVersiculo(600, 340, false).toDataURL('image/jpeg', .8) }; return _vimg.u; }
+async function compartirVersiculo() {
+  if (!versiculo) return; metrica('versiculo_imagen');
+  const c = lienzoVersiculo(1080, 1350, true), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
+  const archivo = new File([blob], `versiculo-${ymd(hoy0())}.jpg`, { type: 'image/jpeg' });
+  const txt = `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`;
+  try { if (navigator.canShare && navigator.canShare({ files: [archivo] })) { await navigator.share({ files: [archivo], text: txt }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = archivo.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Imagen descargada');
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-vimg]')) compartirVersiculo(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; metrica('versiculo_compartir'); porWhatsApp(`«${versiculo.texto}» ${versiculo.ref} (RVR1960)\n\nVersículo del día en Hoy. ${location.origin}`); });
 
 /* ---------- Encabezado: "Hoy." y la hora llevan a la pestaña Hoy ---------- */
