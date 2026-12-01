@@ -912,6 +912,65 @@ function pintarFinanzas() {
   { const v0 = store.get('convV', 1); if (v0 === null) $$('#conv .fm input').forEach(i => { i.value = ''; i.placeholder = '0'; }); else convDesde(store.get('convM', 'usd'), v0, true); }
   pintarGrafico();
 }
+// --- Calculadora básica con conversión a las monedas del conversor (USD, EUR, COP) ---
+function calcEvaluar(ex) {
+  // Analizador propio (sin eval): números, + − × ÷ y paréntesis implícitos por precedencia; % = dividir entre 100
+  const t = ex.replace(/,/g, '.').match(/\d*\.?\d+%?|[+\-×÷]/g) || []; let i = 0;
+  const num = () => { let s = t[i++]; if (s === '-') return -num(); if (s == null) throw 0; const p = s.endsWith('%'); let v = parseFloat(p ? s.slice(0, -1) : s); if (isNaN(v)) throw 0; return p ? v / 100 : v; };
+  const term = () => { let v = num(); while (t[i] === '×' || t[i] === '÷') { const o = t[i++], w = num(); v = o === '×' ? v * w : v / w; } return v; };
+  let v = term(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], w = term(); v = o === '+' ? v + w : v - w; }
+  if (i < t.length) throw 0; return v;
+}
+function abrirCalculadora() {
+  metrica('calculadora');
+  let ex = '', ultimo = null, mon = store.get('calcMon', 'cop'), verConv = false;
+  const NOM = { cop: ['COP', '$'], usd: ['USD', 'US$'], eur: ['EUR', '€'] };
+  abrirHoja('Calculadora', c => {
+    const fmt = v => !isFinite(v) ? 'Error' : Math.abs(v) >= 1e15 ? v.toExponential(6) : nf(v, Math.abs(v) % 1 ? Math.min(6, Math.max(2, 8 - String(Math.trunc(Math.abs(v))).length)) : 0);
+    const valor = () => { try { return ex ? calcEvaluar(ex.replace(/[+\-×÷]$/, '')) : 0; } catch { return null; } };
+    const pinta = () => {
+      const v = valor();
+      c.querySelector('.calc-exp').textContent = ultimo !== null && !ex ? '' : ex.replace(/\./g, ',');
+      c.querySelector('.calc-res').textContent = v === null ? '…' : fmt(ultimo !== null && !ex ? ultimo : v);
+      c.querySelectorAll('.calc-mon button').forEach(b => b.classList.toggle('on', b.dataset.m === mon));
+      const box = c.querySelector('.calc-eq');
+      if (!verConv) { box.hidden = true; return; }
+      const base = (ultimo !== null && !ex) ? ultimo : v;
+      if (!fx || base === null || !isFinite(base)) { box.hidden = false; box.innerHTML = '<small>Esperando las tasas del día…</small>'; return; }
+      const usd = base / fx[mon];
+      box.hidden = false;
+      box.innerHTML = `<small>${fmt(base)} ${NOM[mon][0]} equivale a:</small>` + ['cop', 'usd', 'eur'].filter(k => k !== mon && fx[k]).map(k => `<div><span>${NOM[k][0]}</span><b>${NOM[k][1]} ${fmtConv(k, usd * fx[k])}</b></div>`).join('')
+        + `<small>Con la TRM y el euro de referencia de hoy.</small>`;
+    };
+    c.innerHTML = `<div class="calc">
+      <div class="calc-mon">${Object.keys(NOM).map(k => `<button data-m="${k}">${NOM[k][0]}</button>`).join('')}</div>
+      <div class="calc-pan"><div class="calc-exp"></div><div class="calc-res">0</div></div>
+      <div class="calc-t">${[['C', 'fn'], ['⌫', 'fn'], ['%', 'fn'], ['÷', 'op'], ['7'], ['8'], ['9'], ['×', 'op'], ['4'], ['5'], ['6'], ['-', 'op'], ['1'], ['2'], ['3'], ['+', 'op'], ['0', 'cero'], [','], ['=', 'ig']]
+        .map(([k, cl]) => `<button data-k="${k}" class="${cl || ''}">${k === '-' ? '−' : k}</button>`).join('')}</div>
+      <button class="calc-conv" data-conv>Convertir a otras monedas</button>
+      <div class="calc-eq" hidden></div></div>`;
+    const tecla = k => {
+      const op = /[+\-×÷]$/.test(ex);
+      if (k === 'C') { ex = ''; ultimo = null; }
+      else if (k === '⌫') ex = ex.slice(0, -1);
+      else if (k === '=') { const v = valor(); if (v !== null && ex) { ultimo = v; ex = ''; metrica('calc_igual'); } }
+      else if ('+-×÷'.includes(k)) { if (!ex && ultimo !== null) ex = String(ultimo); if (!ex && k !== '-') return; ex = op ? ex.slice(0, -1) + k : ex + k; }
+      else if (k === '%') { if (ex && /\d$/.test(ex)) ex += '%'; }
+      else if (k === ',') { const tramo = ex.split(/[+\-×÷]/).pop(); if (!tramo.includes('.')) ex += tramo ? '.' : '0.'; }
+      else { if (!ex && ultimo !== null) ultimo = null; if (/%$/.test(ex)) ex += '×'; ex += k; }
+      pinta();
+    };
+    c.onclick = e => {
+      const b = e.target.closest('[data-k]'); if (b) return tecla(b.dataset.k);
+      const m = e.target.closest('[data-m]'); if (m) { mon = m.dataset.m; store.set('calcMon', mon); return pinta(); }
+      if (e.target.closest('[data-conv]')) { verConv = !verConv; if (verConv) metrica('calc_convertir'); c.querySelector('[data-conv]').textContent = verConv ? 'Ocultar conversión' : 'Convertir a otras monedas'; pinta(); }
+    };
+    const teclado = e => { const m = { Enter: '=', Backspace: '⌫', Escape: 'C', '*': '×', '/': '÷', '.': ',', ',': ',' }; const k = m[e.key] || (/^[\d+\-%]$/.test(e.key) ? e.key : null); if (k) { e.preventDefault(); tecla(k); } };
+    document.addEventListener('keydown', teclado); abrirCalculadora.soltar = () => document.removeEventListener('keydown', teclado);
+    pinta();
+  }, () => { if (abrirCalculadora.soltar) abrirCalculadora.soltar(); });
+}
+$('#calcAbrir').addEventListener('click', abrirCalculadora);
 // --- Conversor (como el de Google) ---
 const fmtConv = (m, v) => !isFinite(v) ? '' : nf(v, m === 'cop' && Math.abs(v) >= 100 ? 0 : 2);
 function convDesde(m, v, init) {
@@ -1055,7 +1114,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 15;
+const VER = 16;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1183,6 +1242,7 @@ const LIGAS_DEP = [
   { id: 'hoy', n: 'Todas' },
   { id: 'col.1', n: 'Liga BetPlay', g: 'Colombia' },
   { id: 'col.copa', n: 'Copa Colombia', g: 'Colombia' },
+  { id: 'seleccion', n: 'Selección', g: 'Selección Colombia' },
   { id: 'conmebol.libertadores', n: 'Libertadores', g: 'Sudamérica' },
   { id: 'conmebol.sudamericana', n: 'Sudamericana', g: 'Sudamérica' },
   { id: 'uefa.champions', n: 'Champions', g: 'Europa' },
@@ -1302,17 +1362,17 @@ async function pintarDeportes() {
   let lista;
   if (liga.id === 'hoy') {
     // Todas: primero Colombia, luego Sudamérica y Europa
-    const GR = ['Colombia', 'Sudamérica', 'Europa'];
-    const filtra = todos => depVista === 'res'
-      ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < 4 * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 10)
-      : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < 8 * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 10);
-    const REG = { Colombia: 'col', 'Sudamérica': 'sud', Europa: 'eur' };
+    const GR = ['Colombia', 'Selección Colombia', 'Sudamérica', 'Europa'];
+    const filtra = (todos, lejos) => depVista === 'res'   // la Selección juega poco: se muestra lo de más días atrás y adelante
+      ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < (lejos ? 10 : 4) * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 10)
+      : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < (lejos ? 45 : 8) * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 10);
+    const REG = { Colombia: 'col', 'Selección Colombia': 'sel', 'Sudamérica': 'sud', Europa: 'eur' };
     const bloques = GR.map(g => {
-      const ligas = LIGAS_DEP.filter(l => l.g === g).map(l => ({ l, ps: filtra(partidosDe(l.id)) })).filter(x => x.ps.length);
+      const ligas = LIGAS_DEP.filter(l => l.g === g).map(l => ({ l, ps: filtra(partidosDe(l.id), l.id === 'seleccion') })).filter(x => x.ps.length);
       if (!ligas.length) return '';
       const n = ligas.reduce((s, x) => s + x.ps.length, 0);
       return `<section class="reg reg-${REG[g]}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(n, 'partido')}</small></div>
-        ${ligas.map(x => `<div class="lg-h">${esc(x.l.n)}</div>${grupoPorDia(x.ps)}`).join('')}</section>`;
+        ${ligas.map(x => x.l.id === 'seleccion' ? [...new Set(x.ps.map(y => y.p.comp))].map(cp => `<div class="lg-h">${esc(cp)}</div>${grupoPorDia(x.ps.filter(y => y.p.comp === cp).map(y => ({ ...y, p: { ...y.p, comp: '' } })))}`).join('') : `<div class="lg-h">${esc(x.l.n)}</div>${grupoPorDia(x.ps)}`).join('')}</section>`;
     }).join('');
     box.innerHTML = bloques || `<p class="vacio">${depVista === 'res' ? 'No hay resultados de los últimos días en estas ligas.' : 'No hay partidos programados en los próximos días.'}</p>`;
     return;
@@ -1601,14 +1661,14 @@ function pintarSocial() {
     ${V.length ? `${sec('Virales y redes', 'desliza')}<div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
     ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
     ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
-    ${(S.cristiana || []).length ? `${sec('Música cristiana', 'playlists sugeridas')}<div class="so-car so-cri">${S.cristiana.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
+    ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
     ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
   el.onclick = e => {
     const v = e.target.closest('.sv'); if (v) { metrica('social_viral'); abrirLector(V[+v.dataset.i], V, +v.dataset.i); return; }
     const g = e.target.closest('.sg'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
-    const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_cristiana'); const p = (S.cristiana || []).find(x => x.id === pl.dataset.pl);
-      abrirHoja(p ? p.t : 'Música cristiana', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
+    const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_playlist'); const p = (S.playlists || []).find(x => x.id === pl.dataset.pl);
+      abrirHoja(p ? p.t : 'Playlist', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
     const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });

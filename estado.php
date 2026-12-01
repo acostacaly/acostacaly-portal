@@ -22,11 +22,11 @@ foreach (array_unique($m[1]) as $k) {
 usort($filas, fn($a, $b) => strcmp($a[5] === 'ok' ? 'z' : $a[5], $b[5] === 'ok' ? 'z' : $b[5]) ?: strcmp($a[0], $b[0]));
 $soc = []; foreach (glob("$DIR/social-v*.json") as $f) $soc = json_decode(file_get_contents($f), true) ?: $soc;
 $sf = glob("$DIR/social-v*.json"); $sfE = $sf ? $edad(end($sf)) : null;
-$dep = is_file("$DIR/dep-partidos.json") ? (json_decode(file_get_contents("$DIR/dep-partidos.json"), true) ?: []) : [];
+$dep = is_file("$DIR/dep-partidos2.json") ? (json_decode(file_get_contents("$DIR/dep-partidos2.json"), true) ?: []) : [];
 $extra = [
     ['Google Trends', count($soc['google'] ?? []), $sfE], ['Tendencias X (trends24)', count($soc['x'] ?? []), $sfE],
     ['Spotify Colombia (kworb)', count($soc['musica'] ?? []), $sfE], ['YouTube Colombia (kworb)', count($soc['yt'] ?? []), $sfE],
-    ['Deportes: ligas con partidos', count($dep['ligas'] ?? []), $edad("$DIR/dep-partidos.json")],
+    ['Deportes: ligas con partidos', count($dep['ligas'] ?? []), $edad("$DIR/dep-partidos2.json")],
     ['Foto completa de noticias (todo.json)', is_file("$DIR/todo.json") ? count(json_decode(file_get_contents("$DIR/todo.json"), true)['feeds'] ?? []) : 0, $edad("$DIR/todo.json")],
 ];
 foreach ($extra as $x) if (!$x[1]) $mal++;

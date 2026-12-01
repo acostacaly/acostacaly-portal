@@ -11,7 +11,7 @@ header('Cache-Control: public, max-age=300');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
-$CF = "$DIR/social-v4.json";
+$CF = "$DIR/social-v5.json";
 $debug = false;   // sin modo de depuración público: cada llamada sin caché dispara 4 descargas externas
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
 if (is_file($CF)) @touch($CF);
@@ -85,15 +85,18 @@ if ($r['yt'] && preg_match_all('/<a href="https:\/\/youtu\.be\/([\w-]{11})"[^>]*
     foreach ($m as $v) { $yt[] = ['id' => $v[1], 't' => $txt($v[2])]; if (count($yt) >= 12) break; }
 }
 
-// Playlists sugeridas de música cristiana (portada y nombre desde el oEmbed de Spotify, guardados una semana)
-$PL = ['5aRSVSxBT94O7DMMMeoMPA', '7JRQgFjXbI5KOm4JbCuIIL'];
-$PF = "$DIR/playlists.json"; $pls = is_file($PF) && time() - filemtime($PF) < 7 * 86400 ? (json_decode(file_get_contents($PF), true) ?: []) : [];
-if (count($pls) < count($PL)) {
-    $q = []; foreach ($PL as $id) $q[$id] = 'https://open.spotify.com/oembed?url=' . urlencode("https://open.spotify.com/playlist/$id");
-    $pls = []; foreach (traer($q) as $id => $b) { $j = json_decode((string) $b, true); if (!empty($j['title'])) $pls[] = ['id' => $id, 't' => $j['title'], 'img' => $j['thumbnail_url'] ?? '']; }
-    if ($pls) @file_put_contents($PF, json_encode($pls, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+// Playlists sugeridas, variadas (portada y nombre desde el oEmbed de Spotify; las que no respondan se omiten). Se guardan una semana.
+$PL = ['37i9dQZEVXbOa2lmxNORXQ' => 'Lo más sonado en Colombia', '37i9dQZF1DX10zKzsJ2jva' => 'Latino', '37i9dQZF1DWY7IeIP1cdjF' => 'Reggaetón',
+       '37i9dQZF1DX7SeoIaFyTmA' => 'Salsa', '1OfoNWfyf0MqjsJY2XtFBY' => 'Vallenato', '5aRSVSxBT94O7DMMMeoMPA' => 'Cristiana',
+       '37i9dQZF1DXcBWIGoYBM5M' => 'Pop global', '37i9dQZF1DWWQRwui0ExPn' => 'Para concentrarse', '37i9dQZF1DX4sWSpwq3LiO' => 'Para relajarse'];
+$PF = "$DIR/playlists2.json"; $pls = is_file($PF) && time() - filemtime($PF) < 7 * 86400 ? (json_decode(file_get_contents($PF), true) ?: []) : [];
+if (!$pls) {
+    $q = []; foreach ($PL as $id => $g) $q[$id] = 'https://open.spotify.com/oembed?url=' . urlencode("https://open.spotify.com/playlist/$id");
+    $r2 = traer($q);
+    foreach ($PL as $id => $g) { $j = json_decode((string) ($r2[$id] ?? ''), true); if (!empty($j['title'])) $pls[] = ['id' => $id, 't' => $j['title'], 'g' => $g, 'img' => $j['thumbnail_url'] ?? '']; }
+    if (count($pls) >= 3) @file_put_contents($PF, json_encode($pls, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
-$out = ['google' => $google, 'cristiana' => $pls, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
+$out = ['google' => $google, 'playlists' => $pls, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
 if ($debug) { $out['debug'] = ['len' => array_map('strlen', $r), 'snip' => $snip]; echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if ($google || $x || $musica) @file_put_contents($CF, $js, LOCK_EX);

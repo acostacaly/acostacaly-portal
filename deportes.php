@@ -21,8 +21,12 @@ $LIGAS = [
     'ita.1'                 => 'Serie A',
     'ger.1'                 => 'Bundesliga',
 ];
-// La Selección se arma filtrando a Colombia en estas competiciones
-$SELECCION = []; // v8: la Selección se quitó de la app
+// La Selección Colombia (todas las categorías) se arma filtrando a Colombia en estas competiciones
+$SELECCION = [
+    'fifa.world' => 'Mundial', 'fifa.worldq.conmebol' => 'Eliminatorias', 'conmebol.america' => 'Copa América', 'fifa.friendly' => 'Amistoso',
+    'fifa.world.u20' => 'Mundial Sub-20', 'fifa.world.u17' => 'Mundial Sub-17', 'fifa.olympics' => 'Juegos Olímpicos',
+    'fifa.wwc' => 'Mundial Femenino', 'fifa.friendly.w' => 'Amistoso femenino', 'fifa.wworld.u17' => 'Mundial Femenino Sub-17', 'fifa.w.olympics' => 'Olímpicos femenino',
+];
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 
@@ -80,14 +84,14 @@ function partido($e) {
 }
 
 if (isset($_GET['partidos'])) {
-    $cache = "$DIR/dep-partidos.json";
+    $cache = "$DIR/dep-partidos2.json";
     if (is_file($cache) && time() - filemtime($cache) < 240) { readfile($cache); exit; }
     if (is_file($cache)) @touch($cache);   // evita descargas repetidas si llegan varias visitas a la vez
     $hoy = new DateTime('now', new DateTimeZone('America/Bogota'));
     $meses = [(clone $hoy)->modify('first day of last month')->format('Ym'), $hoy->format('Ym'), (clone $hoy)->modify('first day of next month')->format('Ym')];
     $urls = [];
     foreach (array_merge(array_keys($LIGAS), array_keys($SELECCION)) as $l)
-        foreach ($meses as $m) $urls["$l|$m"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?dates=$m";
+        foreach ($meses as $m) $urls["$l|$m"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?dates=$m" . (isset($SELECCION[$l]) ? '&lang=es&region=co' : '');
     $res = trae_varios($urls);
     $out = ['act' => gmdate('c'), 'ligas' => []];
     $sel = [];
@@ -99,6 +103,7 @@ if (isset($_GET['partidos'])) {
             if (isset($SELECCION[$l])) {
                 if (stripos($p['loc']['full'] . $p['vis']['full'], 'Colombia') === false) continue;
                 $p['comp'] = $SELECCION[$l];
+                foreach (['loc', 'vis'] as $lado) foreach (['n', 'full'] as $c) $p[$lado][$c] = preg_replace(['/\bU-?(\d{2})\b/', '/\bSub-?(\d{2})\b/i'], 'Sub-$1', $p[$lado][$c]);
                 $sel[$p['id']] = $p;
             } else {
                 $out['ligas'][$l][$p['id']] = $p;

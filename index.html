@@ -1118,6 +1118,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 /* Música cristiana */
 .sc{width:180px;display:flex;flex-direction:column;gap:3px;text-align:left}
 .sc-img{width:180px;height:180px;border-radius:18px;background:linear-gradient(135deg,#ffb020,#a07cff) center/cover;position:relative;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.sc-img em{position:absolute;left:10px;top:10px;font-style:normal;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:99px;background:rgba(0,0,0,.6);color:#fff;backdrop-filter:blur(6px)}
 .sc-img i{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;background:#1ed760;color:#000;font-style:normal;display:grid;place-items:center;font-size:15px}
 .sc b{font-size:14px;font-weight:600;margin-top:6px;line-height:1.3}.sc small{font-size:12.5px;color:var(--muted)}
 .sp-emb{width:100%;height:480px;border:0;border-radius:14px;background:var(--card2)}
@@ -1126,6 +1127,26 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .comp-b{display:flex;flex-direction:column;align-items:flex-start;padding:15px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15.5px;font-weight:600;text-align:left}
 .comp-b small{font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
 .l-hist{display:block;margin-top:10px;font-size:13.5px}
+/* Calculadora */
+.calc-abrir{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:600;color:var(--text);flex:none}
+.calc-abrir svg{width:20px;height:20px;color:var(--a1)}
+.calc{display:flex;flex-direction:column;gap:12px;max-width:420px;margin:0 auto}
+.calc-pan{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;text-align:right;min-height:104px;display:flex;flex-direction:column;justify-content:flex-end}
+.calc-exp{font-family:var(--mono);font-size:15px;color:var(--muted);min-height:20px;word-break:break-all}
+.calc-res{font-family:var(--mono);font-size:40px;font-weight:600;letter-spacing:-.02em;word-break:break-all;line-height:1.15}
+.calc-mon{display:flex;gap:6px}.calc-mon button{flex:1;padding:9px;border-radius:12px;background:var(--card2);font-weight:700;font-size:14px;opacity:.7}
+.calc-mon button.on{opacity:1;background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 80%,#000),color-mix(in srgb,var(--a3) 70%,#000));color:#fff}
+.calc-t{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.calc-t button{height:58px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:22px;font-weight:500}
+.calc-t button.op{background:color-mix(in srgb,var(--a3) 18%,var(--card));color:var(--a3);font-weight:700}
+.calc-t button.fn{color:var(--muted);font-size:18px}
+.calc-t button.ig{background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;font-weight:700}
+.calc-t button.cero{grid-column:span 2}
+.calc-conv{width:100%;padding:13px;border-radius:16px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--a2) 85%,#000),color-mix(in srgb,var(--a3) 70%,#000))}
+.calc-eq{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px}
+.calc-eq div{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.calc-eq div:last-of-type{border-bottom:0}.calc-eq b{font-family:var(--mono);font-size:18px}
+.calc-eq small{display:block;font-size:12px;color:var(--muted);padding:6px 0 4px}
 /* Lector: cómo lo cuentan otros medios */
 .om{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 .om .lbl{margin-bottom:4px;display:flex;justify-content:space-between;gap:10px}
@@ -1135,10 +1156,86 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .om-i .fuente img{width:14px;height:14px;border-radius:3px}
 .om-i b{font-size:15.5px;font-weight:600;line-height:1.35}
 .om-i small{font-size:13.5px;color:var(--muted);line-height:1.45}
+/* Juegos v16: capa común */
+.j-cab{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:420px;margin-bottom:6px}
+.j-ic{width:36px;height:36px;border-radius:50%;background:var(--card2);border:1px solid var(--line);font-weight:700;font-size:15px;display:grid;place-items:center;flex:none}
+.j-ayuda,.j-fin{position:absolute;inset:-8px;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:18px;padding:14px;animation:rotaIn .3s ease}
+.juego{position:relative}
+.j-ay-c,.j-fin-c{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;text-align:left;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.j-ay-c h3{font-family:var(--serif);font-weight:400;font-size:28px;margin:4px 0 12px}
+.j-ay-p{display:grid;grid-template-columns:30px 1fr;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.j-ay-p span{width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;font-weight:800;display:grid;place-items:center;font-size:14px}
+.j-ay-p b{font-size:15px}.j-ay-p p{font-size:14px;color:var(--muted);line-height:1.4;margin-top:2px}
+.j-ay-m{font-size:12.5px;color:var(--muted);background:var(--card2);border-radius:12px;padding:9px 12px;margin:12px 0 14px}
+.j-ay-ok{width:100%;justify-content:center;padding:13px;font-size:16px}
+.j-fin-c{text-align:center}
+.j-fin-c small{font-size:14px;color:var(--muted)}.j-fin-c .score{font-family:var(--mono);font-size:54px;letter-spacing:-.04em;line-height:1.1;margin:4px 0}
+.j-fin-c .k{color:var(--muted);font-size:14px;margin-bottom:8px}.j-fin-c .acc2{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.medalla{width:92px;height:92px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#fff8,transparent 45%),var(--m);box-shadow:0 0 0 6px color-mix(in srgb,var(--m) 30%,transparent),0 0 40px color-mix(in srgb,var(--m) 60%,transparent);animation:medIn .7s cubic-bezier(.2,1.6,.4,1)}
+.medalla span{font-size:46px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+@keyframes medIn{from{transform:scale(.2) rotate(-40deg);opacity:0}}
+.med-n{font-weight:800;font-size:14px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.nuevo-rec{display:inline-block;margin-top:6px;padding:5px 12px;border-radius:99px;background:linear-gradient(135deg,#ffb020,#ff4757);color:#fff;font-weight:800;font-size:13px;animation:pulso2 1s ease infinite alternate}
+@keyframes pulso2{to{transform:scale(1.06)}}
+.xp-g{margin-top:8px;font-family:var(--mono);font-weight:700;color:var(--a1)}
+.confeti{position:fixed;inset:0;pointer-events:none;z-index:300;overflow:hidden}
+.confeti i{position:absolute;top:-12px;width:9px;height:14px;border-radius:2px;animation:cae2 linear forwards}
+@keyframes cae2{to{transform:translateY(105vh) rotate(720deg)}}
+/* Portada: nivel y retos */
+.j-perfil{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px 14px}
+.j-niv{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
+.j-niv span{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}.j-niv b{font-size:24px;line-height:1}
+.j-xp{flex:1;min-width:0}.j-xp-t{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:6px;font-family:var(--mono)}
+.j-xp-b{height:9px;border-radius:99px;background:var(--card2);overflow:hidden}.j-xp-b i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--a1),var(--a3));transition:width .6s}
+.j-retos .lbl{margin-bottom:4px}
+.j-reto{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 0;border-top:1px solid var(--line);font-size:14.5px}
+.j-reto .chk{width:24px;height:24px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;flex:none;font-weight:800;color:#04121a}
+.j-reto.ok .chk{background:var(--a1);border-color:var(--a1)}.j-reto.ok span:last-child{text-decoration:line-through;color:var(--muted)}
+.j-reto i{margin-left:auto;font-style:normal;color:var(--muted);font-size:20px}
+.j-retos-pie{font-size:12.5px;color:var(--muted);padding-top:8px;border-top:1px solid var(--line)}
+.mini-med{display:inline-block;color:var(--m);text-shadow:0 0 8px var(--m);font-size:13px}
+/* Medidor de medalla dentro del juego */
+.bq-meta{width:min(100%,400px);height:26px;position:relative;border-radius:99px;background:var(--card2);overflow:hidden;margin-bottom:10px}
+.bq-meta i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,color-mix(in srgb,var(--a1) 45%,transparent),color-mix(in srgb,var(--a3) 45%,transparent));transition:width .4s}
+.bq-meta span{position:relative;z-index:1;display:block;text-align:center;font-size:12.5px;line-height:26px}
+.bq-pop{position:absolute;transform:translate(-50%,0);font-family:var(--mono);font-weight:800;font-size:22px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.6);pointer-events:none;animation:sube .9s ease forwards;z-index:5}
+@keyframes sube{to{transform:translate(-50%,-60px);opacity:0}}
+.bq-tab i.pvl{box-shadow:inset 0 0 0 2px #fff;filter:brightness(1.25)}
+/* 2048 con deslizamiento */
+.g48-t{position:relative;--g:8px}
+.g48-c{border-radius:10px;background:color-mix(in srgb,var(--text) 6%,transparent)}
+.g48-f{position:absolute;inset:0}
+.g48-f i{position:absolute;--t:calc((100% - 5 * var(--g)) / 4);width:var(--t);height:var(--t);left:calc(var(--g) + var(--c) * (var(--t) + var(--g)));top:calc(var(--g) + var(--r) * (var(--t) + var(--g)));transition:left .12s ease,top .12s ease;border-radius:10px;display:grid;place-items:center;font-style:normal;font-family:var(--mono);font-weight:700;font-size:clamp(18px,6vw,30px);color:#0b1020;z-index:1}
+.g48-f i.v2{background:#e8f6f1}.g48-f i.v4{background:#c9efe2}.g48-f i.v8{background:#7fe0c0}.g48-f i.v16{background:#34e0b4}.g48-f i.v32{background:#4cc3ff}.g48-f i.v64{background:#2f8cff;color:#fff}
+.g48-f i.v128{background:#a07cff;color:#fff;font-size:clamp(16px,5vw,26px)}.g48-f i.v256{background:#8a5cff;color:#fff;font-size:clamp(16px,5vw,26px);box-shadow:0 0 12px #8a5cff}.g48-f i.v512{background:#ff7ac6;color:#fff;font-size:clamp(16px,5vw,26px);box-shadow:0 0 14px #ff7ac6}
+.g48-f i.v1024{background:#ff4757;color:#fff;font-size:clamp(14px,4.3vw,22px);box-shadow:0 0 16px #ff4757}.g48-f i.v2048,.g48-f i.v4096{background:linear-gradient(135deg,#ffb020,#ff4757);color:#fff;font-size:clamp(14px,4.3vw,22px);box-shadow:0 0 20px #ffb020}
+.g48-f i.nueva{animation:nace .2s ease .1s backwards}.g48-f i.suma{animation:suma .2s ease;z-index:2}
+/* Sudoku */
+.sd-v{display:flex;gap:3px;font-size:18px}.vida{color:#ff4757;transition:opacity .3s}.vida.fue{opacity:.18}
+.sd-t button.flash{animation:flashC .7s ease}
+@keyframes flashC{40%{background:color-mix(in srgb,var(--a1) 55%,transparent);transform:scale(1.06)}}
+.sd-n button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.sd-n button small{font-size:10px;color:var(--muted);font-weight:500;margin-top:3px;min-height:10px}
+/* Conecta 4 */
+.c4-marc{display:flex;align-items:center;justify-content:space-between;width:min(100%,400px);font-size:14px;margin-bottom:6px}
+.c4-marc .yo b{color:#34e0b4;font-size:20px}.c4-marc .el b{color:#ff4757;font-size:20px}.c4-marc .vs{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.c4-msg{font-weight:700;font-size:16px;margin-bottom:10px;min-height:22px}.c4-msg.piensa{color:var(--muted);animation:pulso2 .6s ease infinite alternate}
+.c4-t i.cae{animation:caeC .38s cubic-bezier(.45,0,.75,1)}
+@keyframes caeC{from{transform:translateY(calc(var(--d) * -112%))}}
+/* Palabra */
+.pl-c.gira{animation:gira .5s ease backwards}
+@keyframes gira{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+.pl-f.sacude{animation:sacude .35s ease}
+@keyframes sacude{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.pl-st{width:100%;max-width:340px;margin:14px auto 0}
+.pl-st-n{display:flex;justify-content:space-around;margin-bottom:10px}.pl-st-n div{display:flex;flex-direction:column;align-items:center}.pl-st-n b{font-size:24px}.pl-st-n small{font-size:12px;color:var(--muted)}
+.pl-dist div{display:flex;align-items:center;gap:6px;margin:3px 0;font-family:var(--mono);font-size:12.5px}
+.pl-dist i{font-style:normal;background:var(--card2);color:var(--text);padding:2px 6px;border-radius:4px;text-align:right;min-width:20px}.pl-dist i.hoy{background:var(--a1);color:#04121a;font-weight:700}
 /* Deportes: regiones bien separadas */
 .reg{--rc:var(--a1);border-radius:18px;padding:12px 12px 6px;margin-top:12px;background:color-mix(in srgb,var(--rc) 7%,transparent);border:1px solid color-mix(in srgb,var(--rc) 32%,var(--line))}
 .reg:first-child{margin-top:2px}
 .reg-col{--rc:#fcd116;--rb:linear-gradient(#fcd116 0 50%,#003893 50% 75%,#ce1126 75%)}
+.reg-sel{--rc:#fcd116;--rb:linear-gradient(#fcd116 0 50%,#003893 50% 75%,#ce1126 75%);background:linear-gradient(135deg,rgba(252,209,22,.10),rgba(0,56,147,.10) 60%,rgba(206,17,38,.08))}
 .reg-sud{--rc:#34e0b4;--rb:var(--rc)}.reg-eur{--rc:#5b8cff;--rb:var(--rc)}
 .reg-h{display:flex;align-items:center;gap:10px;padding-bottom:4px}
 .reg-h b{font-size:17px;font-weight:700;letter-spacing:-.01em}.reg-h small{margin-left:auto;font-size:12px;color:var(--muted)}
@@ -1225,6 +1322,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
         <label class="fm" data-m="cop"><span class="sim">$</span><span class="cod"><b>COP</b><small>Peso colombiano</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Pesos colombianos"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
       </div>
       <div class="conv-pie"><div class="conv-nota" id="convNota">Escribe un monto en cualquier moneda.</div><button class="limpiar" id="convLimpiar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Limpiar</button></div>
+      <button class="calc-abrir" id="calcAbrir" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg>Abrir calculadora</button>
       <div class="fuente-of">Fuentes oficiales: TRM certificada por la <a href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Superintendencia Financiera</a> (verifícala también en el <a href="https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/1/tasa_cambio_peso_colombiano_trm_dolar_usd" target="_blank" rel="noopener">Banco de la República</a>) · EUR/USD de referencia del <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Banco Central Europeo</a>.</div>
       <div class="graf">
         <div class="graf-top">
@@ -1303,7 +1401,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=15" defer onerror="__reparar()"></script>
+<script src="app.js?v=16" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
