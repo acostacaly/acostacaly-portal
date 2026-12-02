@@ -1364,25 +1364,46 @@ function compactaPartido(e) {
   const ty = (e.status || {}).type || {};
   return { id: e.id, f: e.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: (e.status || {}).displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '' };
 }
+// Competiciones donde se busca a la Selección Colombia (igual que deportes.php)
+const SEL_COMPS = { 'fifa.world': 'Mundial', 'fifa.worldq.conmebol': 'Eliminatorias', 'conmebol.america': 'Copa América', 'fifa.friendly': 'Amistoso', 'fifa.world.u20': 'Mundial Sub-20', 'fifa.world.u17': 'Mundial Sub-17',
+  'fifa.olympics': 'Juegos Olímpicos', 'fifa.wwc': 'Mundial Femenino', 'fifa.friendly.w': 'Amistoso femenino', 'fifa.wworld.u17': 'Mundial Femenino Sub-17', 'fifa.w.olympics': 'Olímpicos femenino' };
+// Directo desde el celular a ESPN: solo los partidos de hoy (pocas consultas y pequeñas). Se usa si el servidor
+// no tiene datos frescos; así los marcadores en vivo no dependen del servidor.
+async function deportesDirecto(conMes) {
+  const d = new Date(), hoyD = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`, mes = hoyD.slice(0, 6);
+  const ligas = {}, sel = {};
+  const pedidos = [...LIGAS_DEP.filter(l => l.g && l.id !== 'seleccion').map(l => l.id), ...Object.keys(SEL_COMPS)].flatMap(l => (conMes && !SEL_COMPS[l] ? [hoyD, mes] : [hoyD]).map(f => [l, f]));
+  let ok = 0;
+  await Promise.allSettled(pedidos.map(async ([l, f]) => {
+    const j = await getJSON(`${ESPN}/site/v2/sports/soccer/${l}/scoreboard?dates=${f}`, 12000); ok++;
+    for (const p of (j.events || []).map(compactaPartido).filter(Boolean)) {
+      if (SEL_COMPS[l]) { if (/colombia/i.test(p.loc.full + p.vis.full)) sel[p.id] = { ...p, comp: SEL_COMPS[l] }; }
+      else (ligas[l] = ligas[l] || {})[p.id] = p;
+    }
+  }));
+  if (!ok) return null;
+  const out = {}; for (const l in ligas) out[l] = Object.values(ligas[l]); out.seleccion = Object.values(sel);
+  return out;
+}
+function mezclaDep(base, nuevos) {
+  const ligas = { ...((base && base.ligas) || {}) };
+  for (const l in nuevos) { const m = new Map((ligas[l] || []).map(p => [p.id, p])); nuevos[l].forEach(p => m.set(p.id, p)); ligas[l] = [...m.values()].sort((a, b) => a.f.localeCompare(b.f)); }
+  return ligas;
+}
 async function cargarDeportes(forzar) {
-  try {
-    if (!location.protocol.startsWith('http')) throw 0;
-    const j = await getJSON('deportes.php?partidos=1' + (forzar ? '&_=' + Date.now() : ''), 20000);
-    if (!j.ligas) throw 0;
-    depDatos = j; guardarCacheDep();
-  } catch {
-    // Respaldo directo (solo la liga elegida y el mes actual/siguiente)
-    const ids = depLiga === 'hoy' || depLiga === 'vivo' ? LIGAS_DEP.filter(l => l.g).map(l => l.id) : [depLiga];
-    const d = new Date(), m0 = d.getFullYear() * 100 + d.getMonth() + 1, m1 = d.getMonth() === 11 ? (d.getFullYear() + 1) * 100 + 1 : m0 + 1;
-    const ligas = {};
-    await Promise.allSettled(ids.flatMap(l => [m0, m1].map(async m => {
-      const j = await getJSON(`${ESPN}/site/v2/sports/soccer/${l}/scoreboard?dates=${m}`, 12000);
-      (ligas[l] = ligas[l] || []).push(...(j.events || []).map(compactaPartido).filter(Boolean));
-    })));
-    for (const l in ligas) ligas[l].sort((a, b) => a.f.localeCompare(b.f));
-    if (!Object.keys(ligas).length && !depDatos) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
-    depDatos = { ligas: { ...(depDatos ? depDatos.ligas : {}), ...ligas }, act: new Date().toISOString() };
+  let j = null;
+  try { if (location.protocol.startsWith('http')) { j = await getJSON('deportes.php?partidos=1' + (forzar ? '&_=' + Date.now() : ''), 20000); if (!j.ligas) j = null; } } catch {}
+  if (j) { depDatos = j; guardarCacheDep(); }
+  if (!depDatos) { const c = store.get('cacheDep', null); if (c && c.ligas) depDatos = c; }
+  // ¿Los datos del servidor están viejos (más de 5 min) o no hay? Se completan los de hoy directo desde ESPN.
+  const viejo = !j || Date.now() - new Date(j.act || 0) > 5 * 60e3;
+  if (viejo) {
+    try {
+      const nuevos = await deportesDirecto(!j && !depDatos);
+      if (nuevos) { depDatos = { ...(depDatos || {}), ligas: mezclaDep(depDatos, nuevos), act: new Date().toISOString(), directo: true }; guardarCacheDep(); }
+    } catch {}
   }
+  if (!depDatos) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
   pintarDeportes();
 }
 function guardarCacheDep() {

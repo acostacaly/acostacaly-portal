@@ -135,27 +135,31 @@ if (isset($_GET['partidos'])) {
         });
         return $ok ? $junta($res) : null;
     };
-    $renueva = function ($archivo, $ttl, $fn) use ($lee) {
+    // Si ESPN rechaza al servidor, se respeta: no se vuelve a intentar en 30 minutos (los celulares consultan directo)
+    $pausaF = "$DIR/dep-pausa.txt";
+    $enPausa = is_file($pausaF) && time() - filemtime($pausaF) < 1800;
+    $renueva = function ($archivo, $ttl, $fn) use ($lee, $pausaF, &$enPausa) {
         $d = $lee($archivo);
-        if ($d && time() - ($d['t'] ?? 0) < $ttl) return $d;
+        if ($enPausa || ($d && time() - ($d['t'] ?? 0) < $ttl)) return $d;
         $lk = @fopen($archivo . '.lock', 'c');
         if ($lk && !flock($lk, LOCK_EX | LOCK_NB)) return $d;   // otro proceso ya lo está renovando: se sirve lo que hay
         $n = $fn();
+        if ($n === null) { @touch($pausaF); $enPausa = true; }
         if ($n !== null) { $d = ['t' => time(), 'ligas' => $n]; @file_put_contents($archivo, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); }
         if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
         return $d;
     };
     $meses = array_values(array_unique([substr($f(-10), 0, 6), substr($f(0), 0, 6), substr($f(40), 0, 6)]));
     $dias = (int)$hoy->format('G') < 5 ? [$f(-1), $f(0)] : [$f(0)];
-    $base = $renueva($baseF, 1800, fn() => $descarga($meses, 25));
-    $vivo = $renueva($vivoF, 55, fn() => $descarga($dias, 8));
-    if (!$base && !$vivo) salir(502, ['error' => 'Sin datos deportivos por ahora']);
+    $base = $renueva($baseF, 3600, fn() => $descarga($meses, 25));
+    $vivo = $renueva($vivoF, 90, fn() => $descarga($dias, 8));
+    if (!$base && !$vivo) salir(502, ['error' => 'Sin datos deportivos por ahora', 'pausa' => $enPausa]);
     $ligas = $base['ligas'] ?? [];
     foreach (($vivo['ligas'] ?? []) as $l => $ps) foreach ($ps as $id => $p) $ligas[$l][$id] = $p;   // lo en vivo manda
     foreach ($ligas as $l => $ps) { $ps = array_values($ps); usort($ps, fn($a, $b) => strcmp($a['f'], $b['f'])); $ligas[$l] = $ps; }
     if (!isset($ligas['seleccion'])) $ligas['seleccion'] = [];
     header('Cache-Control: public, max-age=45');
-    echo json_encode(['act' => gmdate('c', $vivo['t'] ?? $base['t']), 'base' => gmdate('c', $base['t'] ?? 0), 'ligas' => $ligas], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    echo json_encode(['act' => gmdate('c', $vivo['t'] ?? $base['t']), 'base' => gmdate('c', $base['t'] ?? 0), 'pausa' => $enPausa, 'ligas' => $ligas], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
 
