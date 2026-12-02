@@ -1,7 +1,7 @@
 <?php
 /**
  * Datos deportivos del portal (fútbol): partidos y tablas por competición.
- *   deportes.php?partidos=1      → partidos de −10 a +40 días de todas las ligas (base 30 min + capa en vivo de 1 min)
+ *   deportes.php?partidos=1      → partidos de todas las ligas (calendario por meses cada 30 min + capa del día cada minuto)
  *   deportes.php?tabla=eng.1     → tabla de posiciones de una liga (caché 30 min)
  * Fuente: API pública de marcadores de ESPN. Se compacta para que el celular descargue poco.
  */
@@ -124,9 +124,10 @@ if (isset($_GET['partidos'])) {
         }
         return $ligas;
     };
-    $descarga = function ($desde, $hasta, $timeout) use ($comps, $BASE, $junta) {
+    // ESPN acepta un día (Ymd) o un mes (Ym) en "dates", no rangos
+    $descarga = function ($fechas, $timeout) use ($comps, $BASE, $junta) {
         $urls = [];
-        foreach ($comps as $l) $urls["$l|x"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?limit=400&dates=$desde-$hasta";
+        foreach ($comps as $l) foreach ($fechas as $d) $urls["$l|$d"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?limit=300&dates=$d";
         $res = []; $ok = 0;
         trae_varios($urls, $timeout, function ($k, $j) use (&$res, &$ok) {
             if (!is_array($j)) return; $ok++;
@@ -144,8 +145,10 @@ if (isset($_GET['partidos'])) {
         if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
         return $d;
     };
-    $base = $renueva($baseF, 1800, fn() => $descarga($f(-10), $f(40), 20));
-    $vivo = $renueva($vivoF, 55, fn() => $descarga($f(-1), $f(1), 8));
+    $meses = array_values(array_unique([substr($f(-10), 0, 6), substr($f(0), 0, 6), substr($f(40), 0, 6)]));
+    $dias = (int)$hoy->format('G') < 5 ? [$f(-1), $f(0)] : [$f(0)];
+    $base = $renueva($baseF, 1800, fn() => $descarga($meses, 25));
+    $vivo = $renueva($vivoF, 55, fn() => $descarga($dias, 8));
     if (!$base && !$vivo) salir(502, ['error' => 'Sin datos deportivos por ahora']);
     $ligas = $base['ligas'] ?? [];
     foreach (($vivo['ligas'] ?? []) as $l => $ps) foreach ($ps as $id => $p) $ligas[$l][$id] = $p;   // lo en vivo manda
