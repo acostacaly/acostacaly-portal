@@ -1,7 +1,7 @@
 <?php
 /**
  * Datos deportivos del portal (fútbol): partidos y tablas por competición.
- *   deportes.php?partidos=1      → partidos del mes anterior, actual y siguiente de todas las ligas (caché 4 min)
+ *   deportes.php?partidos=1      → partidos de −10 a +40 días de todas las ligas (base 30 min + capa en vivo de 1 min)
  *   deportes.php?tabla=eng.1     → tabla de posiciones de una liga (caché 30 min)
  * Fuente: API pública de marcadores de ESPN. Se compacta para que el celular descargue poco.
  */
@@ -47,21 +47,26 @@ function salir($code, $data) {
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
-function trae_varios($urls, $timeout = 12) {
-    $mh = curl_multi_init(); $hs = [];
+function trae_varios($urls, $timeout = 12, $alLlegar = null) {
+    $mh = curl_multi_init(); $hs = []; $out = [];
     foreach ($urls as $k => $u) {
         $h = curl_init($u);
         curl_setopt_array($h, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => $timeout,
             CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_ENCODING => '', CURLOPT_USERAGENT => 'Mozilla/5.0 (portal Hoy)']);
-        curl_multi_add_handle($mh, $h); $hs[$k] = $h;
+        curl_multi_add_handle($mh, $h); $hs[(int)$h] = [$k, $h];
     }
-    do { $st = curl_multi_exec($mh, $act); if ($act) curl_multi_select($mh, 1); } while ($act && $st == CURLM_OK);
-    $out = [];
-    foreach ($hs as $k => $h) {
-        $code = curl_getinfo($h, CURLINFO_HTTP_CODE);
-        $out[$k] = $code == 200 ? json_decode(curl_multi_getcontent($h), true) : null;
-        curl_multi_remove_handle($mh, $h); curl_close($h);
-    }
+    $listo = function ($h) use (&$hs, &$out, $mh, $alLlegar) {
+        [$k] = $hs[(int)$h];
+        $j = curl_getinfo($h, CURLINFO_HTTP_CODE) == 200 ? json_decode(curl_multi_getcontent($h), true) : null;
+        curl_multi_remove_handle($mh, $h); curl_close($h); unset($hs[(int)$h]);
+        if ($alLlegar) $alLlegar($k, $j); else $out[$k] = $j;
+    };
+    do {
+        $st = curl_multi_exec($mh, $act);
+        while ($inf = curl_multi_info_read($mh)) $listo($inf['handle']);
+        if ($act) curl_multi_select($mh, 1);
+    } while ($act && $st == CURLM_OK);
+    foreach ($hs as [$k, $h]) $listo($h);
     curl_multi_close($mh);
     return $out;
 }
@@ -96,42 +101,59 @@ function partido($e) {
 }
 
 if (isset($_GET['partidos'])) {
-    $cache = "$DIR/dep-partidos3.json";
-    if (is_file($cache) && time() - filemtime($cache) < 240) { readfile($cache); exit; }
-    if (is_file($cache)) @touch($cache);   // evita descargas repetidas si llegan varias visitas a la vez
-    $hoy = new DateTime('now', new DateTimeZone('America/Bogota'));
-    $meses = [(clone $hoy)->modify('first day of last month')->format('Ym'), $hoy->format('Ym'), (clone $hoy)->modify('first day of next month')->format('Ym')];
-    $urls = [];
-    foreach (array_merge(array_keys($LIGAS), array_keys($SELECCION)) as $l)
-        foreach ($meses as $m) $urls["$l|$m"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?dates=$m";
-    $res = trae_varios($urls);
-    $out = ['act' => gmdate('c'), 'ligas' => []];
-    $sel = [];
-    foreach ($res as $k => $j) {
-        [$l] = explode('|', $k);
-        if (!$j || empty($j['events'])) continue;
-        foreach ($j['events'] as $e) {
-            $p = partido($e); if (!$p) continue;
-            if (isset($SELECCION[$l])) {
-                if (stripos($p['loc']['full'] . $p['vis']['full'], 'Colombia') === false) continue;
-                $p['comp'] = $SELECCION[$l];
-                foreach (['loc', 'vis'] as $lado) foreach (['n', 'full'] as $c) $p[$lado][$c] = pais($p[$lado][$c]);
-                $sel[$p['id']] = $p;
-            } else {
-                $out['ligas'][$l][$p['id']] = $p;
+    @ini_set('memory_limit', '256M'); @set_time_limit(60);
+    // Dos capas: un calendario base (−10 a +40 días, se renueva cada 30 min) y una capa en vivo
+    // (ayer, hoy y mañana, cada minuto). Así los marcadores en vivo no dependen de descargar todo.
+    $tz = new DateTimeZone('America/Bogota'); $hoy = new DateTime('now', $tz);
+    $f = fn($d) => (clone $hoy)->modify("$d days")->format('Ymd');
+    $comps = array_merge(array_keys($LIGAS), array_keys($SELECCION));
+    $baseF = "$DIR/dep-base.json"; $vivoF = "$DIR/dep-vivo.json";
+    $lee = fn($p) => is_file($p) ? (json_decode(file_get_contents($p), true) ?: null) : null;
+    $junta = function ($res) use ($SELECCION) {
+        $ligas = [];
+        foreach ($res as $k => $evs) {
+            [$l] = explode('|', $k);
+            foreach ($evs as $p) {
+                if (isset($SELECCION[$l])) {
+                    if (stripos($p['loc']['full'] . $p['vis']['full'], 'Colombia') === false) continue;
+                    $p['comp'] = $SELECCION[$l];
+                    foreach (['loc', 'vis'] as $lado) foreach (['n', 'full'] as $c) $p[$lado][$c] = pais($p[$lado][$c]);
+                    $ligas['seleccion'][$p['id']] = $p;
+                } else $ligas[$l][$p['id']] = $p;
             }
         }
-    }
-    if (!$out['ligas'] && !$sel) {
-        if (is_file($cache)) { readfile($cache); exit; }
-        salir(502, ['error' => 'Sin datos deportivos por ahora']);
-    }
-    foreach ($out['ligas'] as $l => $ps) { $ps = array_values($ps); usort($ps, fn($a, $b) => strcmp($a['f'], $b['f'])); $out['ligas'][$l] = $ps; }
-    $sel = array_values($sel); usort($sel, fn($a, $b) => strcmp($a['f'], $b['f']));
-    $out['ligas']['seleccion'] = $sel;
-    $json = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    @file_put_contents($cache, $json, LOCK_EX);
-    echo $json; exit;
+        return $ligas;
+    };
+    $descarga = function ($desde, $hasta, $timeout) use ($comps, $BASE, $junta) {
+        $urls = [];
+        foreach ($comps as $l) $urls["$l|x"] = "$BASE/site/v2/sports/soccer/$l/scoreboard?limit=400&dates=$desde-$hasta";
+        $res = []; $ok = 0;
+        trae_varios($urls, $timeout, function ($k, $j) use (&$res, &$ok) {
+            if (!is_array($j)) return; $ok++;
+            $res[$k] = array_values(array_filter(array_map('partido', $j['events'] ?? [])));
+        });
+        return $ok ? $junta($res) : null;
+    };
+    $renueva = function ($archivo, $ttl, $fn) use ($lee) {
+        $d = $lee($archivo);
+        if ($d && time() - ($d['t'] ?? 0) < $ttl) return $d;
+        $lk = @fopen($archivo . '.lock', 'c');
+        if ($lk && !flock($lk, LOCK_EX | LOCK_NB)) return $d;   // otro proceso ya lo está renovando: se sirve lo que hay
+        $n = $fn();
+        if ($n !== null) { $d = ['t' => time(), 'ligas' => $n]; @file_put_contents($archivo, json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); }
+        if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
+        return $d;
+    };
+    $base = $renueva($baseF, 1800, fn() => $descarga($f(-10), $f(40), 20));
+    $vivo = $renueva($vivoF, 55, fn() => $descarga($f(-1), $f(1), 8));
+    if (!$base && !$vivo) salir(502, ['error' => 'Sin datos deportivos por ahora']);
+    $ligas = $base['ligas'] ?? [];
+    foreach (($vivo['ligas'] ?? []) as $l => $ps) foreach ($ps as $id => $p) $ligas[$l][$id] = $p;   // lo en vivo manda
+    foreach ($ligas as $l => $ps) { $ps = array_values($ps); usort($ps, fn($a, $b) => strcmp($a['f'], $b['f'])); $ligas[$l] = $ps; }
+    if (!isset($ligas['seleccion'])) $ligas['seleccion'] = [];
+    header('Cache-Control: public, max-age=45');
+    echo json_encode(['act' => gmdate('c', $vivo['t'] ?? $base['t']), 'base' => gmdate('c', $base['t'] ?? 0), 'ligas' => $ligas], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
 }
 
 if (isset($_GET['tabla'])) {

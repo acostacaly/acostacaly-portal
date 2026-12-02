@@ -258,7 +258,7 @@ let ultimoDia = '';
 function tic() {
   const now = new Date(), y = now.getFullYear(), H = now.getHours();
   const hh = `${H % 12 || 12}:${pad(now.getMinutes())}`, ap = H < 12 ? 'a. m.' : 'p. m.';
-  $('#tHora').textContent = `${hh} ${ap}`;
+  $('#tHora').innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>${cap(DIA_C[now.getDay()])} ${now.getDate()}<em> · ${hh}<small> ${ap}</small></em></span>`;
   $('#hH').textContent = hh; $('#hS').textContent = pad(now.getSeconds()); $('#hAp').textContent = ap;
   if (ymd(now) !== ultimoDia) {
     const primera = !ultimoDia; ultimoDia = ymd(now);
@@ -369,6 +369,11 @@ async function cargarClima() {
       <div class="cielo" id="cielo"></div>`;
     $('#clCam').onclick = abrirCiudad;
     pintarCielo(j.daily.sunrise[0].slice(11, 16), j.daily.sunset[0].slice(11, 16));
+    // Tu ciudad se suma: las capitales siguen visibles debajo
+    climaCapitales().then(caps => { if (!ciudad || !caps || !$('#hClima')) return; const box = document.createElement('div'); box.className = 'caps-otras';
+      box.innerHTML = `<div class="lbl" style="margin-top:14px"><span>Otras ciudades</span><span class="faint" style="font-size:11.5px">ahora · máx/mín</span></div>
+        <div class="caps">${caps.filter(c => c.n.toLowerCase() !== String(ciudad.nombre).toLowerCase()).map(c => `<div class="cap" title="${esc(c.d)}">${ICO[c.ic]}<span class="n">${esc(c.n)}</span><b>${c.t}°</b><small>${c.mx}°/${c.mn}°</small></div>`).join('')}</div>`;
+      $('#hClima').querySelector('.caps-otras')?.remove(); $('#hClima').appendChild(box); }).catch(() => {});
   } catch {
     chip.innerHTML = `${ICO.nube}<span>${esc(ciudad.nombre)}</span>`;
     $('#hClima').innerHTML = `<div class="lbl"><span>Clima · ${esc(ciudad.nombre)}</span></div><p class="err">Sin datos del clima por ahora.</p>`;
@@ -408,7 +413,7 @@ function pedirUbicacion(alTerminar) {
 function abrirCiudad() {
   abrirHoja('Tu ciudad', c => {
     c.innerHTML = `<input class="campo" id="ciuIn" placeholder="Escribe tu ciudad…" autocomplete="off" style="width:100%">
-      <button class="btn-lg" id="ciuGeo" style="margin-top:10px">Usar mi ubicación</button>${ciudad ? '<button class="sec" id="ciuCaps" style="margin-top:6px;width:100%">Volver al clima de las capitales</button>' : ''}<div id="ciuRes" style="margin-top:8px"></div>`;
+      <button class="btn-lg" id="ciuGeo" style="margin-top:10px">Usar mi ubicación</button>${ciudad ? '<button class="sec" id="ciuCaps" style="margin-top:6px;width:100%">Quitar mi ciudad</button>' : ''}<div id="ciuRes" style="margin-top:8px"></div>`;
     if ($('#ciuCaps')) $('#ciuCaps').onclick = () => { elegirCiudad(null); history.back(); };
     let t, lista = [];
     const inp = $('#ciuIn'); setTimeout(() => inp.focus(), 350);
@@ -1102,6 +1107,58 @@ $('#cinta').onclick = () => $('#cinta').classList.toggle('pausa');
 /* =========================================================
    HOY: EFEMÉRIDES, DATO CURIOSO, FOTO DEL DÍA
    ========================================================= */
+
+// Días internacionales (ONU y otras fechas mundiales) y conmemoraciones de Colombia de fecha fija
+const DIAS_FIJOS = {
+  '01-01': ['Año Nuevo', 'Jornada Mundial de la Paz'], '01-04': ['Día Mundial del Braille'], '01-24': ['Día Internacional de la Educación'],
+  '01-27': ['Día Internacional en Memoria de las Víctimas del Holocausto'], '02-02': ['Día Mundial de los Humedales'],
+  '02-04': ['Día Mundial contra el Cáncer', 'Día Internacional de la Fraternidad Humana'], '02-06': ['Día Internacional de Tolerancia Cero con la Mutilación Genital Femenina'],
+  '02-10': ['Día Mundial de las Legumbres'], '02-11': ['Día Internacional de la Mujer y la Niña en la Ciencia'], '02-13': ['Día Mundial de la Radio'],
+  '02-20': ['Día Mundial de la Justicia Social'], '02-21': ['Día Internacional de la Lengua Materna'], '03-03': ['Día Mundial de la Vida Silvestre'],
+  '03-08': ['Día Internacional de la Mujer'], '03-15': ['Día Mundial de los Derechos del Consumidor'], '03-20': ['Día Internacional de la Felicidad'],
+  '03-21': ['Día Internacional de la Eliminación de la Discriminación Racial', 'Día Internacional de los Bosques', 'Día Mundial de la Poesía', 'Día Mundial del Síndrome de Down'],
+  '03-22': ['Día Mundial del Agua'], '03-23': ['Día Meteorológico Mundial'], '03-24': ['Día Mundial de la Tuberculosis'],
+  '03-25': ['Día Internacional de Recuerdo de las Víctimas de la Esclavitud y la Trata Transatlántica'], '04-02': ['Día Mundial de Concienciación sobre el Autismo'],
+  '04-06': ['Día Internacional del Deporte para el Desarrollo y la Paz'], '04-07': ['Día Mundial de la Salud'],
+  '04-09': ['Día Nacional de la Memoria y Solidaridad con las Víctimas del Conflicto (Colombia)'], '04-12': ['Día Internacional de los Vuelos Espaciales Tripulados'],
+  '04-22': ['Día Internacional de la Madre Tierra'], '04-23': ['Día Internacional del Libro', 'Día del Idioma'], '04-25': ['Día Mundial del Paludismo'],
+  '04-26': ['Día Mundial de la Propiedad Intelectual'], '04-28': ['Día Mundial de la Seguridad y la Salud en el Trabajo'], '04-30': ['Día Internacional del Jazz'],
+  '05-01': ['Día Internacional del Trabajo'], '05-03': ['Día Mundial de la Libertad de Prensa'], '05-15': ['Día Internacional de las Familias', 'Día del Maestro (Colombia)'],
+  '05-17': ['Día Mundial de las Telecomunicaciones y de la Sociedad de la Información'], '05-18': ['Día Internacional de los Museos'], '05-20': ['Día Mundial de las Abejas'],
+  '05-21': ['Día de la Afrocolombianidad', 'Día Mundial de la Diversidad Cultural para el Diálogo y el Desarrollo'], '05-22': ['Día Internacional de la Diversidad Biológica'],
+  '05-31': ['Día Mundial Sin Tabaco'], '06-01': ['Día Mundial de las Madres y los Padres'], '06-03': ['Día Mundial de la Bicicleta'], '06-05': ['Día Mundial del Medio Ambiente'],
+  '06-08': ['Día Mundial de los Océanos'], '06-12': ['Día Mundial contra el Trabajo Infantil'], '06-14': ['Día Mundial del Donante de Sangre'],
+  '06-20': ['Día Mundial de los Refugiados'], '06-21': ['Día Internacional del Yoga', 'Día de la Música'],
+  '06-26': ['Día Internacional contra el Uso Indebido y el Tráfico Ilícito de Drogas', 'Día Internacional en Apoyo de las Víctimas de la Tortura'],
+  '07-11': ['Día Mundial de la Población'], '07-18': ['Día Internacional de Nelson Mandela'], '07-20': ['Día de la Independencia de Colombia'],
+  '07-30': ['Día Internacional de la Amistad', 'Día Mundial contra la Trata de Personas'], '08-07': ['Batalla de Boyacá (Colombia)'],
+  '08-09': ['Día Internacional de los Pueblos Indígenas'], '08-12': ['Día Internacional de la Juventud'], '08-19': ['Día Mundial de la Asistencia Humanitaria'],
+  '08-23': ['Día Internacional del Recuerdo de la Trata de Esclavos y de su Abolición'], '08-30': ['Día Internacional de las Víctimas de Desapariciones Forzadas'],
+  '09-08': ['Día Internacional de la Alfabetización'], '09-09': ['Día Nacional de los Derechos Humanos (Colombia)'], '09-15': ['Día Internacional de la Democracia'],
+  '09-16': ['Día Internacional de la Preservación de la Capa de Ozono'], '09-21': ['Día Internacional de la Paz'], '09-27': ['Día Mundial del Turismo'],
+  '09-29': ['Día Internacional de Concienciación sobre la Pérdida y el Desperdicio de Alimentos'], '10-01': ['Día Internacional de las Personas de Edad'],
+  '10-02': ['Día Internacional de la No Violencia'], '10-05': ['Día Mundial de los Docentes'], '10-10': ['Día Mundial de la Salud Mental'],
+  '10-11': ['Día Internacional de la Niña'], '10-12': ['Día de la Diversidad Étnica y Cultural (Colombia)'], '10-16': ['Día Mundial de la Alimentación'],
+  '10-17': ['Día Internacional para la Erradicación de la Pobreza'], '10-24': ['Día de las Naciones Unidas'], '10-31': ['Día Mundial de las Ciudades', 'Día de los niños (Halloween)'],
+  '11-02': ['Día Internacional para Poner Fin a la Impunidad de los Crímenes contra Periodistas'], '11-10': ['Día Mundial de la Ciencia para la Paz y el Desarrollo'],
+  '11-11': ['Independencia de Cartagena'], '11-14': ['Día Mundial de la Diabetes'], '11-16': ['Día Internacional para la Tolerancia'], '11-19': ['Día Mundial del Retrete (saneamiento)'],
+  '11-20': ['Día Mundial de la Infancia'], '11-25': ['Día Internacional de la Eliminación de la Violencia contra la Mujer'], '12-01': ['Día Mundial del Sida'],
+  '12-02': ['Día Internacional para la Abolición de la Esclavitud'], '12-03': ['Día Internacional de las Personas con Discapacidad'],
+  '12-05': ['Día Internacional de los Voluntarios', 'Día Mundial del Suelo'], '12-07': ['Noche de las Velitas (Colombia)', 'Día Internacional de la Aviación Civil'],
+  '12-09': ['Día Internacional contra la Corrupción'], '12-10': ['Día de los Derechos Humanos'], '12-11': ['Día Internacional de las Montañas'],
+  '12-18': ['Día Internacional del Migrante'], '12-20': ['Día Internacional de la Solidaridad Humana'], '12-24': ['Nochebuena'], '12-25': ['Navidad'], '12-31': ['Fin de año'],
+};
+// Fechas que cambian cada año en Colombia: n-ésimo día de la semana del mes (n = -1 → el último)
+const DIAS_MOVILES = [[3, 6, -1, 'Día del Niño (Colombia)'], [4, 0, 2, 'Día de la Madre'], [5, 0, 3, 'Día del Padre'], [8, 6, 3, 'Día del Amor y la Amistad (Colombia)']];
+function diasDe(d) {
+  const k = `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, out = [...(DIAS_FIJOS[k] || [])];
+  for (const [m, dow, n, nom] of DIAS_MOVILES) {
+    if (d.getMonth() !== m || d.getDay() !== dow) continue;
+    const sem = Math.ceil(d.getDate() / 7), ult = d.getDate() + 7 > new Date(d.getFullYear(), m + 1, 0).getDate();
+    if (n === sem || (n === -1 && ult)) out.unshift(nom);
+  }
+  return out;
+}
 let destacado = null;
 async function cargarDestacado() {
   const intentar = d => datos('feat-' + ymd(d), `https://api.wikimedia.org/feed/v1/wikipedia/es/featured/${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`, 180, j => {
@@ -1118,9 +1175,11 @@ async function cargarDestacado() {
 function pintarEfes() {
   const E = destacado?.efes || [], h = new Date();
   $('#efeFecha').textContent = `${h.getDate()} de ${h.toLocaleDateString('es-CO', { month: 'long' })}`;
-  $('#efes').innerHTML = E.length ? E.map(e => `<a class="efe" href="${esc(e.u || '#')}" target="_blank" rel="noopener">${e.th ? `<div class="img" style="background-image:${cssUrl(e.th)}"></div>` : ''}
+  const dd = diasDe(h);
+  $('#diasM').innerHTML = dd.length ? `<div class="dias-m"><div class="dm-t">Hoy se conmemora</div>${dd.map(n => `<a class="dm" href="https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(n.replace(/\s*\(.*?\)/g, ''))}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : '';
+  $('#efes').innerHTML = (E.length ? E.map(e => `<a class="efe" href="${esc(e.u || '#')}" target="_blank" rel="noopener">${e.th ? `<div class="img" style="background-image:${cssUrl(e.th)}"></div>` : ''}
       <div class="tx"><div class="y">${e.y} · hace ${h.getFullYear() - e.y} años</div><p>${esc(cap(e.t))}</p></div></a>`).join('')
-    : '<p class="err">Sin efemérides por ahora.</p>';
+    : '<p class="err">Sin efemérides por ahora.</p>');
 }
 function pintarFoto() {
   const i = destacado?.img; if (!i) return;
@@ -1153,7 +1212,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 17;
+const VER = 18;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1279,6 +1338,7 @@ bienvenida();
    ========================================================= */
 const LIGAS_DEP = [
   { id: 'hoy', n: 'Todas' },
+  { id: 'vivo', n: 'En vivo', sinTabla: true },
   { id: 'col.1', n: 'Liga BetPlay', g: 'Colombia' },
   { id: 'col.copa', n: 'Copa Colombia', g: 'Colombia' },
   { id: 'seleccion', n: 'Selección', g: 'Selección Colombia' },
@@ -1312,7 +1372,7 @@ async function cargarDeportes(forzar) {
     depDatos = j; guardarCacheDep();
   } catch {
     // Respaldo directo (solo la liga elegida y el mes actual/siguiente)
-    const ids = depLiga === 'hoy' ? LIGAS_DEP.filter(l => l.g).map(l => l.id) : [depLiga];
+    const ids = depLiga === 'hoy' || depLiga === 'vivo' ? LIGAS_DEP.filter(l => l.g).map(l => l.id) : [depLiga];
     const d = new Date(), m0 = d.getFullYear() * 100 + d.getMonth() + 1, m1 = d.getMonth() === 11 ? (d.getFullYear() + 1) * 100 + 1 : m0 + 1;
     const ligas = {};
     await Promise.allSettled(ids.flatMap(l => [m0, m1].map(async m => {
@@ -1370,14 +1430,16 @@ function grupoPorDia(lista, conLiga) {
 function partidosDe(l) { return ((depDatos && depDatos.ligas[l]) || []).map(p => ({ p, l })); }
 function pintarLigas() {
   $('#dLigas').innerHTML = LIGAS_DEP.map(l => {
-    const vivos = depDatos ? (l.id === 'hoy' ? LIGAS_DEP.filter(x => x.g).flatMap(x => partidosDe(x.id)) : partidosDe(l.id)).filter(x => x.p.st === 'in').length : 0;
+    const vivos = depDatos ? (l.id === 'hoy' || l.id === 'vivo' ? LIGAS_DEP.filter(x => x.g).flatMap(x => partidosDe(x.id)) : partidosDe(l.id)).filter(x => x.p.st === 'in').length : 0;
+    if (l.id === 'vivo') return `<button data-l="vivo" class="ch-vivo${depLiga === 'vivo' ? ' on' : ''}${vivos ? ' hay' : ''}"><i class="pv"></i>En vivo${vivos ? ` <b>${vivos}</b>` : ''}</button>`;
     return `<button data-l="${l.id}" class="${l.id === depLiga ? 'on' : ''}">${l.n}${vivos ? ' <i class="pv"></i>' : ''}</button>`;
   }).join('');
 }
 async function pintarDeportes() {
   pintarLigas(); try { pintarMiEq(); pintarResumen(); } catch {}
   const liga = LIGAS_DEP.find(l => l.id === depLiga);
-  $('#dAct').textContent = liga.g ? liga.g : 'Fútbol · todas las ligas';
+  $('#dAct').textContent = liga.id === 'vivo' ? 'Partidos que se están jugando ahora' : liga.g ? liga.g : 'Fútbol · todas las ligas';
+  $('#dVista').closest('.dep-top').hidden = liga.id === 'vivo';
   const sinTabla = liga.id === 'hoy' || liga.sinTabla;
   if (sinTabla && depVista === 'tabla') depVista = 'res';
   $$('#dVista button').forEach(b => { b.classList.toggle('on', b.dataset.v === depVista); b.hidden = b.dataset.v === 'tabla' && sinTabla; });
@@ -1399,6 +1461,21 @@ async function pintarDeportes() {
     return;
   }
   let lista;
+  if (liga.id === 'vivo') {
+    // Todos los partidos en vivo, agrupados por región y competición
+    const GRV = ['Colombia', 'Selección Colombia', 'Sudamérica', 'Europa'], REGV = { Colombia: 'col', 'Selección Colombia': 'sel', 'Sudamérica': 'sud', Europa: 'eur' };
+    const bloques = GRV.map(g => {
+      const ligas = LIGAS_DEP.filter(l => l.g === g).map(l => ({ l, ps: partidosDe(l.id).filter(x => x.p.st === 'in') })).filter(x => x.ps.length);
+      if (!ligas.length) return '';
+      return `<section class="reg reg-${REGV[g]}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(ligas.reduce((s, x) => s + x.ps.length, 0), 'en vivo', 'en vivo')}</small></div>
+        ${ligas.map(x => `<div class="lg-h">${esc(x.l.n)}</div>${x.ps.map(y => filaPartido(y.p)).join('')}`).join('')}</section>`;
+    }).join('');
+    if (bloques) { box.innerHTML = bloques + `<p class="dep-act">Se actualiza solo cada minuto · ${esc(horaCorta(depDatos.act || Date.now()))}</p>`; return; }
+    const prox = LIGAS_DEP.filter(l => l.g).flatMap(l => partidosDe(l.id)).filter(x => x.p.st === 'pre' && new Date(x.p.f) > ahora - 3 * 3600e3 && new Date(x.p.f) - ahora < 36 * 3600e3)
+      .sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 5);
+    box.innerHTML = `<p class="vacio">No hay partidos en vivo en este momento.</p>` + (prox.length ? `<div class="pt-dia">Lo próximo</div>${prox.map(x => filaPartido(x.p, x.l)).join('')}` : '');
+    return;
+  }
   if (liga.id === 'hoy') {
     // Todas: primero Colombia, luego Sudamérica y Europa
     const GR = ['Colombia', 'Selección Colombia', 'Sudamérica', 'Europa'];
@@ -1429,7 +1506,7 @@ $('#dLigas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.l === depLiga) return;
   depLiga = b.dataset.l; store.set('depLiga', depLiga);
   b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  if (depDatos && !depDatos.ligas[depLiga] && depLiga !== 'hoy') cargarDeportes(); else pintarDeportes();
+  if (depDatos && !depDatos.ligas[depLiga] && depLiga !== 'hoy' && depLiga !== 'vivo') cargarDeportes(); else pintarDeportes();
 });
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
 
@@ -1762,8 +1839,12 @@ document.addEventListener('click', e => { if (e.target.closest('[data-vimg]')) c
 document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; compartirTodo({ origen: 'versiculo_texto', texto: `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`, url: location.origin }); });
 
 /* ---------- Encabezado: "Hoy." y la hora llevan a la pestaña Hoy ---------- */
-['.top .marca', '#tHora'].forEach(q => { const el = $(q); if (!el) return; el.setAttribute('role', 'button'); el.tabIndex = 0; el.style.cursor = 'pointer';
-  el.onclick = () => irTab('p-hoy'); el.onkeydown = e => { if (e.key === 'Enter') irTab('p-hoy'); }; });
+// "Hoy." es el botón de inicio (como en cualquier app); la fecha y la hora abren "Tu día"
+const irInicio = () => { irTab('p-noticias'); reiniciarSeccion('p-noticias'); };
+const irTuDia = () => { metrica('tu_dia'); irTab('p-hoy'); };
+[['.top .marca', irInicio, 'Ir al inicio'], ['#tHora', irTuDia, 'Tu día: clima, efemérides y festivos']].forEach(([q, fn, lab]) => { const el = $(q); if (!el) return;
+  el.setAttribute('role', 'button'); el.setAttribute('aria-label', lab); el.title = lab; el.tabIndex = 0; el.style.cursor = 'pointer';
+  el.onclick = fn; el.onkeydown = e => { if (e.key === 'Enter') fn(); }; });
 
 /* ---------- Chips con más opciones: degradado en el borde y un empujoncito la primera vez ---------- */
 function marcarDesliza(el) {
@@ -1788,5 +1869,9 @@ if (tabActual === 'p-juegos') abrirJuegosTab();
 setInterval(cargarFinanzas, 60 * 60e3);
 setInterval(cargarClima, 30 * 60e3);
 setInterval(cargarNoticias, 15 * 60e3);
-(function refrescoDep() { const vivo = depDatos && Object.values(depDatos.ligas).some(l => l.some(p => p.st === 'in')); setTimeout(() => { cargarDeportes(true).finally(refrescoDep); }, vivo ? 90e3 : 10 * 60e3); })();
+(function refrescoDep() {
+  const t = Date.now(), ps = depDatos ? Object.values(depDatos.ligas).flat() : [];
+  const vivo = ps.some(p => p.st === 'in'), pronto = ps.some(p => p.st === 'pre' && Math.abs(new Date(p.f) - t) < 20 * 60e3);
+  setTimeout(() => { (document.hidden ? Promise.resolve() : cargarDeportes(true)).finally(refrescoDep); }, vivo || pronto ? 60e3 : 5 * 60e3);
+})();
 window.__appOk = true; try { sessionStorage.removeItem('portal:reparado'); } catch {}

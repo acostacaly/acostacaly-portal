@@ -590,9 +590,9 @@ const HERR_INFO = {
 const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'gmf', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
 function abrirMas() {
   abrirHoja('Más', c => {
-    c.innerHTML = GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t"${g === 'Bienestar' ? ' style="margin-top:2px"' : ''}>${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
+    c.innerHTML = `<button class="tu-dia" data-tudia><span class="td-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span><span><b>Tu día</b><small>Clima, efemérides, festivos y el resumen de hoy</small></span><i>›</i></button>` + GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t"${g === 'Bienestar' ? ' style="margin-top:2px"' : ''}>${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
       return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>${g === 'Tiempo' && typeof htmlVersiculo === 'function' ? htmlVersiculo() : ''}`).join('');
-    c.onclick = e => { const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
+    c.onclick = e => { if (e.target.closest('[data-tudia]')) { history.back(); setTimeout(() => irTab('p-hoy'), 60); return; } const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
   });
 }
 function abrirHerr(id) {
