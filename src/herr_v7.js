@@ -372,6 +372,7 @@ const SALUD = {
   corazon: { t: 'Frecuencia cardíaca', d: 'FC máxima y zonas de entreno', ic: '<path d="M3.5 12h4l2-5 3 10 2.5-6 1.5 1h4"/>' },
   energia: { t: 'Gasto de energía', d: 'Metabolismo basal y diario', ic: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>' },
   agua: { t: 'Hidratación', d: 'Agua diaria sugerida', ic: '<path d="M6 4h12l-1.5 15.5a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5z"/><path d="M6.6 10h10.8"/>' },
+  ciclo: { t: 'Ciclo menstrual', d: 'Tu periodo, días fértiles y próxima fecha', ic: '<path d="M12 3.5s-5 5.8-5 9.5a5 5 0 0 0 10 0c0-3.7-5-9.5-5-9.5z"/><path d="M9.8 14.2a2.4 2.4 0 0 0 2.2 1.6"/>' },
   embarazo: { t: 'Embarazo', d: 'Fecha probable de parto', ic: '<circle cx="12" cy="5.5" r="2"/><path d="M10 9h3.5a4 4 0 0 1 1.5 7.7V21h-5v-5l-1-1.5z"/>' },
 };
 function abrirSalud() {
@@ -552,6 +553,94 @@ CS.agua = el => {
     o.innerHTML = `<div class="res"><div class="big">${nf(ml / 1000, 1)}<small>litros al día</small></div><div class="vasos">${'<i></i>'.repeat(Math.min(16, Math.round(ml / 250)))}</div>
       <div class="det">Unos <b>${Math.round(ml / 250)} vasos</b> de 250 mL. Cerca del 20 % suele venir de la comida (frutas, sopas, verduras). La sed y una orina de color claro son buenas guías.</div></div>`;
   });
+};
+
+/* ---------- Ciclo menstrual: registro y predicción (todo queda en este dispositivo) ---------- */
+const ymdL = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+function cicloDatos() {
+  const c = Object.assign({ per: [], dc: 28, dr: 5 }, store.get('salud:ciclo', {}));
+  c.per = (c.per || []).filter(p => p && p.i).sort((a, b) => a.i.localeCompare(b.i));
+  return c;
+}
+function cicloCalc(c) {
+  const ini = c.per.map(p => deYmd(p.i));
+  // duración de los ciclos: diferencia entre inicios consecutivos (solo valores plausibles, últimos 6)
+  const largos = ini.slice(1).map((d, k) => diaN(d) - diaN(ini[k])).filter(n => n >= 15 && n <= 60).slice(-6);
+  const durs = c.per.filter(p => p.f).map(p => diaN(deYmd(p.f)) - diaN(deYmd(p.i)) + 1).filter(n => n >= 1 && n <= 15).slice(-6);
+  const prom = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const dc = largos.length ? Math.round(prom(largos)) : +c.dc || 28, dr = durs.length ? Math.round(prom(durs)) : +c.dr || 5;
+  const var_ = largos.length > 1 ? Math.max(...largos) - Math.min(...largos) : 0;
+  const ult = ini[ini.length - 1] || null, hoyD = hoy0();
+  let prox = ult ? addD(ult, dc) : null;
+  const atraso = prox ? diaN(hoyD) - diaN(prox) : 0;
+  if (prox && atraso > 0 && atraso < 60) prox = hoyD;   // ya debió llegar: se muestra el retraso
+  const ovu = prox ? addD(ult, dc - 14) : null;
+  return { dc, dr, var_, largos, ult, prox, atraso, ovu, fertIni: ovu ? addD(ovu, -5) : null, fertFin: ovu ? addD(ovu, 1) : null, diaCiclo: ult ? diaN(hoyD) - diaN(ult) + 1 : 0 };
+}
+function cicloTipoDia(d, c, k) {
+  const n = diaN(d);
+  for (const p of c.per) { const a = diaN(deYmd(p.i)), b = p.f ? diaN(deYmd(p.f)) : a + k.dr - 1; if (n >= a && n <= b) return 'cx-reg'; }
+  if (!k.ult) return '';
+  // predicciones para este ciclo y los dos siguientes
+  for (let j = 0; j < 3; j++) {
+    const ini = diaN(k.ult) + k.dc * (j + 1), ov = ini - 14;
+    if (n >= ini && n < ini + k.dr && n > diaN(hoy0()) - 1) return 'cx-pred';
+    if (n === ov) return 'cx-ovu';
+    if (n >= ov - 5 && n <= ov + 1) return 'cx-fert';
+  }
+  return '';
+}
+CS.ciclo = el => {
+  let mesVer = new Date(); mesVer.setDate(1);
+  const guardar = c => store.set('salud:ciclo', c);
+  const pinta = () => {
+    const c = cicloDatos(), k = cicloCalc(c), hoyD = hoy0(), hoyS = ymdL(hoyD);
+    const abierto = c.per.length && !c.per[c.per.length - 1].f && diaN(hoyD) - diaN(deYmd(c.per[c.per.length - 1].i)) < 15 ? c.per[c.per.length - 1] : null;
+    let res;
+    if (!k.ult) res = `<div class="res"><div class="det" style="margin:0">Registra el primer día de tu último periodo para empezar. Con dos o más registros, las fechas se ajustan a tu ciclo real.</div></div>`;
+    else {
+      const fase = abierto ? ['Menstruación', '#ff6b8b'] : k.diaCiclo <= k.dr ? ['Menstruación', '#ff6b8b'] : diaN(hoyD) >= diaN(k.fertIni) && diaN(hoyD) <= diaN(k.fertFin) ? (diaN(hoyD) === diaN(k.ovu) ? ['Ovulación estimada', '#b07cff'] : ['Días fértiles', '#4cc3ff']) : diaN(hoyD) < diaN(k.fertIni) ? ['Fase folicular', '#34e0b4'] : ['Fase lútea', '#ffc857'];
+      const faltan = diaN(k.prox) - diaN(hoyD);
+      res = `<div class="res ciclo-res"><div class="cr-top"><div><div class="big" style="color:#ff6b8b">${k.atraso > 0 ? `+${k.atraso}<small>días de retraso</small>` : faltan === 0 ? 'Hoy<small>debería llegar tu periodo</small>' : `${faltan}<small>${faltan === 1 ? 'día' : 'días'} para tu periodo</small>`}</div>
+        ${pill(fase[0], fase[1])}</div><div class="cr-dia"><b>Día ${k.diaCiclo}</b><small>de tu ciclo</small></div></div>
+        <div class="lf"><span>Próximo periodo (estimado)</span><span class="d">${cap(fCortaA(k.atraso > 0 ? addD(k.ult, k.dc) : k.prox))}</span></div>
+        <div class="lf"><span>Días fértiles</span><span class="d">${cap(fCorta(k.fertIni))} – ${cap(fCorta(k.fertFin))}</span></div>
+        <div class="lf"><span>Ovulación estimada</span><span class="d">${cap(fCortaA(k.ovu))}</span></div>
+        <div class="lf"><span>Tu ciclo promedio</span><span class="d">${k.dc} días · periodo de ${plural(k.dr, 'día')}</span></div>
+        ${k.atraso > 7 ? '<div class="det">Un retraso de más de una semana puede deberse a estrés, cambios de peso, ejercicio intenso o un embarazo. Si tienes dudas, una prueba de embarazo o tu médico te lo confirman.</div>' : ''}
+        ${k.dc < 21 || k.dc > 35 || k.var_ > 9 ? `<div class="det">${k.var_ > 9 ? `Tus ciclos varían ${k.var_} días entre sí, así que las fechas son menos precisas.` : `Un ciclo promedio de ${k.dc} días está fuera del rango habitual (21 a 35 días).`} Vale la pena comentarlo con tu médico o ginecólogo.</div>` : ''}</div>`;
+    }
+    // calendario del mes
+    const y = mesVer.getFullYear(), m = mesVer.getMonth(), d1 = new Date(y, m, 1), ndias = new Date(y, m + 1, 0).getDate(), off = (d1.getDay() + 6) % 7;
+    let cal = '';
+    for (let i = 0; i < off; i++) cal += '<i></i>';
+    for (let d = 1; d <= ndias; d++) { const f = new Date(y, m, d), t = cicloTipoDia(f, c, k); cal += `<span class="cd ${t}${ymdL(f) === hoyS ? ' hoy' : ''}">${d}</span>`; }
+    const hist = c.per.slice().reverse().slice(0, 12).map((p, i, arr) => {
+      const sig = arr[i - 1], largo = sig ? diaN(deYmd(sig.i)) - diaN(deYmd(p.i)) : null, dur = p.f ? diaN(deYmd(p.f)) - diaN(deYmd(p.i)) + 1 : null;
+      return `<div class="rg"><span class="f">${cap(fCortaA(deYmd(p.i)))}</span><span class="v">${dur ? plural(dur, 'día') : (p === abierto ? 'en curso' : '—')}${largo ? ` <small>· ciclo de ${largo} d</small>` : ''}</span><button data-del="${c.per.indexOf(p)}" aria-label="Borrar">×</button></div>`;
+    }).join('');
+    el.innerHTML = `<div class="ciclo-acc">${abierto ? `<button class="btn pri" id="ccFin">Mi periodo terminó hoy</button>` : `<button class="btn pri" id="ccHoy">Me llegó hoy</button>`}
+        <label class="cc-otra">o registrar otra fecha<input type="date" class="campo" id="ccFecha" max="${hoyS}"></label></div>
+      ${res}
+      <div class="res"><div class="cal-h"><button class="sec" id="ccAnt" aria-label="Mes anterior">‹</button><b>${cap(new Date(y, m, 1).toLocaleDateString('es-CO', { month: 'long' }))} ${y}</b><button class="sec" id="ccSig" aria-label="Mes siguiente">›</button></div>
+        <div class="cal-sem">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<b>${x}</b>`).join('')}</div><div class="cal-d">${cal}</div>
+        <div class="cal-ley"><span><i class="cx-reg"></i>Periodo</span><span><i class="cx-pred"></i>Periodo estimado</span><span><i class="cx-fert"></i>Fértil</span><span><i class="cx-ovu"></i>Ovulación</span></div></div>
+      ${!k.largos.length ? `<div class="res"><div class="fila"><label>Tu ciclo suele durar (días)<input class="campo mono" id="ccDc" inputmode="numeric" value="${c.dc}" style="width:90px"></label><label>Tu periodo dura (días)<input class="campo mono" id="ccDr" inputmode="numeric" value="${c.dr}" style="width:90px"></label></div><div class="leyenda-c">Se usa mientras no haya dos registros; después se calcula con tus fechas reales.</div></div>` : ''}
+      <div class="sec-t">Mis registros</div>${hist ? `<div class="reg">${hist}</div>` : '<div class="leyenda-c">Aún no hay registros.</div>'}
+      <div class="leyenda-c">Las fechas son estimaciones según tus ciclos anteriores (ovulación unos 14 días antes del siguiente periodo). <b>No sirven como método anticonceptivo</b>, y son menos confiables con ciclos irregulares, lactancia o anticonceptivos hormonales. Tus datos quedan solo en este dispositivo.</div>${nota}`;
+    const c2 = cicloDatos();
+    const agrega = iso => { if (!iso) return; if (c2.per.some(p => p.i === iso)) { toast('Esa fecha ya está registrada'); return; }
+      const cerca = c2.per.find(p => Math.abs(diaN(deYmd(p.i)) - diaN(deYmd(iso))) < 10); if (cerca) { toast('Ya hay un periodo registrado en esos días'); return; }
+      c2.per.push({ i: iso }); guardar(c2); toast('Periodo registrado'); pinta(); };
+    if ($('#ccHoy')) $('#ccHoy').onclick = () => agrega(hoyS);
+    if ($('#ccFin')) $('#ccFin').onclick = () => { const p = c2.per.find(x => x.i === abierto.i); p.f = hoyS; guardar(c2); toast('Listo, se guardó la duración'); pinta(); };
+    $('#ccFecha').onchange = e => agrega(e.target.value);
+    $('#ccAnt').onclick = () => { mesVer.setMonth(mesVer.getMonth() - 1); pinta(); };
+    $('#ccSig').onclick = () => { mesVer.setMonth(mesVer.getMonth() + 1); pinta(); };
+    ['ccDc', 'ccDr'].forEach(id => { const i = $('#' + id); if (i) i.onchange = () => { const v = Math.round(num(i.value)); if (v) { c2[id === 'ccDc' ? 'dc' : 'dr'] = Math.min(60, Math.max(id === 'ccDc' ? 15 : 1, v)); guardar(c2); pinta(); } }; });
+    el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { c2.per.splice(+b.dataset.del, 1); guardar(c2); pinta(); });
+  };
+  pinta();
 };
 CS.embarazo = el => {
   const fum = store.get('salud:fum', '');

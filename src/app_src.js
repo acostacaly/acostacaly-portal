@@ -1212,7 +1212,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 18;
+const VER = 19;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1336,26 +1336,42 @@ bienvenida();
 /* =========================================================
    DEPORTES — resultados, próximos partidos, tablas y noticias
    ========================================================= */
-const LIGAS_DEP = [
-  { id: 'hoy', n: 'Todas' },
-  { id: 'vivo', n: 'En vivo', sinTabla: true },
-  { id: 'col.1', n: 'Liga BetPlay', g: 'Colombia' },
-  { id: 'col.copa', n: 'Copa Colombia', g: 'Colombia' },
-  { id: 'seleccion', n: 'Selección', g: 'Selección Colombia' },
-  { id: 'conmebol.libertadores', n: 'Libertadores', g: 'Sudamérica' },
-  { id: 'conmebol.sudamericana', n: 'Sudamericana', g: 'Sudamérica' },
-  { id: 'uefa.champions', n: 'Champions', g: 'Europa' },
-  { id: 'eng.1', n: 'Premier', g: 'Europa' },
-  { id: 'esp.1', n: 'LaLiga', g: 'Europa' },
-  { id: 'ita.1', n: 'Serie A', g: 'Europa' },
-  { id: 'ger.1', n: 'Bundesliga', g: 'Europa' },
-];
-const nomLiga = id => (LIGAS_DEP.find(l => l.id === id) || {}).n || '';
+// Todas las competiciones que sigue el radar (id ESPN numérico → para leer el marcador global del día).
+// chip: aparece como botón propio en Deportes; el resto se ve en "Todas" y "En vivo".
+const COMPS = [
+  ['col.1', 'Liga BetPlay', 'Colombia', 650, 1], ['col.copa', 'Copa Colombia', 'Colombia', 8313, 1], ['col.superliga', 'Superliga', 'Colombia', 19112], ['col.2', 'Torneo BetPlay (Primera B)', 'Colombia', 3910],
+  ['seleccion', 'Selección', 'Selección Colombia', 0, 1],
+  ['conmebol.libertadores', 'Libertadores', 'Sudamérica', 783, 1], ['conmebol.sudamericana', 'Sudamericana', 'Sudamérica', 5454, 1], ['conmebol.recopa', 'Recopa', 'Sudamérica', 8333],
+  ['arg.1', 'Argentina', 'Sudamérica', 745, 1], ['arg.copa', 'Copa Argentina', 'Sudamérica', 8107], ['bra.1', 'Brasileirão', 'Sudamérica', 630, 1], ['bra.copa_do_brazil', 'Copa do Brasil', 'Sudamérica', 8306],
+  ['chi.1', 'Chile', 'Sudamérica', 640], ['uru.1', 'Uruguay', 'Sudamérica', 680], ['per.1', 'Perú', 'Sudamérica', 670], ['ecu.1', 'Ecuador', 'Sudamérica', 660],
+  ['par.1', 'Paraguay', 'Sudamérica', 3934], ['bol.1', 'Bolivia', 'Sudamérica', 620], ['ven.1', 'Venezuela', 'Sudamérica', 3949],
+  ['mex.1', 'Liga MX', 'Norteamérica', 760], ['usa.1', 'MLS', 'Norteamérica', 770], ['concacaf.champions', 'Concachampions', 'Norteamérica', 5699],
+  ['uefa.champions', 'Champions', 'Europa', 775, 1], ['uefa.europa', 'Europa League', 'Europa', 776], ['uefa.europa.conf', 'Conference League', 'Europa', 20296], ['uefa.nations', 'Nations League', 'Europa', 2395],
+  ['eng.1', 'Premier', 'Europa', 700, 1], ['eng.fa', 'FA Cup', 'Europa', 3918], ['eng.league_cup', 'Copa de la Liga (Inglaterra)', 'Europa', 3920],
+  ['esp.1', 'LaLiga', 'Europa', 740, 1], ['esp.copa_del_rey', 'Copa del Rey', 'Europa', 3951], ['esp.super_cup', 'Supercopa de España', 'Europa', 8102],
+  ['ita.1', 'Serie A', 'Europa', 730, 1], ['ita.coppa_italia', 'Copa Italia', 'Europa', 3956], ['ita.super_cup', 'Supercopa de Italia', 'Europa', 8103],
+  ['ger.1', 'Bundesliga', 'Europa', 720, 1], ['ger.dfb_pokal', 'Copa de Alemania', 'Europa', 3954], ['fra.1', 'Ligue 1', 'Europa', 710], ['por.1', 'Portugal', 'Europa', 715], ['ned.1', 'Países Bajos', 'Europa', 725],
+  ['fifa.cwc', 'Mundial de Clubes', 'Mundo', 5501], ['fifa.intercontinental_cup', 'Copa Intercontinental', 'Mundo', 22902],
+].map(([id, n, g, espn, chip]) => ({ id, n, g, espn, chip: !!chip }));
+// Competiciones donde se busca a la Selección Colombia
+const SEL_COMPS = { 606: 'Mundial', 787: 'Eliminatorias', 780: 'Copa América', 3922: 'Amistoso', 5694: 'Mundial Sub-20', 5697: 'Mundial Sub-17', 3924: 'Juegos Olímpicos',
+  795: 'Mundial Femenino', 3923: 'Amistoso femenino', 20865: 'Mundial Femenino Sub-17', 3925: 'Olímpicos femenino' };
+const SEL_SLUGS = { 'fifa.world': 606, 'fifa.worldq.conmebol': 787, 'conmebol.america': 780, 'fifa.friendly': 3922, 'fifa.world.u20': 5694, 'fifa.world.u17': 5697, 'fifa.friendly.w': 3923 };
+const LIGAS_DEP = [{ id: 'hoy', n: 'Todas' }, { id: 'vivo', n: 'En vivo', sinTabla: true }, ...COMPS.filter(c => c.chip).map(c => c.id === 'seleccion' ? { ...c, sinTabla: true } : c)];
+const GRUPOS_DEP = [['Colombia', 'col'], ['Selección Colombia', 'sel'], ['Sudamérica', 'sud'], ['Norteamérica', 'nor'], ['Europa', 'eur'], ['Mundo', 'mun']];
+const POR_ESPN = Object.fromEntries(COMPS.filter(c => c.espn).map(c => [c.espn, c.id]));
+const nomLiga = id => (COMPS.find(l => l.id === id) || {}).n || '';
 let depDatos = null, depLiga = 'hoy', depVista = 'prox', depTablas = {}, depNot = 'nac';
 if (!LIGAS_DEP.some(l => l.id === depLiga)) depLiga = 'hoy';
 
 const ESPN = 'https://site.api.espn.com/apis';
-// Compacta un partido de ESPN igual que deportes.php (respaldo si el servidor no responde)
+const PAIS = { Japan: 'Japón', Egypt: 'Egipto', Brazil: 'Brasil', Peru: 'Perú', Mexico: 'México', 'United States': 'Estados Unidos', USA: 'Estados Unidos', Canada: 'Canadá', Panama: 'Panamá', Haiti: 'Haití',
+  Spain: 'España', France: 'Francia', Germany: 'Alemania', Italy: 'Italia', England: 'Inglaterra', Netherlands: 'Países Bajos', Belgium: 'Bélgica', Croatia: 'Croacia', Switzerland: 'Suiza', Poland: 'Polonia',
+  Sweden: 'Suecia', Norway: 'Noruega', Denmark: 'Dinamarca', Scotland: 'Escocia', Wales: 'Gales', Ireland: 'Irlanda', Ukraine: 'Ucrania', Turkey: 'Turquía', Greece: 'Grecia', Morocco: 'Marruecos',
+  Cameroon: 'Camerún', 'Ivory Coast': 'Costa de Marfil', Tunisia: 'Túnez', Algeria: 'Argelia', 'South Africa': 'Sudáfrica', Mali: 'Malí', 'South Korea': 'Corea del Sur', 'Korea Republic': 'Corea del Sur',
+  'North Korea': 'Corea del Norte', 'New Zealand': 'Nueva Zelanda', 'Saudi Arabia': 'Arabia Saudita', Qatar: 'Catar', Iran: 'Irán', Iraq: 'Irak', 'United Arab Emirates': 'Emiratos Árabes', Uzbekistan: 'Uzbekistán' };
+const pais = n => { let suf = ''; const m = /\s+(?:U-?|Sub-?)(\d{2})$/i.exec(n || ''); if (m) { suf = ' Sub-' + m[1]; n = n.slice(0, -m[0].length).trim(); } n = String(n).replace(/\s+(Women|W)$/i, ''); return (PAIS[n] || n) + suf; };
+// Compacta un partido de ESPN
 function compactaPartido(e) {
   const c = (e.competitions || [])[0] || {}; let loc = null, vis = null;
   const eq = k => ({ n: k.team.shortDisplayName || k.team.displayName, full: k.team.displayName, ab: k.team.abbreviation, logo: k.team.logo || '', g: k.score === undefined || k.score === '' ? null : k.score, win: !!k.winner });
@@ -1364,62 +1380,74 @@ function compactaPartido(e) {
   const ty = (e.status || {}).type || {};
   return { id: e.id, f: e.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: (e.status || {}).displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '' };
 }
-// Competiciones donde se busca a la Selección Colombia (igual que deportes.php)
-const SEL_COMPS = { 'fifa.world': 'Mundial', 'fifa.worldq.conmebol': 'Eliminatorias', 'conmebol.america': 'Copa América', 'fifa.friendly': 'Amistoso', 'fifa.world.u20': 'Mundial Sub-20', 'fifa.world.u17': 'Mundial Sub-17',
-  'fifa.olympics': 'Juegos Olímpicos', 'fifa.wwc': 'Mundial Femenino', 'fifa.friendly.w': 'Amistoso femenino', 'fifa.wworld.u17': 'Mundial Femenino Sub-17', 'fifa.w.olympics': 'Olímpicos femenino' };
-// Directo desde el celular a ESPN: solo los partidos de hoy (pocas consultas y pequeñas). Se usa si el servidor
-// no tiene datos frescos; así los marcadores en vivo no dependen del servidor.
-async function deportesDirecto(conMes) {
-  const d = new Date(), hoyD = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`, mes = hoyD.slice(0, 6);
-  const ligas = {}, sel = {};
-  const pedidos = [...LIGAS_DEP.filter(l => l.g && l.id !== 'seleccion').map(l => l.id), ...Object.keys(SEL_COMPS)].flatMap(l => (conMes && !SEL_COMPS[l] ? [hoyD, mes] : [hoyD]).map(f => [l, f]));
-  let ok = 0;
-  await Promise.allSettled(pedidos.map(async ([l, f]) => {
-    const j = await getJSON(`${ESPN}/site/v2/sports/soccer/${l}/scoreboard?dates=${f}`, 12000); ok++;
-    for (const p of (j.events || []).map(compactaPartido).filter(Boolean)) {
-      if (SEL_COMPS[l]) { if (/colombia/i.test(p.loc.full + p.vis.full)) sel[p.id] = { ...p, comp: SEL_COMPS[l] }; }
-      else (ligas[l] = ligas[l] || {})[p.id] = p;
-    }
-  }));
-  if (!ok) return null;
-  const out = {}; for (const l in ligas) out[l] = Object.values(ligas[l]); out.seleccion = Object.values(sel);
+// Reparte los eventos de ESPN en nuestras competiciones (y detecta a la Selección)
+function reparte(eventos, ligaFija) {
+  const out = {};
+  for (const e of eventos || []) {
+    const lid = +((/~l:(\d+)/.exec(e.uid || '') || [])[1] || 0), p = compactaPartido(e); if (!p) continue;
+    const sel = SEL_COMPS[lid] || (ligaFija && SEL_COMPS[SEL_SLUGS[ligaFija]]);
+    if (sel) { if (!/colombia/i.test(p.loc.full + p.vis.full)) continue; for (const k of ['loc', 'vis']) p[k] = { ...p[k], n: pais(p[k].n), full: pais(p[k].full) }; (out.seleccion = out.seleccion || []).push({ ...p, comp: sel }); continue; }
+    const id = POR_ESPN[lid] || ligaFija; if (!id) continue;
+    (out[id] = out[id] || []).push(p);
+  }
   return out;
 }
-function mezclaDep(base, nuevos) {
-  const ligas = { ...((base && base.ligas) || {}) };
-  for (const l in nuevos) { const m = new Map((ligas[l] || []).map(p => [p.id, p])); nuevos[l].forEach(p => m.set(p.id, p)); ligas[l] = [...m.values()].sort((a, b) => a.f.localeCompare(b.f)); }
-  return ligas;
+const ymdE = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+const diaMas = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymdE(d); };
+// Capas de datos (todas se piden directo a ESPN desde el celular; el servidor quedó fuera porque ESPN lo bloqueó):
+//  · dia:    ayer, hoy y mañana de TODAS las ligas (3 consultas) → marcadores y "en vivo", cada 1–5 min
+//  · semana: 6 días atrás y 8 adelante (12 consultas) → "Todas", cada 30 min
+//  · mes:    calendario completo de la liga elegida (2 consultas), cada 30 min
+const depCapas = store.get('depCapas2', { dia: null, semana: null, mes: {} });
+async function capaTodas(dias) {
+  const res = await Promise.allSettled(dias.map(d => getJSON(`${ESPN}/site/v2/sports/soccer/all/scoreboard?dates=${d}&limit=500`, 15000)));
+  const ok = res.filter(r => r.status === 'fulfilled'); if (!ok.length) return null;
+  return reparte(ok.flatMap(r => r.value.events || []));
 }
+async function capaMes(l) {
+  const d = new Date(), m0 = ymdE(d).slice(0, 6); d.setDate(1); d.setMonth(d.getMonth() + 1); const m1 = ymdE(d).slice(0, 6);
+  const meses = new Date().getDate() < 12 ? (() => { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - 1); return [ymdE(x).slice(0, 6), m0, m1]; })() : [m0, m1];
+  const slugs = l === 'seleccion' ? Object.keys(SEL_SLUGS) : [l];
+  const res = await Promise.allSettled(slugs.flatMap(sl => meses.map(m => getJSON(`${ESPN}/site/v2/sports/soccer/${sl}/scoreboard?dates=${m}&limit=300`, 15000).then(j => reparte(j.events, sl)))));
+  const ok = res.filter(r => r.status === 'fulfilled'); if (!ok.length) return null;
+  return ok.flatMap(r => r.value[l] || []);
+}
+// Un partido que ESPN dejó "en vivo" hace más de 4 horas ya terminó: no se muestra como en vivo
+function sano(p) { return p.st === 'in' && Date.now() - new Date(p.f) > 4 * 3600e3 ? { ...p, st: 'post', det: 'Final', viejo: true } : p; }
+function armaDep() {
+  const m = {};
+  const pon = (l, ps) => { m[l] = m[l] || new Map(); (ps || []).forEach(p => m[l].set(p.id, p)); };
+  for (const l in depCapas.mes) pon(l, depCapas.mes[l].ps);
+  for (const capa of [depCapas.semana, depCapas.dia]) if (capa) for (const l in capa.ligas) pon(l, capa.ligas[l]);
+  const ligas = {}; for (const l in m) ligas[l] = [...m[l].values()].map(sano).sort((a, b) => a.f.localeCompare(b.f));
+  depDatos = { ligas, act: new Date((depCapas.dia || {}).t || Date.now()).toISOString() };
+}
+let depCargando = null;
 async function cargarDeportes(forzar) {
-  let j = null;
-  try { if (location.protocol.startsWith('http')) { j = await getJSON('deportes.php?partidos=1' + (forzar ? '&_=' + Date.now() : ''), 20000); if (!j.ligas) j = null; } } catch {}
-  if (j) { depDatos = j; guardarCacheDep(); }
-  if (!depDatos) { const c = store.get('cacheDep', null); if (c && c.ligas) depDatos = c; }
-  // ¿Los datos del servidor están viejos (más de 5 min) o no hay? Se completan los de hoy directo desde ESPN.
-  const viejo = !j || Date.now() - new Date(j.act || 0) > 5 * 60e3;
-  if (viejo) {
-    try {
-      const nuevos = await deportesDirecto(!j && !depDatos);
-      if (nuevos) { depDatos = { ...(depDatos || {}), ligas: mezclaDep(depDatos, nuevos), act: new Date().toISOString(), directo: true }; guardarCacheDep(); }
-    } catch {}
-  }
-  if (!depDatos) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
-  pintarDeportes();
+  if (depCargando) return depCargando;
+  depCargando = (async () => {
+    const t = Date.now(), tareas = [];
+    if (forzar || !depCapas.dia || t - depCapas.dia.t > 60e3)
+      tareas.push(capaTodas([diaMas(-1), diaMas(0), diaMas(1)]).then(l => { if (l) depCapas.dia = { t: Date.now(), ligas: l }; }));
+    if (!depCapas.semana || t - depCapas.semana.t > 30 * 60e3)
+      tareas.push(capaTodas([-6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8].map(diaMas)).then(l => { if (l) depCapas.semana = { t: Date.now(), ligas: l }; }));
+    const l = depLiga; if (COMPS.some(c => c.id === l) && (!depCapas.mes[l] || t - depCapas.mes[l].t > 30 * 60e3))
+      tareas.push(capaMes(l).then(ps => { if (ps) depCapas.mes[l] = { t: Date.now(), ps }; }));
+    await Promise.allSettled(tareas);
+    for (const k in depCapas.mes) if (t - depCapas.mes[k].t > 6 * 3600e3) delete depCapas.mes[k];
+    try { store.set('depCapas2', depCapas); } catch { depCapas.mes = {}; try { store.set('depCapas2', depCapas); } catch {} }
+    armaDep();
+    if (!Object.keys(depDatos.ligas).length) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
+    pintarDeportes();
+  })().finally(() => { depCargando = null; });
+  return depCargando;
 }
-function guardarCacheDep() {
-  if (!depDatos) return; const a = Date.now() - 6 * 864e5, b = Date.now() + 14 * 864e5, ligas = {};
-  for (const l in depDatos.ligas) ligas[l] = depDatos.ligas[l].filter(p => { const t = new Date(p.f).getTime(); return t > a && t < b; });
-  store.set('cacheDep', { act: depDatos.act, ligas });
-}
+function guardarCacheDep() {}
 async function cargarTabla(l) {
-  if (depTablas[l] && Date.now() - depTablas[l].t < 15 * 60e3) return depTablas[l].d;
-  let d = null;
-  try { if (!location.protocol.startsWith('http')) throw 0; d = await getJSON('deportes.php?tabla=' + encodeURIComponent(l), 15000); if (!d.grupos) throw 0; }
-  catch {
-    const j = await getJSON(`${ESPN}/v2/sports/soccer/${l}/standings`, 12000);
-    const hijos = j.children || [{ name: j.name, standings: j.standings }];
-    d = { grupos: hijos.map(g => ({ n: g.name, filas: ((g.standings || {}).entries || []).map(en => { const s = {}; (en.stats || []).forEach(x => s[x.name] = x.displayValue); return { pos: +s.rank || 0, n: en.team.shortDisplayName || en.team.displayName, logo: ((en.team.logos || [])[0] || {}).href || '', pj: s.gamesPlayed, g: s.wins, e: s.ties, p: s.losses, dg: s.pointDifferential, pts: s.points, nota: (en.note || {}).description || '', color: (en.note || {}).color || '' }; }).sort((a, b) => (a.pos || 99) - (b.pos || 99)) })).filter(g => g.filas.length) };
-  }
+  if (depTablas[l] && Date.now() - depTablas[l].t < 10 * 60e3) return depTablas[l].d;
+  const j = await getJSON(`${ESPN}/v2/sports/soccer/${l}/standings`, 12000);
+  const hijos = j.children || [{ name: j.name, standings: j.standings }];
+  const d = { grupos: hijos.map(g => ({ n: g.name, filas: ((g.standings || {}).entries || []).map(en => { const s = {}; (en.stats || []).forEach(x => s[x.name] = x.displayValue); return { pos: +s.rank || 0, n: en.team.shortDisplayName || en.team.displayName, logo: ((en.team.logos || [])[0] || {}).href || '', pj: s.gamesPlayed, g: s.wins, e: s.ties, p: s.losses, dg: s.pointDifferential, pts: s.points, nota: (en.note || {}).description || '', color: (en.note || {}).color || '' }; }).sort((a, b) => (a.pos || 99) - (b.pos || 99)) })).filter(g => g.filas.length) };
   depTablas[l] = { t: Date.now(), d };
   return d;
 }
@@ -1451,7 +1479,7 @@ function grupoPorDia(lista, conLiga) {
 function partidosDe(l) { return ((depDatos && depDatos.ligas[l]) || []).map(p => ({ p, l })); }
 function pintarLigas() {
   $('#dLigas').innerHTML = LIGAS_DEP.map(l => {
-    const vivos = depDatos ? (l.id === 'hoy' || l.id === 'vivo' ? LIGAS_DEP.filter(x => x.g).flatMap(x => partidosDe(x.id)) : partidosDe(l.id)).filter(x => x.p.st === 'in').length : 0;
+    const vivos = depDatos ? (l.id === 'hoy' || l.id === 'vivo' ? COMPS.flatMap(x => partidosDe(x.id)) : partidosDe(l.id)).filter(x => x.p.st === 'in').length : 0;
     if (l.id === 'vivo') return `<button data-l="vivo" class="ch-vivo${depLiga === 'vivo' ? ' on' : ''}${vivos ? ' hay' : ''}"><i class="pv"></i>En vivo${vivos ? ` <b>${vivos}</b>` : ''}</button>`;
     return `<button data-l="${l.id}" class="${l.id === depLiga ? 'on' : ''}">${l.n}${vivos ? ' <i class="pv"></i>' : ''}</button>`;
   }).join('');
@@ -1484,31 +1512,28 @@ async function pintarDeportes() {
   let lista;
   if (liga.id === 'vivo') {
     // Todos los partidos en vivo, agrupados por región y competición
-    const GRV = ['Colombia', 'Selección Colombia', 'Sudamérica', 'Europa'], REGV = { Colombia: 'col', 'Selección Colombia': 'sel', 'Sudamérica': 'sud', Europa: 'eur' };
-    const bloques = GRV.map(g => {
-      const ligas = LIGAS_DEP.filter(l => l.g === g).map(l => ({ l, ps: partidosDe(l.id).filter(x => x.p.st === 'in') })).filter(x => x.ps.length);
+    const bloques = GRUPOS_DEP.map(([g, rc]) => {
+      const ligas = COMPS.filter(l => l.g === g).map(l => ({ l, ps: partidosDe(l.id).filter(x => x.p.st === 'in') })).filter(x => x.ps.length);
       if (!ligas.length) return '';
-      return `<section class="reg reg-${REGV[g]}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(ligas.reduce((s, x) => s + x.ps.length, 0), 'en vivo', 'en vivo')}</small></div>
+      return `<section class="reg reg-${rc}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(ligas.reduce((s, x) => s + x.ps.length, 0), 'en vivo', 'en vivo')}</small></div>
         ${ligas.map(x => `<div class="lg-h">${esc(x.l.n)}</div>${x.ps.map(y => filaPartido(y.p)).join('')}`).join('')}</section>`;
     }).join('');
     if (bloques) { box.innerHTML = bloques + `<p class="dep-act">Se actualiza solo cada minuto · ${esc(horaCorta(depDatos.act || Date.now()))}</p>`; return; }
-    const prox = LIGAS_DEP.filter(l => l.g).flatMap(l => partidosDe(l.id)).filter(x => x.p.st === 'pre' && new Date(x.p.f) > ahora - 3 * 3600e3 && new Date(x.p.f) - ahora < 36 * 3600e3)
+    const prox = COMPS.flatMap(l => partidosDe(l.id)).filter(x => x.p.st === 'pre' && new Date(x.p.f) > ahora - 3 * 3600e3 && new Date(x.p.f) - ahora < 36 * 3600e3)
       .sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 5);
     box.innerHTML = `<p class="vacio">No hay partidos en vivo en este momento.</p>` + (prox.length ? `<div class="pt-dia">Lo próximo</div>${prox.map(x => filaPartido(x.p, x.l)).join('')}` : '');
     return;
   }
   if (liga.id === 'hoy') {
     // Todas: primero Colombia, luego Sudamérica y Europa
-    const GR = ['Colombia', 'Selección Colombia', 'Sudamérica', 'Europa'];
     const filtra = (todos, lejos) => depVista === 'res'   // la Selección juega poco: se muestra lo de más días atrás y adelante
       ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < (lejos ? 10 : 4) * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 10)
       : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < (lejos ? 45 : 8) * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 10);
-    const REG = { Colombia: 'col', 'Selección Colombia': 'sel', 'Sudamérica': 'sud', Europa: 'eur' };
-    const bloques = GR.map(g => {
-      const ligas = LIGAS_DEP.filter(l => l.g === g).map(l => ({ l, ps: filtra(partidosDe(l.id), l.id === 'seleccion') })).filter(x => x.ps.length);
+    const bloques = GRUPOS_DEP.map(([g, rc]) => {
+      const ligas = COMPS.filter(l => l.g === g).map(l => ({ l, ps: filtra(partidosDe(l.id), l.id === 'seleccion') })).filter(x => x.ps.length);
       if (!ligas.length) return '';
       const n = ligas.reduce((s, x) => s + x.ps.length, 0);
-      return `<section class="reg reg-${REG[g]}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(n, 'partido')}</small></div>
+      return `<section class="reg reg-${rc}"><div class="reg-h"><span class="reg-band"></span><b>${g}</b><small>${plural(n, 'partido')}</small></div>
         ${ligas.map(x => x.l.id === 'seleccion' ? [...new Set(x.ps.map(y => y.p.comp))].map(cp => `<div class="lg-h">${esc(cp)}</div>${grupoPorDia(x.ps.filter(y => y.p.comp === cp).map(y => ({ ...y, p: { ...y.p, comp: '' } })))}`).join('') : `<div class="lg-h">${esc(x.l.n)}</div>${grupoPorDia(x.ps)}`).join('')}</section>`;
     }).join('');
     box.innerHTML = bloques || `<p class="vacio">${depVista === 'res' ? 'No hay resultados de los últimos días en estas ligas.' : 'No hay partidos programados en los próximos días.'}</p>`;
@@ -1527,7 +1552,7 @@ $('#dLigas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.dataset.l === depLiga) return;
   depLiga = b.dataset.l; store.set('depLiga', depLiga);
   b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-  if (depDatos && !depDatos.ligas[depLiga] && depLiga !== 'hoy' && depLiga !== 'vivo') cargarDeportes(); else pintarDeportes();
+  pintarDeportes(); if (COMPS.some(c => c.id === depLiga) && (!depCapas.mes[depLiga] || Date.now() - depCapas.mes[depLiga].t > 30 * 60e3)) cargarDeportes();
 });
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
 
@@ -1645,7 +1670,7 @@ function partidosEquipo(n) {
 function equiposDisponibles() {
   if (!depDatos) return [];
   const m = new Map();
-  for (const l of LIGAS_DEP.filter(x => x.g)) for (const p of (depDatos.ligas[l.id] || [])) for (const t of [p.loc, p.vis]) if (!m.has(t.full)) m.set(t.full, { n: t.full, c: t.n, logo: t.logo, g: l.g, liga: l.n });
+  for (const l of COMPS) for (const p of (depDatos.ligas[l.id] || [])) for (const t of [p.loc, p.vis]) if (!m.has(t.full)) m.set(t.full, { n: t.full, c: t.n, logo: t.logo, g: l.g, liga: l.n });
   const ord = { Colombia: 0, 'Sudamérica': 1, Europa: 2 };
   return [...m.values()].sort((a, b) => ord[a.g] - ord[b.g] || a.n.localeCompare(b.n, 'es'));
 }
@@ -1883,7 +1908,7 @@ new MutationObserver(() => $$('.cats').forEach(marcarDesliza)).observe($('#bloqu
 $$('.cats').forEach(marcarDesliza);
 
 { const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 7 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
-{ const cd = store.get('cacheDep', null); if (cd && cd.ligas) { depDatos = cd; pintarDeportes(); } }
+try { armaDep(); if (Object.keys(depDatos.ligas).length) pintarDeportes(); else depDatos = null; } catch { depDatos = null; }
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
 cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial(); cargarVersiculo();
 if (tabActual === 'p-juegos') abrirJuegosTab();
