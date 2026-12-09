@@ -375,13 +375,59 @@ const SALUD = {
   ciclo: { t: 'Ciclo menstrual', d: 'Tu periodo, días fértiles y próxima fecha', ic: '<path d="M12 3.5s-5 5.8-5 9.5a5 5 0 0 0 10 0c0-3.7-5-9.5-5-9.5z"/><path d="M9.8 14.2a2.4 2.4 0 0 0 2.2 1.6"/>' },
   embarazo: { t: 'Embarazo', d: 'Fecha probable de parto', ic: '<circle cx="12" cy="5.5" r="2"/><path d="M10 9h3.5a4 4 0 0 1 1.5 7.7V21h-5v-5l-1-1.5z"/>' },
 };
+
+// Consejos de salud que rotan en la portada de Salud (datos de OMS, OPS, AHA, ADA y MinSalud de Colombia).
+// Algunos invitan a usar la calculadora relacionada.
+const TIPS_SALUD = [
+  ['La presión arterial ideal en adultos es menor de 120/80 mmHg. Desde 130/80 ya se considera elevada.', 'AHA', 'presion'],
+  ['Mídete la presión al menos una vez al año si eres adulto; cada 3 a 6 meses si ya te dijeron que está alta.', 'OPS', 'presion'],
+  ['En ayunas, una glucosa normal está por debajo de 100 mg/dL. Entre 100 y 125 es prediabetes.', 'ADA', 'glucosa'],
+  ['Desde los 35 años (o antes si tienes sobrepeso) conviene medir la glucosa cada 3 años.', 'ADA', 'glucosa'],
+  ['El colesterol LDL ("malo") deseable es menor de 100 mg/dL; el HDL, mayor de 40 en hombres y de 50 en mujeres.', 'AHA', 'lipidos'],
+  ['Un perfil lipídico cada 4 a 6 años es lo recomendado para adultos sanos; más seguido si hay riesgo.', 'AHA', 'lipidos'],
+  ['Un IMC entre 18,5 y 24,9 se considera saludable, aunque no distingue músculo de grasa.', 'OMS', 'imc'],
+  ['Una cintura mayor de 90 cm en hombres o 80 cm en mujeres aumenta el riesgo cardiovascular (referencia latinoamericana).', 'MinSalud', 'imc'],
+  ['Los adultos necesitan entre 150 y 300 minutos de actividad física moderada a la semana.', 'OMS', 'corazon'],
+  ['Para calcular tus zonas de entrenamiento, la frecuencia cardíaca máxima estimada es 208 − 0,7 × tu edad.', 'Tanaka', 'corazon'],
+  ['En reposo, un corazón adulto late entre 60 y 100 veces por minuto. Los deportistas pueden estar por debajo de 60.', 'AHA', 'corazon'],
+  ['La sed y el color de la orina son buenas guías: amarillo claro suele indicar buena hidratación.', 'OMS', 'agua'],
+  ['Menos de 5 gramos de sal al día (una cucharadita) ayuda a prevenir la hipertensión.', 'OMS', 'presion'],
+  ['Menos del 10 % de las calorías diarias deberían venir de azúcares añadidos; idealmente menos del 5 %.', 'OMS', 'energia'],
+  ['Comer al menos 400 g de frutas y verduras al día (unas 5 porciones) reduce el riesgo de enfermedades crónicas.', 'OMS', null],
+  ['Los adultos necesitan de 7 a 9 horas de sueño. Dormir menos de 6 de forma habitual afecta el corazón y el ánimo.', 'AASM', 'reloj'],
+  ['La función renal se mide con la creatinina y la TFG. Si tienes diabetes o hipertensión, revísala cada año.', 'KDIGO', 'renal'],
+  ['La citología se recomienda desde los 25 años; la prueba de VPH, cada 5 años entre los 30 y 65.', 'MinSalud', null],
+  ['La mamografía se recomienda cada 2 años entre los 50 y 69 años.', 'MinSalud', null],
+  ['El tamizaje de cáncer de colon se recomienda desde los 50 años (prueba de sangre oculta en heces cada 2 años).', 'MinSalud', null],
+  ['Una consulta de control con medicina general cada año ayuda a detectar a tiempo hipertensión, diabetes y colesterol alto.', 'MinSalud', null],
+  ['La vacuna contra la influenza se recomienda cada año para mayores de 60, embarazadas y personas con enfermedades crónicas.', 'OPS', null],
+  ['Visita al odontólogo cada 6 meses y cambia tu cepillo de dientes cada 3 meses.', 'MinSalud', null],
+  ['Un ciclo menstrual normal dura entre 21 y 35 días, y el sangrado entre 2 y 7 días.', 'ACOG', 'ciclo'],
+  ['La hemoglobina A1c resume tu glucosa de los últimos 3 meses: menos de 5,7 % es normal.', 'ADA', 'glucosa'],
+  ['Durante el embarazo se recomiendan al menos 8 controles prenatales.', 'OMS', 'embarazo'],
+  ['El consumo de alcohol no tiene un nivel totalmente seguro; menos es mejor para la salud.', 'OMS', null],
+  ['Lavarse las manos con agua y jabón durante 20 segundos es de las medidas más efectivas contra infecciones.', 'OMS', null],
+];
+function tipsSalud(cont) {
+  let i = Math.floor(Math.random() * TIPS_SALUD.length), tm = null;
+  const pinta = () => {
+    const [t, f, calc] = TIPS_SALUD[i];
+    cont.innerHTML = `<div class="tip-s"><div class="tip-h"><span class="tip-ic">✚</span><b>¿Sabías que…?</b><span class="tip-n">${i + 1}/${TIPS_SALUD.length}</span><span class="tip-nav"><button data-d="-1" aria-label="Anterior">‹</button><button data-d="1" aria-label="Siguiente">›</button></span></div>
+      <p>${esc(t)}</p><div class="tip-pie"><small>Fuente: ${esc(f)}</small>${calc && SALUD[calc] ? `<button class="tip-ir" data-s="${calc}">${esc(SALUD[calc].t)} ›</button>` : calc === 'reloj' ? '<button class="tip-ir" data-r="1">Calcular a qué hora despertar ›</button>' : ''}</div></div>`;
+    cont.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { i = (i + +b.dataset.d + TIPS_SALUD.length) % TIPS_SALUD.length; pinta(); reinicia(); });
+    const ir = cont.querySelector('.tip-ir'); if (ir) ir.onclick = () => { metrica('salud_tip'); ir.dataset.r ? abrirReloj('sueno') : abrirCalcSalud(ir.dataset.s); };
+  };
+  const reinicia = () => { clearInterval(tm); tm = setInterval(() => { if (!document.body.contains(cont)) return clearInterval(tm); i = (i + 1) % TIPS_SALUD.length; pinta(); }, 9000); };
+  pinta(); reinicia();
+}
 function abrirSalud() {
   abrirHoja('Salud', c => {
-    c.innerHTML = `<div class="res perfil-s"><div class="lbl" style="margin-bottom:10px"><span>Tus datos</span><span class="faint" style="font-size:11px">quedan solo en este dispositivo</span></div>
+    c.innerHTML = `<div id="tipS"></div><div class="res perfil-s"><div class="lbl" style="margin-bottom:10px"><span>Tus datos</span><span class="faint" style="font-size:11px">quedan solo en este dispositivo</span></div>
       <div class="fila">${campoP('edad', 'Edad', 70)}${campoSexo()}${campoP('peso', 'Peso (kg)', 90)}${campoP('talla', 'Estatura (cm)', 100)}</div></div>
       <div class="lanz">${Object.entries(SALUD).map(([k, s]) => `<button class="lt" data-s="${k}" style="--c:${SC.ok}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${s.ic}</svg></span><b>${s.t}</b><small>${s.d}</small></button>`).join('')}</div>${nota}`;
     c.querySelectorAll('[data-p]').forEach(i => i.addEventListener('input', () => { perfil[i.dataset.p] = i.value; guardarPerfil(); }));
     c.querySelector('.lanz').onclick = e => { const b = e.target.closest('[data-s]'); if (b) abrirCalcSalud(b.dataset.s); };
+    tipsSalud(c.querySelector('#tipS'));
   });
 }
 function abrirCalcSalud(id) {
@@ -660,11 +706,158 @@ CS.embarazo = el => {
   });
 };
 
+
+/* =========================================================
+   RELOJ: alarmas, temporizador y cronómetro (v20)
+   Funciona con la app abierta. Las alarmas y el temporizador sobreviven a recargar la página.
+   ========================================================= */
+const RJ = { al: store.get('rj:alarmas', []), tm: store.get('rj:timer', null), cr: store.get('rj:crono', { ini: 0, acum: 0, vueltas: [] }), sonando: null, ultimoMin: '' };
+const rjGuardar = () => { store.set('rj:alarmas', RJ.al); store.set('rj:timer', RJ.tm); store.set('rj:crono', RJ.cr); };
+let rjAc = null, rjSon = null;
+function rjTono(on) {
+  try {
+    if (!on) { if (rjSon) clearInterval(rjSon); rjSon = null; return; }
+    rjAc = rjAc || new (window.AudioContext || window.webkitAudioContext)(); rjAc.resume();
+    let k = 0;
+    const toque = () => { const t0 = rjAc.currentTime, vol = Math.min(0.5, 0.12 + k * 0.03); k++;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => { const o = rjAc.createOscillator(), g = rjAc.createGain(); o.type = i % 2 ? 'triangle' : 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + i * 0.16); g.gain.exponentialRampToValueAtTime(vol, t0 + i * 0.16 + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.16 + 0.6);
+        o.connect(g).connect(rjAc.destination); o.start(t0 + i * 0.16); o.stop(t0 + i * 0.16 + 0.65); });
+      try { navigator.vibrate && navigator.vibrate([220, 120, 220]); } catch {} };
+    toque(); rjSon = setInterval(toque, 1600);
+  } catch {}
+}
+const rjFmt = (ms, cs) => { ms = Math.max(0, ms); const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60, c = Math.floor(ms / 10) % 100;
+  return (h ? h + ':' + pad(m) : pad(m)) + ':' + pad(s) + (cs ? '<small>.' + pad(c) + '</small>' : ''); };
+const DIAS_RJ = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+// Pantalla de alarma / fin de temporizador
+function rjSonar(tit, sub, pos) {
+  if (RJ.sonando) return;
+  rjTono(true);
+  const d = new Date(), cl = (typeof cacheClima !== 'undefined' && cacheClima) ? cacheClima : null;
+  const ov = document.createElement('div'); ov.className = 'rj-ov';
+  ov.innerHTML = `<div class="rj-anillos"><i></i><i></i><i></i></div><div class="rj-ov-c"><div class="rj-ov-h">${pad(d.getHours() % 12 || 12)}:${pad(d.getMinutes())}<small>${d.getHours() < 12 ? 'am' : 'pm'}</small></div>
+    <b>${esc(tit)}</b><span>${esc(sub || '')}</span>
+    <div class="rj-ov-acc">${pos ? '<button class="sec" id="rjPos">Posponer 5 min</button>' : ''}<button class="btn pri" id="rjOk">Detener</button></div></div>`;
+  document.body.appendChild(ov); RJ.sonando = ov;
+  try { if ('Notification' in window && Notification.permission === 'granted' && document.hidden) new Notification(tit, { body: sub || '', icon: 'icon-192.png', tag: 'hoy-reloj' }); } catch {}
+  const fin = () => { rjTono(false); ov.remove(); RJ.sonando = null; };
+  ov.querySelector('#rjOk').onclick = fin;
+  if (pos) ov.querySelector('#rjPos').onclick = () => { const t = new Date(Date.now() + 5 * 6e4); RJ.al.push({ id: Date.now(), h: t.getHours(), m: t.getMinutes(), et: (pos.et || 'Alarma') + ' (pospuesta)', dias: [], on: true, una: true }); rjGuardar(); fin(); toast('Suena otra vez en 5 minutos'); };
+}
+// Revisión cada segundo (alarmas y temporizador)
+setInterval(() => {
+  const d = new Date(), k = `${d.toDateString()} ${d.getHours()}:${d.getMinutes()}`;
+  if (RJ.tm && RJ.tm.fin && !RJ.tm.pausa && Date.now() >= RJ.tm.fin) { RJ.tm = null; rjGuardar(); rjSonar('Se acabó el tiempo', 'Temporizador'); }
+  if (k !== RJ.ultimoMin) {
+    RJ.ultimoMin = k;
+    for (const a of RJ.al) if (a.on && a.h === d.getHours() && a.m === d.getMinutes() && (!a.dias.length || a.dias.includes(d.getDay()))) {
+      if (a.una) a.on = false; rjGuardar(); rjSonar(a.et || 'Alarma', saludoAlarma(), a); break;
+    }
+  }
+}, 1000);
+function saludoAlarma() {
+  const h = new Date().getHours(), s = h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches';
+  try { const t = document.querySelector('#tClima')?.textContent?.trim(); return t ? `${s} · ${t}` : s; } catch { return s; }
+}
+function rjProxima() {
+  const now = new Date(); let mejor = null;
+  for (const a of RJ.al) if (a.on) for (let i = 0; i < 8; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, a.h, a.m);
+    if (d <= now || (a.dias.length && !a.dias.includes(d.getDay()))) continue;
+    if (!mejor || d < mejor.d) mejor = { d, a }; break;
+  }
+  return mejor;
+}
+// Atajos del reloj en "Tu día" y aviso de la próxima alarma
+(function () {
+  const c = document.getElementById('hReloj'); if (!c) return;
+  c.querySelectorAll('[data-r]').forEach(b => b.onclick = () => abrirReloj(b.dataset.r));
+  const prox = () => { const el = document.getElementById('hRjProx'); if (!el) return; const p = rjProxima(), t = RJ.tm;
+    el.innerHTML = t ? `Temporizador en marcha` : p ? `Próxima alarma <b>${pad(p.a.h % 12 || 12)}:${pad(p.a.m)} ${p.a.h < 12 ? 'am' : 'pm'}</b> · en ${rjFaltan(p.d)}` : ''; };
+  prox(); setInterval(prox, 30e3);
+})();
+function rjFaltan(d) { const m = Math.round((d - Date.now()) / 6e4), h = Math.floor(m / 60); return h ? `${h} h ${m % 60} min` : `${m} min`; }
+function abrirReloj(tab) {
+  metrica('reloj');
+  let vista = tab || 'alarma', tick = null;
+  abrirHoja('Reloj', c => {
+    const pinta = () => {
+      c.innerHTML = `<div class="seg rj-seg">${[['alarma', 'Alarmas'], ['timer', 'Temporizador'], ['crono', 'Cronómetro'], ['sueno', 'Dormir']].map(([k, n]) => `<button data-v="${k}" class="${vista === k ? 'on' : ''}">${n}</button>`).join('')}</div><div id="rjC"></div>
+        <p class="leyenda-c">Suena mientras la app esté abierta (aunque sea en segundo plano, si el teléfono no la cierra). Para que suene con el celular bloqueado hará falta la versión de Play Store.</p>`;
+      c.querySelectorAll('.rj-seg [data-v]').forEach(b => b.onclick = () => { vista = b.dataset.v; pinta(); });
+      clearInterval(tick); const C = c.querySelector('#rjC');
+      ({ alarma: rjAlarmas, timer: rjTimer, crono: rjCrono, sueno: rjSueno })[vista](C, t => { tick = t; });
+    };
+    pinta();
+  }, () => clearInterval(tick));
+}
+function rjAlarmas(C) {
+  const p = rjProxima();
+  C.innerHTML = `<div class="rj-hero"><div class="rj-orb"><span>${p ? `${pad(p.a.h % 12 || 12)}:${pad(p.a.m)}<small>${p.a.h < 12 ? 'am' : 'pm'}</small>` : '--:--'}</span></div>
+      <div><b>${p ? `Próxima en ${rjFaltan(p.d)}` : 'Sin alarmas activas'}</b><small>${p ? esc(p.a.et || 'Alarma') : 'Crea una abajo'}</small></div></div>
+    <div class="res rj-nueva"><div class="fila"><label>Hora<input type="time" class="campo" id="rjH" value="06:00"></label><label style="flex:1">Nombre<input class="campo" id="rjE" placeholder="Despertar" maxlength="30" style="width:100%"></label></div>
+      <div class="rj-dias">${DIAS_RJ.map((d, i) => `<button data-d="${i}">${d}</button>`).join('')}</div><small class="faint">Sin días marcados suena una sola vez.</small>
+      <div class="pie"><button class="btn pri" id="rjAdd">Crear alarma</button>${'Notification' in window && Notification.permission === 'default' ? '<button class="sec" id="rjNot">Activar avisos</button>' : ''}</div></div>
+    <div class="rj-lista">${RJ.al.slice().sort((a, b) => a.h * 60 + a.m - b.h * 60 - b.m).map(a => `<div class="rj-al${a.on ? ' on' : ''}" data-id="${a.id}"><div><b>${pad(a.h % 12 || 12)}:${pad(a.m)}<small>${a.h < 12 ? 'am' : 'pm'}</small></b><span>${esc(a.et || 'Alarma')} · ${a.dias.length === 7 ? 'todos los días' : a.dias.length ? a.dias.map(d => DIAS_RJ[d]).join(' ') : 'una vez'}</span></div>
+      <button class="rj-sw" aria-label="Activar o desactivar"><i></i></button><button class="rj-x" aria-label="Borrar">×</button></div>`).join('')}</div>`;
+  const sel = new Set();
+  C.querySelectorAll('.rj-dias [data-d]').forEach(b => b.onclick = () => { const d = +b.dataset.d; sel.has(d) ? sel.delete(d) : sel.add(d); b.classList.toggle('on'); });
+  C.querySelector('#rjAdd').onclick = () => { const [hh, mm] = (C.querySelector('#rjH').value || '06:00').split(':').map(Number);
+    RJ.al.push({ id: Date.now(), h: hh, m: mm, et: C.querySelector('#rjE').value.trim(), dias: [...sel].sort(), on: true, una: !sel.size }); rjGuardar(); metrica('reloj_alarma');
+    try { rjAc = rjAc || new (window.AudioContext || window.webkitAudioContext)(); rjAc.resume(); } catch {}
+    const p = rjProxima(); toast(p ? `Sonará en ${rjFaltan(p.d)}` : 'Alarma creada'); rjAlarmas(C); };
+  if (C.querySelector('#rjNot')) C.querySelector('#rjNot').onclick = () => Notification.requestPermission().then(() => rjAlarmas(C));
+  C.querySelectorAll('.rj-al').forEach(f => { const a = RJ.al.find(x => x.id == f.dataset.id);
+    f.querySelector('.rj-sw').onclick = () => { a.on = !a.on; rjGuardar(); rjAlarmas(C); };
+    f.querySelector('.rj-x').onclick = () => { RJ.al = RJ.al.filter(x => x !== a); rjGuardar(); rjAlarmas(C); }; });
+}
+function rjTimer(C, setTick) {
+  const pinta = () => {
+    const t = RJ.tm, rest = t ? (t.pausa ? t.resta : t.fin - Date.now()) : 0, tot = t ? t.total : 1, fr = t ? Math.max(0, rest / tot) : 0;
+    C.innerHTML = `<div class="rj-ring" style="--p:${fr}"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="88" class="b"/><circle cx="100" cy="100" r="88" class="f" pathLength="1"/></svg><div class="rj-ring-t" id="rjT">${t ? rjFmt(rest) : '00:00'}</div></div>
+      ${t ? `<div class="pie" style="justify-content:center"><button class="btn pri" id="rjPa">${t.pausa ? 'Seguir' : 'Pausar'}</button><button class="sec" id="rjCa">Cancelar</button></div>`
+        : `<div class="rj-pre">${[[1, '1 min'], [3, '3 min'], [5, '5 min'], [10, '10 min'], [15, '15 min'], [25, 'Pomodoro 25']].map(([m, n]) => `<button data-m="${m}">${n}</button>`).join('')}</div>
+        <div class="fila" style="justify-content:center"><label>Minutos<input class="campo mono" id="rjM" inputmode="numeric" placeholder="0" style="width:80px"></label><label>Segundos<input class="campo mono" id="rjS" inputmode="numeric" placeholder="0" style="width:80px"></label><button class="btn pri" id="rjGo" style="align-self:flex-end">Iniciar</button></div>`}`;
+    const ini = ms => { if (!(ms > 0)) return; RJ.tm = { total: ms, fin: Date.now() + ms }; rjGuardar(); metrica('reloj_timer'); try { rjAc = rjAc || new (window.AudioContext || window.webkitAudioContext)(); rjAc.resume(); } catch {} pinta(); };
+    C.querySelectorAll('[data-m]').forEach(b => b.onclick = () => ini(+b.dataset.m * 6e4));
+    if (C.querySelector('#rjGo')) C.querySelector('#rjGo').onclick = () => ini(((+C.querySelector('#rjM').value || 0) * 60 + (+C.querySelector('#rjS').value || 0)) * 1e3);
+    if (C.querySelector('#rjPa')) C.querySelector('#rjPa').onclick = () => { const t = RJ.tm; if (t.pausa) { t.fin = Date.now() + t.resta; t.pausa = false; } else { t.resta = t.fin - Date.now(); t.pausa = true; } rjGuardar(); pinta(); };
+    if (C.querySelector('#rjCa')) C.querySelector('#rjCa').onclick = () => { RJ.tm = null; rjGuardar(); pinta(); };
+  };
+  pinta();
+  setTick(setInterval(() => { const t = RJ.tm, el = C.querySelector('#rjT'); if (!el) return; if (!t) { if (el.textContent !== '00:00') pinta(); return; }
+    const rest = t.pausa ? t.resta : t.fin - Date.now(); el.innerHTML = rjFmt(rest); C.querySelector('.rj-ring').style.setProperty('--p', Math.max(0, rest / t.total)); }, 250));
+}
+function rjCrono(C, setTick) {
+  const cr = RJ.cr, total = () => cr.acum + (cr.ini ? Date.now() - cr.ini : 0);
+  const pinta = () => {
+    const v = cr.vueltas, ds = v.map((x, i) => x - (v[i - 1] || 0)), mx = Math.max(...ds), mn = Math.min(...ds);
+    C.innerHTML = `<div class="rj-crono" id="rjCr">${rjFmt(total(), true)}</div>
+      <div class="pie" style="justify-content:center"><button class="btn pri" id="rjCi">${cr.ini ? 'Pausar' : total() ? 'Seguir' : 'Iniciar'}</button><button class="sec" id="rjCv">${cr.ini ? 'Vuelta' : 'Reiniciar'}</button></div>
+      ${v.length ? `<div class="rj-vueltas">${ds.map((x, i) => ({ x, i })).reverse().map(({ x, i }) => `<div class="${v.length > 2 && x === mn ? 'mejor' : v.length > 2 && x === mx ? 'peor' : ''}"><span>Vuelta ${i + 1}</span><b>${rjFmt(x, true)}</b><small>${rjFmt(v[i], true)}</small></div>`).join('')}</div>` : ''}`;
+    C.querySelector('#rjCi').onclick = () => { if (cr.ini) { cr.acum += Date.now() - cr.ini; cr.ini = 0; } else { cr.ini = Date.now(); metrica('reloj_crono'); } rjGuardar(); pinta(); };
+    C.querySelector('#rjCv').onclick = () => { if (cr.ini) cr.vueltas.push(total()); else { cr.acum = 0; cr.vueltas = []; } rjGuardar(); pinta(); };
+  };
+  pinta();
+  setTick(setInterval(() => { const el = C.querySelector('#rjCr'); if (el && cr.ini) el.innerHTML = rjFmt(total(), true); }, 47));
+}
+// Dormir: horas para despertar al final de un ciclo de sueño (≈90 min) y no a mitad
+function rjSueno(C) {
+  const ahora = new Date(), dormir = new Date(ahora.getTime() + 15 * 6e4);
+  const op = [6, 5, 4].map(n => ({ n, d: new Date(dormir.getTime() + n * 90 * 6e4) }));
+  C.innerHTML = `<div class="res"><div class="det" style="margin:0 0 10px">Si te acuestas ahora (contando unos 15 minutos para quedarte dormido), despertar al final de un ciclo de sueño suele sentirse mejor que a mitad de uno:</div>
+    <div class="rj-sue">${op.map(o => `<button data-h="${o.d.getHours()}" data-m="${o.d.getMinutes()}"><b>${pad(o.d.getHours() % 12 || 12)}:${pad(o.d.getMinutes())}<small>${o.d.getHours() < 12 ? 'am' : 'pm'}</small></b><span>${o.n} ciclos · ${nf(o.n * 1.5, 1)} h${o.n === 5 || o.n === 6 ? ' · recomendado' : ''}</span></button>`).join('')}</div>
+    <div class="det">Toca una hora para crear la alarma. Los adultos necesitan de 7 a 9 horas de sueño.</div></div>`;
+  C.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { RJ.al.push({ id: Date.now(), h: +b.dataset.h, m: +b.dataset.m, et: 'Despertar', dias: [], on: true, una: true }); rjGuardar(); metrica('reloj_sueno'); toast(`Alarma lista para las ${b.querySelector('b').textContent}`); });
+}
+
 /* =========================================================
    MÁS: LANZADOR DE HERRAMIENTAS
    ========================================================= */
 const HERR_INFO = {
   salud: { t: 'Salud', d: 'IMC, presión, glucosa, colesterol y más', c: '#34e0b4', ic: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>' },
+  reloj: { t: 'Reloj', d: 'Alarmas, temporizador y cronómetro', c: '#4cc3ff', ic: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M5 4.5L3 6.5M19 4.5l2 2"/>' },
   mundo: { t: 'Hora mundial', d: 'Tus ciudades y un planeador de horarios', c: '#4cc3ff', ic: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5s1.1-5.9 3.6-8.5z"/>' },
   habiles: { t: 'Días hábiles', d: 'Plazos con los festivos de Colombia', c: '#4cc3ff', ic: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8.5 14.5l2 2 4-4"/>' },
   monedas: { t: 'Monedas', d: 'Convierte y compara 38 monedas', c: '#ffc857', ic: '<circle cx="9" cy="9" r="5.5"/><path d="M14.5 9.6a5.5 5.5 0 1 1-5 5"/>' },
@@ -676,7 +869,7 @@ const HERR_INFO = {
   qr: { t: 'Código QR', d: 'Para enlaces, WhatsApp o wifi', c: '#b89cff', ic: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>' },
   ajustes: { t: 'Ajustes', d: 'Tema, ciudad del clima e instalar', c: '#a3aec2', ic: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>' },
 };
-const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'gmf', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
+const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['reloj', 'mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'gmf', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
 function abrirMas() {
   abrirHoja('Más', c => {
     c.innerHTML = `<button class="tu-dia" data-tudia><span class="td-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span><span><b>Tu día</b><small>Clima, efemérides, festivos y el resumen de hoy</small></span><i>›</i></button>` + GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t"${g === 'Bienestar' ? ' style="margin-top:2px"' : ''}>${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
@@ -687,6 +880,7 @@ function abrirMas() {
 function abrirHerr(id) {
   metrica('herr:' + id);
   if (id === 'salud') return abrirSalud();
+  if (id === 'reloj') return abrirReloj();
   abrirHoja(HERR_INFO[id].t, c => {
     c.innerHTML = '<div id="masC"><div class="herr" id="herr"></div></div>';
     if (id === 'monedas') pintarMonedas(); else if (id === 'ajustes') pintarAjustes(); else H[id]();

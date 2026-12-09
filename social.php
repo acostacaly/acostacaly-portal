@@ -5,6 +5,7 @@
  *  - X: tendencias de la última hora en Colombia (trends24.in)
  *  - Música: top diario de Spotify Colombia (kworb.net) con carátulas (oEmbed de Spotify)
  *  - YouTube: videos en tendencia en Colombia (kworb.net)
+ *  - Netflix: lo más popular disponible en Netflix Colombia (TMDB/JustWatch), si existe la clave de TMDB
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: public, max-age=300');
@@ -96,7 +97,27 @@ if (!$pls) {
     foreach ($PL as $id => $g) { $j = json_decode((string) ($r2[$id] ?? ''), true); if (!empty($j['title'])) $pls[] = ['id' => $id, 't' => $j['title'], 'g' => $g, 'img' => $j['thumbnail_url'] ?? '']; }
     if (count($pls) >= 3) @file_put_contents($PF, json_encode($pls, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
-$out = ['google' => $google, 'playlists' => $pls, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
+// Popular en Netflix Colombia (TMDB + disponibilidad de JustWatch). La clave vive fuera de la carpeta pública:
+// /domains/acostacaly.com/hoy-config/tmdb.txt (clave v3 o token de lectura v4). Sin clave, la sección no aparece.
+$netflix = [];
+$KF = dirname(__DIR__) . '/hoy-config/tmdb.txt'; $NF = "$DIR/netflix.json";
+if (is_file($KF)) {
+    $netflix = is_file($NF) && time() - filemtime($NF) < 6 * 3600 ? (json_decode(file_get_contents($NF), true) ?: []) : [];
+    if (!$netflix) {
+        $k = trim(file_get_contents($KF)); $v4 = strpos($k, 'eyJ') === 0;
+        $base = 'https://api.themoviedb.org/3/discover/%s?watch_region=CO&with_watch_providers=8&with_watch_monetization_types=flatrate&sort_by=popularity.desc&language=es-CO&page=1' . ($v4 ? '' : '&api_key=' . urlencode($k));
+        foreach (['tv' => 'Serie', 'movie' => 'Película'] as $tipo => $nom) {
+            $c = curl_init(sprintf($base, $tipo)); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => $v4 ? ["Authorization: Bearer $k", 'Accept: application/json'] : ['Accept: application/json']]);
+            $j = json_decode((string) curl_exec($c), true); curl_close($c);
+            foreach (array_slice($j['results'] ?? [], 0, 10) as $r) $netflix[] = ['t' => $r['name'] ?? $r['title'] ?? '', 'tipo' => $nom, 'id' => $r['id'], 'k' => $tipo,
+                'img' => !empty($r['poster_path']) ? 'https://image.tmdb.org/t/p/w342' . $r['poster_path'] : '', 'y' => substr($r['first_air_date'] ?? $r['release_date'] ?? '', 0, 4),
+                'n' => round((float) ($r['vote_average'] ?? 0), 1), 'pop' => $r['popularity'] ?? 0, 'sin' => mb_substr($r['overview'] ?? '', 0, 300)];
+        }
+        usort($netflix, fn($a, $b) => $b['pop'] <=> $a['pop']);
+        if ($netflix) @file_put_contents($NF, json_encode($netflix, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+}
+$out = ['google' => $google, 'playlists' => $pls, 'netflix' => $netflix, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
 if ($debug) { $out['debug'] = ['len' => array_map('strlen', $r), 'snip' => $snip]; echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if ($google || $x || $musica) @file_put_contents($CF, $js, LOCK_EX);

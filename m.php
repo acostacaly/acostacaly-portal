@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $v = null;
         if (is_array($e)) { $v = is_numeric($e[1] ?? null) ? (float)$e[1] : null; $e = $e[0] ?? ''; }
         if (!is_string($e) || !preg_match('/^[a-z0-9_:.\-]{1,40}$/', $e)) continue;
+        if (!isset($dat['n'][$e]) && count($dat['n']) >= 1500) continue;   // tope de nombres distintos por día (evita llenar el disco)
         $dat['n'][$e] = ($dat['n'][$e] ?? 0) + 1;
         if ($v !== null && $v >= 0 && $v < 1e7) { $s = $dat['s'][$e] ?? [0, 0]; $dat['s'][$e] = [$s[0] + $v, $s[1] + 1]; }
     }

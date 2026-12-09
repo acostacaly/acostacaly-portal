@@ -746,6 +746,35 @@ function elegirCat(id) {
 function armarCola() { mazoIni.cargar(); try { marcarNuevas(); } catch {} }
 function pintarMazo() { mazoIni.pintar(); }
 $('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
+// ---------- Guardadas: por tema y por fecha en que las guardaste ----------
+function pintarBtnGuardadas() { const b = $('#nGuardadas'); if (b) { b.querySelector('b').textContent = guardadas.length || ''; b.hidden = !guardadas.length; } }
+function abrirGuardadas() {
+  metrica('guardadas');
+  abrirHoja('Guardadas', c => {
+    let sel = 'todas';
+    const pinta = () => {
+      const lst = guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null, cat: g.cat || 'otra' }));
+      const cats = [...lst.reduce((m, x) => m.set(x.cat, (m.get(x.cat) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
+      const ver = lst.filter(x => sel === 'todas' || x.cat === sel);
+      const cuando = x => { const d = Date.now() - (x.g || 0); return !x.g ? 'Antes' : d < 864e5 ? 'Hoy' : d < 7 * 864e5 ? 'Esta semana' : d < 31 * 864e5 ? 'Este mes' : 'Antes'; };
+      let grupo = '', html = '';
+      for (const x of ver) { const gq = cuando(x); if (gq !== grupo) { grupo = gq; html += `<div class="tl-sec"><h4>${gq}</h4></div>`; }
+        html += `<article class="gu" data-l="${esc(x.link)}">${imgNota(x, 'gu-i')}<div class="gu-t"><span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat) || 'Otras')}</span><b>${esc(x.title)}</b><small>${esc(x.src)}${x.date ? ' · ' + esc(hace(x.date)) : ''}</small></div><button class="gu-x" aria-label="Quitar de guardadas">×</button></article>`; }
+      c.innerHTML = !lst.length ? `<div class="tl-vacio">${IC.guardar}<b>Aún no guardas nada</b><span>Toca el marcador en cualquier noticia (o desliza la tarjeta a la derecha) y aparecerá aquí, ordenada por tema.</span></div>`
+        : `<div class="cats gu-cats"><button data-c="todas" class="${sel === 'todas' ? 'on' : ''}">Todas <b>${lst.length}</b></button>${cats.map(([k, n]) => `<button data-c="${k}" class="${sel === k ? 'on' : ''}" style="--c:${COLCAT[k] || 'var(--accent)'}">${esc(nomCat(k) || 'Otras')} <b>${n}</b></button>`).join('')}</div>
+          <div class="gu-l">${html}</div><p class="leyenda-c">Se guardan en este navegador (hasta 150). Las más viejas pueden dejar de abrir si el medio retira la nota.</p>`;
+      c.querySelectorAll('.gu-cats [data-c]').forEach(b => b.onclick = () => { sel = b.dataset.c; pinta(); });
+      c.querySelectorAll('.gu').forEach(a => a.onclick = e => {
+        const x = guardadas.find(g => g.link === a.dataset.l); if (!x) return;
+        if (e.target.closest('.gu-x')) { alternarGuardada(x); if (sel !== 'todas' && !guardadas.some(g => (g.cat || 'otra') === sel)) sel = 'todas'; pinta(); pintarBtnGuardadas(); return; }
+        const lista = ver.map(v => guardadas.find(g => g.link === v.link)).filter(Boolean).map(g => ({ ...g, date: g.date ? new Date(g.date) : null }));
+        abrirLector(lista.find(g => g.link === x.link), lista, lista.findIndex(g => g.link === x.link));
+      });
+    };
+    pinta();
+  });
+}
+$('#nGuardadas').onclick = abrirGuardadas; pintarBtnGuardadas();
 /* ---------- Lector y lista de titulares (v4) ---------- */
 let leidas = store.get('leidas', {});
 (() => { const lim = Date.now() - 10 * 864e5; for (const k in leidas) if (leidas[k] < lim) delete leidas[k]; store.set('leidas', leidas); })();
@@ -753,8 +782,8 @@ const marcarLeida = x => { leidas[x.link] = Date.now(); store.set('leidas', leid
 const esGuardada = x => guardadas.some(z => z.link === x.link);
 function alternarGuardada(x) {
   const ya = esGuardada(x);
-  guardadas = ya ? guardadas.filter(z => z.link !== x.link) : [x, ...guardadas].slice(0, 80);
-  store.set('guardadas', guardadas); toast(ya ? 'Quitada de guardadas' : 'Guardada');
+  guardadas = ya ? guardadas.filter(z => z.link !== x.link) : [{ ...x, g: Date.now() }, ...guardadas].slice(0, 150);
+  store.set('guardadas', guardadas); toast(ya ? 'Quitada de guardadas' : 'Guardada · la encuentras en "Guardadas"'); try { pintarBtnGuardadas(); } catch {}
   return !ya;
 }
 const COLCAT = { colombia: '#ff9a5c', mundo: '#5cc8ff', deporte: '#ff4757', farandula: '#ff7eb6', cine: '#b89cff', tecnologia: '#9aa8ff', ia: '#34e0b4', ciencia: '#22d3ee', salud: '#7be495', finanzas: '#2dd4bf', geopolitica: '#a3aec2' };
@@ -777,6 +806,28 @@ function otrosMedios(x) {
   return `<div class="om"><div class="lbl"><span>Cómo lo cuentan otros medios</span><span class="faint">${plural(otros.length, 'medio')}</span></div>
     ${otros.map((y, i) => `<button class="om-i" data-om="${i}"><span class="fuente"><img alt="" src="${esc(favUrl(y.link))}" onerror="this.remove()">${esc(y.src)}</span><b>${esc(y.title)}</b>${y.summary ? `<small>${esc(recorta(y.summary, 170))}</small>` : ''}</button>`).join('')}</div>`;
 }
+// "Lo clave": 2–3 frases tomadas de los resúmenes que publican los medios sobre la misma noticia,
+// priorizando las que repiten los datos del titular y las que aportan algo nuevo. Sin IA ni costo; cita la fuente de cada frase.
+function loClave(x) {
+  const g = grupoDe.get(x.link), fuentes = [x, ...((g && g.items) || []).filter(y => y.link !== x.link)];
+  const vistos = new Set(), frases = [];
+  for (const y of fuentes) {
+    if (vistos.has(y.src) || !y.summary) continue; vistos.add(y.src);
+    String(y.summary).replace(/\s+/g, ' ').split(/(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡"“])/).forEach(f => { f = f.trim(); if (f.length > 50 && f.length < 260 && !/^(lea|lee|siga|suscr|haga clic|vea|mira)\b/i.test(f)) frases.push({ f, src: y.src }); });
+  }
+  if (frases.length < 2 || vistos.size < 2) return '';
+  const tit = fichas(x.title), cuenta = new Map();
+  frases.forEach(o => { o.k = fichas(o.f); o.k.forEach(w => cuenta.set(w, (cuenta.get(w) || 0) + 1)); });
+  frases.forEach((o, i) => { let p = 0; o.k.forEach(w => { if (tit.has(w)) p += 2; if (cuenta.get(w) > 1) p += 1; if (/^\d/.test(w)) p += 1; }); o.p = p / Math.sqrt(o.k.size || 1) - i * 0.01; });
+  const elegidas = [];
+  for (const o of frases.sort((a, b) => b.p - a.p)) {
+    if (elegidas.length >= 3) break;
+    if (elegidas.some(e => { let c = 0; o.k.forEach(w => { if (e.k.has(w)) c++; }); return c / Math.min(o.k.size, e.k.size || 1) > 0.5; })) continue;
+    elegidas.push(o);
+  }
+  if (elegidas.length < 2) return '';
+  return `<div class="clave"><div class="lbl"><span>Lo clave</span><span class="faint">de ${plural(vistos.size, 'medio')}</span></div><ul>${elegidas.map(o => `<li>${esc(o.f)} <small>${esc(o.src)}</small></li>`).join('')}</ul></div>`;
+}
 function abrirLector(x, lista, idx) {
   metrica('leer:' + (x.cat || 'otra'));
   abrirHoja(x.src, (c, el) => {
@@ -795,6 +846,7 @@ function abrirLector(x, lista, idx) {
           <button class="btn-lg ico" id="lComp" aria-label="Compartir en otras apps">${IC.compartir}</button></div>
         <button class="link-b l-hist" id="lHist">Compartir como historia ↗ Instagram, Estados</button>
         <div class="aviso">Resumen publicado por ${esc(x.src)}. La nota completa abre en su sitio.</div>
+        ${loClave(x)}
         ${otrosMedios(x)}
         ${sig ? `<button class="sig" id="lSig"><span class="lbl">Siguiente · ${(i + 2)} de ${lista.length}</span>
           <span class="sig-c">${imgNota(sig, 'sig-i')}<span class="sig-t">${esc(sig.title)}</span></span></button>` : ''}
@@ -1212,7 +1264,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 19;
+const VER = 20;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1431,14 +1483,14 @@ async function cargarDeportes(forzar) {
       tareas.push(capaTodas([diaMas(-1), diaMas(0), diaMas(1)]).then(l => { if (l) depCapas.dia = { t: Date.now(), ligas: l }; }));
     if (!depCapas.semana || t - depCapas.semana.t > 30 * 60e3)
       tareas.push(capaTodas([-6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8].map(diaMas)).then(l => { if (l) depCapas.semana = { t: Date.now(), ligas: l }; }));
-    const l = depLiga; if (COMPS.some(c => c.id === l) && (!depCapas.mes[l] || t - depCapas.mes[l].t > 30 * 60e3))
+    for (const l of new Set([depLiga, miEq && miEq.l].filter(Boolean))) if (COMPS.some(c => c.id === l) && (!depCapas.mes[l] || t - depCapas.mes[l].t > 30 * 60e3))
       tareas.push(capaMes(l).then(ps => { if (ps) depCapas.mes[l] = { t: Date.now(), ps }; }));
     await Promise.allSettled(tareas);
     for (const k in depCapas.mes) if (t - depCapas.mes[k].t > 6 * 3600e3) delete depCapas.mes[k];
     try { store.set('depCapas2', depCapas); } catch { depCapas.mes = {}; try { store.set('depCapas2', depCapas); } catch {} }
     armaDep();
     if (!Object.keys(depDatos.ligas).length) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
-    pintarDeportes();
+    pintarDeportes(); try { pintarMiEq(); } catch {}
   })().finally(() => { depCargando = null; });
   return depCargando;
 }
@@ -1683,20 +1735,80 @@ const infoEquipo = () => {
 const rivalDe = p => p.loc.full === miEq.n ? p.vis : p.loc;
 const local = p => p.loc.full === miEq.n;
 function textoProx(x) { const p = x.p, r = rivalDe(p); return `${local(p) ? 'vs.' : 'en casa de'} ${r.n} · ${etiquetaDia(p.f).toLowerCase()} ${horaCorta(p.f)}`; }
+// Datos de un equipo cualquiera (por su nombre completo)
+function datosEquipo(n) {
+  const ps = partidosEquipo(n), ahora = Date.now(), loc = p => p.loc.full === n;
+  const vivo = ps.find(x => x.p.st === 'in'), prox = ps.find(x => x.p.st === 'pre' && new Date(x.p.f) > ahora - 3 * 3600e3);
+  const jug = ps.filter(x => x.p.st === 'post' && x.p.loc.g != null);
+  const forma = jug.slice(-5).map(x => { const m = loc(x.p) ? x.p.loc : x.p.vis, o = loc(x.p) ? x.p.vis : x.p.loc; return +m.g > +o.g ? 'G' : +m.g < +o.g ? 'P' : 'E'; });
+  const cuenta = ps.reduce((m, x) => m.set(x.l, (m.get(x.l) || 0) + 1), new Map());
+  const liga = [...cuenta].filter(([l]) => COMPS.some(c => c.id === l && c.chip && l !== 'seleccion')).sort((a, b) => b[1] - a[1])[0];
+  return { ps, vivo, prox, ult: jug[jug.length - 1], ultimos: jug.slice(-5).reverse(), forma, liga: liga ? liga[0] : (ps[0] || {}).l, loc };
+}
+function enCuanto(f) {
+  const d = new Date(f) - Date.now(); if (d < 0) return 'ya empezó';
+  const h = d / 36e5; if (h < 1) return `en ${Math.max(1, Math.round(d / 6e4))} min`; if (h < 24) return `en ${Math.round(h)} h`;
+  const dias = diaN(new Date(f)) - diaN(hoy0()); return dias === 1 ? 'mañana' : `en ${dias} días`;
+}
+// Ficha visual de un equipo: posición, racha, próximo y último partido
+function htmlEquipo(t, d, mio) {
+  const riv = x => d.loc(x.p) ? x.p.vis : x.p.loc;
+  const res = x => { const p = x.p, m = d.loc(p) ? p.loc : p.vis, o = riv(x), r = +m.g > +o.g ? 'G' : +m.g < +o.g ? 'P' : 'E';
+    return `<span class="me-r r${r}">${r}</span><span class="me-mar">${esc(m.g)}–${esc(o.g)}</span><span class="me-rv">${o.logo ? `<img src="${esc(o.logo)}" alt="" loading="lazy">` : ''}${d.loc(p) ? 'vs.' : 'en'} ${esc(o.n)}</span>`; };
+  return `<div class="me-top">${t.logo ? `<img src="${esc(t.logo)}" alt="">` : ''}<div class="me-id"><b>${esc(t.n)}</b><small class="me-pos" data-liga="${esc(d.liga || '')}">${esc(nomLiga(d.liga) || '')}</small></div>
+      ${d.forma.length ? `<div class="me-forma" title="Últimos ${d.forma.length} partidos (el más reciente a la derecha)">${d.forma.map(r => `<i class="r${r}">${r}</i>`).join('')}</div>` : ''}</div>
+    ${d.vivo ? `<div class="me-vivo"><span class="pv"></span><b>EN VIVO ${esc(d.vivo.p.min || '')}</b><span>${esc(d.vivo.p.loc.n)} ${esc(d.vivo.p.loc.g ?? '')} – ${esc(d.vivo.p.vis.g ?? '')} ${esc(d.vivo.p.vis.n)}</span></div>` : ''}
+    <div class="me-cajas">
+      <div class="me-caja"><span class="k">Próximo</span>${d.prox ? `<div class="me-rv grande">${riv(d.prox).logo ? `<img src="${esc(riv(d.prox).logo)}" alt="" loading="lazy">` : ''}<span>${d.loc(d.prox.p) ? 'vs.' : 'en casa de'} <b>${esc(riv(d.prox).n)}</b></span></div>
+        <small>${esc(etiquetaDia(d.prox.p.f))} · ${esc(horaCorta(d.prox.p.f))}${/^(en \d+ (h|min)|en \d+ días)$/.test(enCuanto(d.prox.p.f)) && !/^ma/i.test(etiquetaDia(d.prox.p.f)) || /h|min/.test(enCuanto(d.prox.p.f)) ? ` · <b class="me-cd">${esc(enCuanto(d.prox.p.f))}</b>` : ''}</small><small>${esc(nomLiga(d.prox.l))}</small>` : '<small class="faint">Sin partidos programados por ahora</small>'}</div>
+      <div class="me-caja"><span class="k">Último</span>${d.ult ? `<div class="me-ult">${res(d.ult)}</div><small>${esc(etiquetaDia(d.ult.p.f))} · ${esc(nomLiga(d.ult.l))}</small>` : '<small class="faint">Sin resultados recientes</small>'}</div>
+    </div>`;
+}
+// Posición en la tabla (se completa cuando llega la tabla de su liga)
+async function ponerPosicion(cont, t) {
+  const el = cont.querySelector('.me-pos'); if (!el || !el.dataset.liga || LIGAS_DEP.find(l => l.id === el.dataset.liga)?.sinTabla) return;
+  try {
+    const tb = await cargarTabla(el.dataset.liga), nn = [t.n, t.c].map(x => sinTilde(x || ''));
+    for (const g of tb.grupos) { const f = g.filas.find(r => nn.includes(sinTilde(r.n))); if (f) { el.innerHTML = `<b>${f.pos}.º</b> en ${esc(nomLiga(el.dataset.liga))}${tb.grupos.length > 1 ? ` · ${esc(g.n.replace(/ - /g, ' · '))}` : ''} · ${esc(f.pts)} pts`; return; } }
+  } catch {}
+}
 function pintarMiEq() {
   const el = $('#dMiEq'); if (!el) return;
-  if (!miEq) { el.innerHTML = `<div class="me-vacio"><div><b>Mi equipo</b><small>Elige tu club y ve siempre su próximo partido y su último resultado.</small></div><button class="btn pri" id="meElegir">Elegir equipo</button></div>`; $('#meElegir').onclick = elegirEquipo; return; }
-  const i = infoEquipo();
-  const res = x => { const p = x.p, mio = local(p) ? p.loc : p.vis, otro = local(p) ? p.vis : p.loc, gm = +mio.g, go = +otro.g, r = gm > go ? ['G', 'gana'] : gm < go ? ['P', 'pierde'] : ['E', 'empata'];
-    return `<span class="me-r ${r[1]}">${r[0]}</span> ${esc(mio.n)} ${esc(mio.g)} – ${esc(otro.g)} ${esc(otro.n)} <small>${etiquetaDia(p.f)} · ${nomLiga(x.l)}</small>`; };
-  el.innerHTML = `<div class="me-top">${miEq.logo ? `<img src="${esc(miEq.logo)}" alt="">` : ''}<b>${esc(miEq.n)}</b><button class="link-b" id="meCam" style="margin:0 0 0 auto">Cambiar</button></div>
-    ${i.vivo ? `<div class="me-f vivo"><span class="k">EN VIVO</span><span>${esc(i.vivo.p.loc.n)} ${esc(i.vivo.p.loc.g ?? '')} – ${esc(i.vivo.p.vis.g ?? '')} ${esc(i.vivo.p.vis.n)} <small>${esc(i.vivo.p.min || i.vivo.p.det)}</small></span></div>` : ''}
-    <div class="me-f"><span class="k">Próximo</span><span>${i.prox ? `${esc(textoProx(i.prox))} <small>${nomLiga(i.prox.l)}</small>` : '<span class="faint">Sin partidos programados por ahora</span>'}</span></div>
-    <div class="me-f"><span class="k">Último</span><span>${i.ult ? res(i.ult) : '<span class="faint">Sin resultados recientes</span>'}</span></div>
-    ${i.prox ? `<button class="me-wa" id="meWa">${IC.compartir}Compartir el partido</button>` : ''}`;
+  if (!miEq) { el.innerHTML = `<div class="me-vacio"><div><b>Mi equipo</b><small>Elige tu club y ve siempre su próximo partido, su posición y cómo le ha ido.</small></div><button class="btn pri" id="meElegir">Elegir equipo</button></div>`; $('#meElegir').onclick = elegirEquipo; return; }
+  const d = datosEquipo(miEq.n);
+  if (d.liga && miEq.l !== d.liga) { miEq.l = d.liga; store.set('miEq', miEq); }
+  el.innerHTML = htmlEquipo(miEq, d, true) + `<div class="me-acc">${d.prox ? `<button class="me-wa" id="meWa">${IC.compartir}Compartir el partido</button>` : ''}<button class="link-b" id="meCam">Cambiar equipo</button></div>`;
+  ponerPosicion(el, miEq);
   $('#meCam').onclick = elegirEquipo;
-  if ($('#meWa')) $('#meWa').onclick = () => compartirTodo({ titulo: miEq.n, texto: `⚽ ${miEq.n} juega ${textoProx(i.prox)} (${nomLiga(i.prox.l)}).`, url: location.origin + '/#deportes', origen: 'mi_equipo' });
+  if ($('#meWa')) $('#meWa').onclick = () => compartirTodo({ titulo: miEq.n, texto: `⚽ ${miEq.n} juega ${textoProx(d.prox)} (${nomLiga(d.prox.l)}).`, url: location.origin + '/#deportes', origen: 'mi_equipo' });
 }
+// Buscador de equipos de Deportes
+function fichaEquipo(t) {
+  metrica('dep_buscar');
+  abrirHoja(t.c || t.n, c => {
+    const d = datosEquipo(t.n), riv = x => d.loc(x.p) ? x.p.vis : x.p.loc;
+    c.innerHTML = `<div class="cardx mi-eq">${htmlEquipo(t, d)}</div>
+      ${d.ultimos.length ? `<div class="sec-t">Últimos resultados</div>${d.ultimos.map(x => filaPartido(x.p, x.l)).join('')}` : ''}
+      ${d.ps.filter(x => x.p.st === 'pre').length ? `<div class="sec-t">Próximos partidos</div>${d.ps.filter(x => x.p.st === 'pre').slice(0, 5).map(x => filaPartido(x.p, x.l)).join('')}` : ''}
+      <div class="pie" style="margin-top:14px">${miEq && miEq.n === t.n ? '<span class="faint">Es tu equipo</span>' : '<button class="btn pri" id="feSeguir">Seguir como mi equipo</button>'}</div>
+      <p class="leyenda-c">Muestra lo que la app tiene cargado: unas dos semanas de todas las ligas y el calendario completo de la liga que abras.</p>`;
+    ponerPosicion(c, t);
+    if ($('#feSeguir')) $('#feSeguir').onclick = () => { miEq = { n: t.n, c: t.c, logo: t.logo, l: d.liga }; store.set('miEq', miEq); metrica('mi_equipo'); pintarMiEq(); pintarResumen(); toast(`${t.c || t.n} es tu equipo`); history.back(); cargarDeportes(); };
+  });
+}
+function iniciarBuscadorDep() {
+  const i = $('#dBus'), out = $('#dBusR'); if (!i) return;
+  const pinta = () => {
+    const q = sinTilde(i.value.trim()); if (q.length < 2) { out.hidden = true; out.innerHTML = ''; return; }
+    const r = equiposDisponibles().filter(t => sinTilde(t.n).includes(q) || sinTilde(t.c).includes(q)).slice(0, 8);
+    out.hidden = false;
+    out.innerHTML = r.length ? r.map(t => `<button data-n="${esc(t.n)}">${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy">` : '<i></i>'}<span>${esc(t.n)}</span><small>${esc(t.liga)}</small></button>`).join('') : '<p class="faint" style="padding:10px 12px">No encontré ese equipo en lo que hay cargado. Prueba con otro nombre o abre su liga.</p>';
+  };
+  i.oninput = pinta; i.onfocus = pinta;
+  out.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const t = equiposDisponibles().find(x => x.n === b.dataset.n); i.value = ''; out.hidden = true; i.blur(); if (t) fichaEquipo(t); };
+  document.addEventListener('click', e => { if (!e.target.closest('.dep-bus')) out.hidden = true; });
+}
+iniciarBuscadorDep();
 function elegirEquipo() {
   abrirHoja('Mi equipo', c => {
     const lista = equiposDisponibles();
@@ -1708,7 +1820,7 @@ function elegirEquipo() {
         return `${h}<button class="me-op" data-n="${esc(t.n)}">${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy">` : '<i></i>'}<span>${esc(t.n)}</span><small>${esc(t.liga)}</small></button>`; }).join('') || '<p class="err" style="padding:12px 4px">No encontré ese equipo en las ligas que sigue la app.</p>';
     };
     $('#meBus').oninput = pinta; pinta();
-    $('#meLista').onclick = e => { const b = e.target.closest('.me-op'); if (!b) return; const t = lista.find(x => x.n === b.dataset.n); miEq = { n: t.n, c: t.c, logo: t.logo }; store.set('miEq', miEq); metrica('mi_equipo'); pintarMiEq(); pintarResumen(); history.back(); };
+    $('#meLista').onclick = e => { const b = e.target.closest('.me-op'); if (!b) return; const t = lista.find(x => x.n === b.dataset.n); miEq = { n: t.n, c: t.c, logo: t.logo, l: datosEquipo(t.n).liga }; store.set('miEq', miEq); cargarDeportes(); metrica('mi_equipo'); pintarMiEq(); pintarResumen(); history.back(); };
   });
 }
 
@@ -1824,6 +1936,7 @@ function pintarSocial() {
     ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
     ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
     ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
+    ${(S.netflix || []).length ? `${sec('Popular en Netflix', 'Colombia · series y películas')}<div class="so-car so-nf">${S.netflix.slice(0, 16).map((n, i) => `<button class="snf" data-nf="${i}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}><em>${esc(n.tipo)}</em>${n.n ? `<i>★ ${esc(String(n.n).replace('.', ','))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc(n.y || '')}</small></button>`).join('')}</div><p class="so-atr">Datos de <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · disponibilidad de JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</p>` : ''}
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
     ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
   el.onclick = e => {
@@ -1831,6 +1944,9 @@ function pintarSocial() {
     const g = e.target.closest('.sg'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
     const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_playlist'); const p = (S.playlists || []).find(x => x.id === pl.dataset.pl);
       abrirHoja(p ? p.t : 'Playlist', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
+    const nf = e.target.closest('[data-nf]'); if (nf) { const n = S.netflix[+nf.dataset.nf]; metrica('social_netflix');
+      abrirHoja(n.t, c => { c.innerHTML = `<div class="nf-f">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<div><span class="cat" style="--c:#e50914">${esc(n.tipo)}</span><h3>${esc(n.t)}</h3><small>${esc(n.y || '')}${n.n ? ` · ★ ${esc(String(n.n).replace('.', ','))} en TMDB` : ''}</small></div></div>${n.sin ? `<p>${esc(n.sin)}</p>` : ''}
+        <div class="pie"><a class="btn pri" href="https://www.netflix.com/search?q=${encodeURIComponent(n.t)}" target="_blank" rel="noopener">Buscar en Netflix ↗</a><a class="btn" href="https://www.themoviedb.org/${n.k}/${n.id}" target="_blank" rel="noopener">Ficha en TMDB</a></div>`; }); return; }
     const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
