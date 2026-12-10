@@ -9,3 +9,9 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 
 ## Publicar
 Cambia el número de versión en `index.html` (`app.js?v=N`) y en `sw.js` (`V` y `SHELL`) para que los navegadores tomen la versión nueva.
+
+## SEO
+- `index.html` trae canonical, Open Graph, Twitter y datos estructurados (JSON-LD) con la dirección `https://acostacaly.com/`. La imagen para compartir es `og-image.png` (1200 × 630).
+- `robots.txt` y `sitemap.xml` están en la raíz. Actualiza `lastmod` del sitemap cuando agregues páginas.
+- `404.html` es la página de error; `.htaccess` la usa con `ErrorDocument`.
+- Si cambias de dominio: reemplaza `https://acostacaly.com/` en `index.html`, `robots.txt` y `sitemap.xml`, y redirige el dominio viejo con 301.

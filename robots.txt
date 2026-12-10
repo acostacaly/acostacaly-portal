@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /cache/
+Disallow: /src/
+
+Sitemap: https://acostacaly.com/sitemap.xml

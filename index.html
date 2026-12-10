@@ -5,6 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hoy · noticias, dólar, festivos y juegos</title>
 <meta name="description" content="Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.">
+<link rel="canonical" href="https://acostacaly.com/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<!-- Vista previa al compartir (WhatsApp, Facebook, X, LinkedIn) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hoy">
+<meta property="og:locale" content="es_CO">
+<meta property="og:url" content="https://acostacaly.com/">
+<meta property="og:title" content="Hoy · noticias, dólar, festivos y juegos">
+<meta property="og:description" content="Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.">
+<meta property="og:image" content="https://acostacaly.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hoy. Noticias, dólar con la TRM, festivos, clima y un reto mental diario.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hoy · noticias, dólar, festivos y juegos">
+<meta name="twitter:description" content="Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.">
+<meta name="twitter:image" content="https://acostacaly.com/og-image.png">
+<!-- Datos estructurados para buscadores -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://acostacaly.com/#website",
+      "url": "https://acostacaly.com/",
+      "name": "Hoy",
+      "description": "Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.",
+      "inLanguage": "es-CO",
+      "publisher": { "@id": "https://acostacaly.com/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://acostacaly.com/#organization",
+      "name": "Hoy",
+      "url": "https://acostacaly.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://acostacaly.com/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  ]
+}
+</script>
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -58,6 +104,8 @@ svg{flex:none}
 .top{display:flex;align-items:center;justify-content:space-between;padding:12px 20px 4px;padding-top:max(12px,env(safe-area-inset-top));flex:none}
 .marca{font-family:var(--serif);font-size:25px;font-weight:400;letter-spacing:-.02em;line-height:1}
 .marca i{font-style:normal;color:var(--accent)}
+.marca-h{font-size:inherit;font-weight:inherit;line-height:1;margin:0}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .top-der{display:flex;align-items:center;gap:10px}
 .t-hora{font-family:var(--mono);font-size:12px;color:var(--faint)}
 .t-clima{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12.5px;padding:5px 11px 5px 8px;border-radius:99px;background:var(--card2);color:var(--text);max-width:52vw}
@@ -1404,7 +1452,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 <div class="app" id="app">
 
   <header class="top">
-    <span class="marca">Hoy<i>.</i></span>
+    <h1 class="marca-h"><span class="marca">Hoy<i>.</i></span><span class="sr"> · noticias, dólar con la TRM, festivos y juegos de Colombia</span></h1>
     <div class="top-der">
       <span class="t-hora" id="tHora"></span>
       <button class="t-clima" id="tClima" type="button" aria-label="Clima"><span>Clima</span></button>
