@@ -100,7 +100,7 @@ if (!$pls) {
 // Popular en Netflix Colombia (TMDB + disponibilidad de JustWatch). La clave vive fuera de la carpeta pública:
 // /domains/acostacaly.com/hoy-config/tmdb.txt (clave v3 o token de lectura v4). Sin clave, la sección no aparece.
 $netflix = [];
-$KF = dirname(__DIR__) . '/hoy-config/tmdb.txt'; $NF = "$DIR/netflix.json";
+$KF = dirname(__DIR__) . '/hoy-config/tmdb.txt'; $NF = "$DIR/netflix2.json";
 if (is_file($KF)) {
     $netflix = is_file($NF) && time() - filemtime($NF) < 6 * 3600 ? (json_decode(file_get_contents($NF), true) ?: []) : [];
     if (!$netflix) {
@@ -113,7 +113,9 @@ if (is_file($KF)) {
                 'img' => !empty($r['poster_path']) ? 'https://image.tmdb.org/t/p/w342' . $r['poster_path'] : '', 'y' => substr($r['first_air_date'] ?? $r['release_date'] ?? '', 0, 4),
                 'n' => round((float) ($r['vote_average'] ?? 0), 1), 'pop' => $r['popularity'] ?? 0, 'sin' => mb_substr($r['overview'] ?? '', 0, 300)];
         }
-        usort($netflix, fn($a, $b) => $b['pop'] <=> $a['pop']);
+        // series y películas intercaladas (las series dominan la popularidad y taparían las películas)
+        $se = array_values(array_filter($netflix, fn($n) => $n['k'] === 'tv')); $pe = array_values(array_filter($netflix, fn($n) => $n['k'] === 'movie')); $netflix = [];
+        for ($i = 0; $i < max(count($se), count($pe)); $i++) { if (isset($se[$i])) $netflix[] = $se[$i]; if (isset($pe[$i])) $netflix[] = $pe[$i]; }
         if ($netflix) @file_put_contents($NF, json_encode($netflix, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 }
