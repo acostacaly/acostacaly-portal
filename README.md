@@ -10,7 +10,7 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 ## Publicar
 Hostinger está conectado a este repositorio (rama `main` → `public_html`): todo lo que se une a `main` se publica solo en acostacaly.com.
 
-Cambia el número de versión en `index.html` (`app.js?v=N`) y en `sw.js` (`V` y `SHELL`) para que los navegadores tomen la versión nueva.
+Cambia el número de versión en `index.html` (`app.js?v=N`), en `sw.js` (`V` y `SHELL`, que incluye `app.js` y `juegos.js`) y en `VER` de `src/app_src.js` para que los navegadores tomen la versión nueva.
 
 ## SEO
 - `index.html` trae canonical, Open Graph, Twitter y datos estructurados (JSON-LD) con la dirección `https://acostacaly.com/`. La imagen para compartir es `og-image.png` (1200 × 630).
@@ -39,3 +39,9 @@ Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitem
 
 ## URLs por sección
 `/finanzas/`, `/deportes/`, `/social/`, `/hoy/` y `/juegos/` las sirve `seccion.php` (regla en `.htaccess`): es la misma app de `index.html` con título, descripción, canonical y H1 propios, `<base href="/">` y `window.HOY_TAB` para abrir esa sección. Noticias es la portada (`/noticias/` redirige a `/`). Al cambiar de sección, la app actualiza la URL con `history.replaceState`. Las cinco están en `sitemap.xml` y en el pie.
+
+## Sin señal
+- `sw.js` guarda la app, los juegos, los íconos, las letras y las páginas de festivos, dólar hoy y un día como hoy. Pide primero a la red, pero si no responde en 3,5 s muestra la copia guardada (con señal débil la app ya no se queda en blanco). `app.js?v=N` y `juegos.js?v=N` salen directo de la copia.
+- Los datos (noticias, TRM, clima, partidos, social) los guarda la app en `localStorage` cada vez que llegan; sin señal se muestran esos y arriba sale el aviso "Sin conexión" con la hora de lo guardado. Al volver la señal se actualiza todo solo.
+- Sin señal, una foto que no carga no se marca como mala.
+- `__reparar` (en `index.html`) solo borra la copia guardada si el servidor responde (`probe.php`); sin señal muestra "Sin conexión" y no borra nada.

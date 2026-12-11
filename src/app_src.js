@@ -117,6 +117,9 @@ const store = {
   set(k, v) { try { localStorage.setItem('portal:' + k, JSON.stringify(v)); } catch {} },
   del(k) { try { localStorage.removeItem('portal:' + k); } catch {} },
 };
+// Sin señal: la app sigue con lo último que guardó y lo avisa arriba (sinRed).
+const RED = { caida: false, notiT: 0 };
+const sinSenal = () => navigator.onLine === false || RED.caida;
 async function getJSON(url, ms = 10000) {
   const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
   try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
@@ -455,7 +458,7 @@ function guardarCacheNoti(feeds) {
   // Copia local para abrir al instante y para no quedar en blanco si el servidor no responde. Si no cabe, se achica.
   for (const [n, r] of [[12, 220], [7, 140], [4, 0]]) {
     const c = {}; for (const k in feeds) c[k] = feeds[k].slice(0, n).map(x => ({ title: x.title, link: x.link, date: x.date, image: x.image, summary: String(x.summary || '').slice(0, r) }));
-    try { localStorage.setItem('portal:cacheNoti', JSON.stringify({ t: Date.now(), f: c })); return; } catch {}
+    try { const t = Date.now(); localStorage.setItem('portal:cacheNoti', JSON.stringify({ t, f: c })); RED.notiT = t; return; } catch {}
   }
   metrica('noti_cache_lleno');
 }
@@ -466,10 +469,10 @@ async function cargarNoticias() {
     // Dos intentos al servidor; si falla, se conserva lo que ya se ve (nunca se reemplaza por vacío).
     for (let k = 0; k < 2 && !porFeed; k++) {
       try { const j = await getJSON('noticias.php?todo=1' + (k ? '&r=' + Date.now() : ''), k ? 30000 : 20000); if (j.feeds && Object.keys(j.feeds).length) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } }
-      catch (e) { metrica('noti_falla:' + (e && e.name === 'AbortError' ? 'tiempo' : /HTTP/.test(e && e.message) ? e.message.replace(/\D/g, '') : 'formato')); }
+      catch (e) { if (navigator.onLine !== false) metrica('noti_falla:' + (e && e.name === 'AbortError' ? 'tiempo' : /HTTP/.test(e && e.message) ? e.message.replace(/\D/g, '') : 'formato')); }
     }
-    if (!porFeed) { notiFallas++; setTimeout(cargarNoticias, Math.min(notiFallas, 4) * 30e3); if (!noti) { noti = {}; armarCola(); } return; }
-    notiFallas = 0;
+    if (!porFeed) { notiFallas++; RED.caida = true; pintarSinRed(); setTimeout(cargarNoticias, Math.min(notiFallas, 4) * 30e3); if (!noti) { noti = {}; armarCola(); } return; }
+    notiFallas = 0; RED.caida = false; pintarSinRed();
   } else {   // abierto como archivo local: rss2json
     porFeed = {};
     await Promise.allSettled(Object.keys(FEEDS).map(async k => {
@@ -610,7 +613,7 @@ const FOTO_MAL = (() => { const d = store.get('fotoMal', {}), lim = Date.now() -
 const hostDe = u => { try { return new URL(u).host; } catch { return ''; } };
 const fotoOk = u => !!u && !FOTO_MAL[hostDe(u)];
 function fotoFalla(u) {
-  const h = hostDe(u); if (!h || FOTO_MAL[h]) return;
+  const h = hostDe(u); if (!h || FOTO_MAL[h] || sinSenal()) return;
   FOTO_MAL[h] = Date.now(); store.set('fotoMal', FOTO_MAL); metrica('foto_mal:' + h.replace(/^www\./, '').slice(0, 30));
   try { if (mazoIni.pos < 3) mazoIni.cargar(); } catch {}   // si la tarjeta visible quedó sin foto, se rearma el mazo
 }
@@ -1270,7 +1273,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 26;
+const VER = 27;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2085,7 +2088,23 @@ function marcarDesliza(el) {
 new MutationObserver(() => $$('.cats').forEach(marcarDesliza)).observe($('#bloques'), { childList: true, subtree: true });
 $$('.cats').forEach(marcarDesliza);
 
-{ const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 7 * 864e5) { try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
+{ const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 7 * 864e5) { RED.notiT = cn.t; try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
+/* ---------- sin señal ---------- */
+function pintarSinRed() {
+  const el = $('#sinRed'); if (!el) return;
+  const off = sinSenal(); el.hidden = !off; if (!off) return;
+  const t = RED.notiT ? new Date(RED.notiT) : null;
+  const hora = t ? t.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : '';
+  const cuando = !t ? '' : ymd(t) === ymd(new Date()) ? `de hoy, ${hora}` : ymd(t) === ymd(addD(hoy0(), -1)) ? `de ayer, ${hora}` : `del ${fCorta(t)}, ${hora}`;
+  const frase = t ? `Estás viendo lo guardado ${cuando}` : 'Todavía no hay noticias guardadas';
+  el.innerHTML = `<span><b>Sin conexión.</b> ${esc(frase)}${/\.$/.test(frase) ? '' : '.'} Los juegos y herramientas funcionan igual.</span>`;
+}
+addEventListener('offline', pintarSinRed);
+addEventListener('online', () => {   // volvió la señal: se actualiza todo sin recargar
+  RED.caida = false; pintarSinRed();
+  try { cargarNoticias(); cargarFinanzas(); cargarSocial(); cargarDeportes(true); cargarClima(); cargarIndicadores(); cargarVersiculo(); if (!destacado) cargarDestacado(); } catch {}
+});
+pintarSinRed();
 try { armaDep(); if (Object.keys(depDatos.ligas).length) pintarDeportes(); else depDatos = null; } catch { depDatos = null; }
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
 cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial(); cargarVersiculo();
@@ -2098,4 +2117,4 @@ setInterval(cargarNoticias, 15 * 60e3);
   const vivo = ps.some(p => p.st === 'in'), pronto = ps.some(p => p.st === 'pre' && Math.abs(new Date(p.f) - t) < 20 * 60e3);
   setTimeout(() => { (document.hidden ? Promise.resolve() : cargarDeportes(true)).finally(refrescoDep); }, vivo || pronto ? 60e3 : 5 * 60e3);
 })();
-window.__appOk = true; try { sessionStorage.removeItem('portal:reparado'); } catch {}
+window.__appOk = true; try { sessionStorage.removeItem('portal:reparado'); $('#falla').hidden = true; } catch {}

@@ -1,17 +1,45 @@
-const V = 'hoy-v26';
-const SHELL = ['/', '/app.js?v=26', '/manifest.webmanifest', '/icon.svg'];
+// Hoy. · service worker: la app abre y se puede usar sin señal.
+// Cambia V, la versión de app.js y juegos.js (aquí, en index.html y VER en src/app_src.js) en cada publicación.
+const V = 'hoy-v27';
+const FUENTES = 'hoy-fuentes';   // letras de Google Fonts: se guardan una vez y no se borran al cambiar de versión
+const SHELL = ['/', '/app.js?v=27', '/juegos.js?v=27', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+// Páginas propias que conviene tener guardadas para leer sin señal (si alguna falla, las demás se guardan igual).
+const PAGINAS = ['/festivos/2027/', '/dolar-hoy/', '/un-dia-como-hoy/'];
+const ESPERA_RED = 3500;   // con señal débil, a los 3,5 s se muestra la copia guardada y la red sigue actualizándola por detrás
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => {}).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(V).then(c => Promise.all(SHELL.concat(PAGINAS).map(u =>
+    fetch(new Request(u, { cache: 'reload' })).then(r => r.ok ? c.put(u, r) : null).catch(() => null))))
+    .then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== FUENTES).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Red primero, siempre validando con el servidor (sin caché HTTP vieja); la copia local solo se usa sin conexión.
+
+const guardar = (req, r) => { if (r && r.ok && r.type !== 'opaque') { const cp = r.clone(); caches.open(V).then(c => c.put(req, cp)).catch(() => {}); } return r; };
+// Red primero, pero sin quedarse esperando: si la red no responde en ESPERA_RED o falla, va la copia guardada.
+function redOCopia(req, alterna) {
+  const red = fetch(req, { cache: 'no-cache' }).then(r => guardar(req, r));
+  const copia = () => caches.match(req, { ignoreSearch: req.mode === 'navigate' }).then(r => r || (alterna ? caches.match(alterna) : undefined));
+  return new Promise(ok => {
+    let listo = false;
+    const dar = r => { if (!listo && r) { listo = true; ok(r); } };
+    const t = setTimeout(() => copia().then(dar), ESPERA_RED);
+    red.then(r => { clearTimeout(t); dar(r); }, () => { clearTimeout(t); copia().then(r => { if (r) dar(r); else if (!listo) { listo = true; ok(Response.error()); } }); });
+  });
+}
+// Copia primero: para archivos con versión (app.js?v=27) y para las letras, que no cambian.
+function copiaORed(req, cache) {
+  return caches.match(req).then(r => r || fetch(req).then(r2 => { if (r2.ok) { const cp = r2.clone(); caches.open(cache).then(c => c.put(req, cp)).catch(() => {}); } return r2; }));
+}
+
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.endsWith('.php')) return;
-  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
-    if (r.ok) { const cp = r.clone(); caches.open(V).then(c => c.put(e.request, cp)); }
-    return r;
-  }).catch(() => caches.match(e.request).then(r => r || caches.match('/'))));
+  const req = e.request, u = new URL(req.url);
+  if (req.method !== 'GET') return;
+  if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(copiaORed(req, FUENTES)); return; }
+  // Datos (noticias.php, social.php…): los maneja la app con su propia copia en el teléfono.
+  if (u.origin !== location.origin || u.pathname.endsWith('.php')) return;
+  if (u.search.includes('v=') && /\.js$/.test(u.pathname)) { e.respondWith(copiaORed(req, V)); return; }
+  // Una sección (/finanzas/…) que nunca se abrió con señal: sirve la portada, la app abre la sección por la URL.
+  e.respondWith(redOCopia(req, req.mode === 'navigate' ? '/' : null));
 });
