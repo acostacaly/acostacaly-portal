@@ -120,7 +120,7 @@ td.d{{white-space:nowrap;width:74px}} td.d b{{font-size:20px}} td.d span{{color:
 td.n{{color:#9aa3b2;font-size:13px}}
 ul{{margin:14px 0 0 20px;color:#c3cad6}} li{{margin-top:6px}}
 .btn{{display:inline-block;margin-top:32px;padding:13px 22px;border-radius:14px;background:#34e0b4;color:#070b14;font-weight:600;text-decoration:none}}
-footer{{margin-top:40px;font-size:13px;color:#9aa3b2}}
+footer{{margin-top:40px;font-size:13px;color:#9aa3b2}} footer a{{color:#9aa3b2}}
 @media (prefers-color-scheme:light){{body{{background:#eef2f7;color:#0d1320;background-image:none}}.marca,h1,h2{{color:#0d1320}}p,ul{{color:#334}}
   td,th{{border-color:rgba(0,0,0,.08)}}.res div{{background:#fff;border-color:rgba(0,0,0,.06)}}tr.m th,.res b{{color:#0a8a6b}}}}
 </style>
@@ -146,7 +146,7 @@ footer{{margin-top:40px;font-size:13px;color:#9aa3b2}}
   aunque caigan en fin de semana. Desde 2026 la Ley 2578 suma el Día de la Virgen de Chiquinquirá (9 de julio), que también se pasa al lunes.</p>
 
   <a class="btn" href="/">Ver el próximo festivo en Hoy</a>
-  <footer>Fechas calculadas con las leyes vigentes en Colombia. Si el Gobierno o la Corte cambian algún festivo, esta página se actualiza.</footer>
+  <footer>Fechas calculadas con las leyes vigentes en Colombia. Si el Gobierno o la Corte cambian algún festivo, esta página se actualiza. <a href="/dolar-hoy/">Dólar hoy en Colombia</a></footer>
 </main>
 </body>
 </html>
