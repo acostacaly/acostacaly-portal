@@ -1,7 +1,7 @@
 'use strict';
 /* =========================================================
-   Hoy · Juegos (v16) — se carga al abrir la pestaña Juegos
-   Bloques · Sudoku · 2048 · Conecta 4 · Palabra del día
+   Hoy · Juegos (v17) — se carga al abrir la pestaña Juegos
+   Bloques · Sudoku · Acueducto · Conecta 4 · Palabra del día
    Capa común: cómo se juega, medallas, celebración, sonido, retos diarios y nivel de jugador.
    ========================================================= */
 const PALABRAS = 'ABEJA ABONO ACERO ACTOR AGUJA ALAMO ALDEA ALETA ALTAR ALZAR AMIGO ANCHO ANGEL ANIMO ANTES APODO ARBOL ARENA AREPA ARETE ARROZ ASADO ASTRO ATAJO ATLAS AUDAZ AUTOR AVENA AVISO AYUDA BAHIA BALON BANCO BANDA BARCO BARRO BELLO BICHO BINGO BOLSA BOMBA BORDE BRAZO BREVE BRISA BROMA BRUJA BUENA BUQUE BURRO CABLE CABRA CACAO CAIDA CALDO CALLE CALMA CALOR CAMPO CANAL CANOA CANTO CAPAZ CARNE CARRO CARTA CASCO CAUSA CAZAR CEBRA CERCA CERDO CESTA CHICO CHIVA CICLO CIELO CIFRA CINCO CIRCO CLARO CLASE CLAVE CLIMA COBRE COCHE COFRE COLOR COMER CORAL CORTE COSTA CREMA CRUCE CUERO CUEVA CULPA CURSO DANZA DEBIL DECIR DELTA DESEO DIOSA DISCO DOLOR DONDE DOSIS DRAMA DUCHA DUEÑO DULCE DUQUE ENANO ENERO ENVIO ERROR ETAPA EXITO EXTRA FALDA FALSO FALTA FANGO FAROL FAUNA FELIZ FERIA FIBRA FICHA FIERA FINCA FIRMA FLACO FLORA FONDO FORMA FRESA FRUTA FUEGO GAFAS GALLO GANAR GARZA GASTO GENTE GLOBO GOLPE GORDO GORRA GRADO GRANO GRASA GRAVE GRITO GRUPO GUAPO HABIL HACER HACHA HIELO HIMNO HOGAR HONGO HORNO HOTEL HUEVO HUMOR IGUAL JABON JARRA JAULA JOVEN JUEGO JUGAR JULIO JUNIO JUNTO JUSTO LABIO LAPIZ LARGO LATIR LAVAR LECHE LEJOS LENTO LEONA LETRA LIBRO LIDER LIMON LINEA LISTO LLAMA LLAVE LLENO LOCAL LUCHA LUGAR LUNES MADRE MANGO MARCO MAREO MARZO MAYOR MEDIO MEJOR MENOR MENTA MENTE METAL METRO MIEDO MIRAR MISMO MITAD MOLER MONTE MORAL MORIR MOSCA MOTOR MOVER MUCHO MUJER MUNDO MUSEO MUSGO NACER NADAR NAIPE NARIZ NEGRO NIEVE NOCHE NORTE NOVIA NUEVO NUNCA OLIVA ORDEN OREJA OTOÑO PADRE PAGAR PALMA PANAL PAPEL PARAR PARCE PARED PARTE PASAR PASTA PATIO PAUSA PAVOR PECHO PEDAL PEGAR PEINE PELEA PENAL PERLA PERRO PESCA PIANO PICAR PIEZA PILAR PINTA PINZA PISTA PLACA PLANO PLATA PLATO PLAYA PLAZA PLUMA POBRE PODER POEMA POETA POLLO POLVO PONER PRADO PRESA PRIMA PRISA PULPO PUNTO QUESO RADIO RAMPA RAZON RECTA REGLA REINA RELOJ REMAR RENTA RESTO RIFLE RIVAL ROBAR ROBLE RODAR ROLLO RONDA ROSAL RUANA RUBIO RUEDA RUIDO RUMBO SABIO SABOR SACAR SALIR SALSA SALTO SALUD SANTO SAUCE SECAR SELVA SERIE SEÑAL SEÑOR SIGLO SIGNO SILLA SOBRE SORDO SUAVE SUBIR SUCIO SUDOR SUELO SUEÑO TABLA TALLA TALLO TANGO TARDE TAREA TECHO TECLA TEJER TELAR TEMOR TENAZ TENIS TENOR TERCO TIBIO TIGRE TINTA TINTO TIRAR TOCAR TOMAR TONTO TORRE TORTA TOSCO TOTAL TRAGO TRAJE TRAMA TRAPO TRATO TRAZO TRIBU TRIGO TROPA TRUCO TUMBA TURNO UNIDO UNTAR USADO VAGON VALLE VALOR VAPOR VEJEZ VELOZ VENTA VERDE VIAJE VICIO VIDEO VIEJO VIGOR VIOLA VIRUS VISOR VISTA VIUDO VIVIR VOLAR VOTAR YEGUA YERNO ZANJA ZARPA ZORRO ZURDO'.split(' ');
@@ -44,8 +44,8 @@ function sumarXP(v, motivo) {
 const RETOS = [
   { id: 'b300', j: 'bloques', t: 'Haz 300 puntos en una partida de Bloques', ok: (e, d) => e === 'bloques_pts' && d.pts >= 300 },
   { id: 'b2l', j: 'bloques', t: 'Borra 2 líneas de un solo movimiento en Bloques', ok: (e, d) => e === 'bloques_lineas' && d.n >= 2 },
-  { id: 'g128', j: '2048', t: 'Consigue la ficha 128 en 2048', ok: (e, d) => e === '2048_ficha' && d.v >= 128 },
-  { id: 'g256', j: '2048', t: 'Consigue la ficha 256 en 2048', ok: (e, d) => e === '2048_ficha' && d.v >= 256 },
+  { id: 'adia', j: 'acueducto', t: 'Lleva el agua a todas las casas en el Acueducto del día', ok: (e) => e === 'acu_dia' },
+  { id: 'aoro', j: 'acueductol', t: 'Gana medalla de oro en un Acueducto libre', ok: (e, d) => e === 'acu_libre' && d.med === 'oro' },
   { id: 'sdia', j: 'sudoku', t: 'Resuelve el Sudoku del día', ok: (e) => e === 'sudoku_dia' },
   { id: 'sfac', j: 'sudokul', t: 'Resuelve un Sudoku libre sin errores', ok: (e, d) => e === 'sudoku_libre' && d.err === 0 },
   { id: 'c4g', j: 'c4', t: 'Gánale a la máquina en Conecta 4', ok: (e, d) => e === 'c4' && d.res === 'g' },
@@ -55,7 +55,7 @@ const RETOS = [
 ];
 function retosHoy() {
   const f = ymd(hoy0()); let R = store.get('retos', null);
-  if (!R || R.f !== f) {
+  if (!R || R.f !== f || R.ids.some(id => !RETOS.some(x => x.id === id))) {   // también si un reto ya no existe
     const rng = mulberry32(semilla() * 3 + 11), juegos = new Set(), ids = [];
     for (const r of shuffle(RETOS.slice(), rng)) { const jj = r.j.replace(/l$/, ''); if (ids.length < 3 && !juegos.has(jj)) { juegos.add(jj); ids.push(r.id); } }
     R = { f, ids, hechos: [] }; store.set('retos', R);
@@ -80,7 +80,7 @@ function evento(tipo, d = {}) {
 /* ---------- Capa común: hoja del juego, cómo se juega y final con medalla ---------- */
 const AYUDA = {
   bloques: ['Bloques', [['Arrastra', 'Toma una de las tres piezas de abajo y suéltala en el tablero.'], ['Completa líneas', 'Cada fila o columna llena desaparece y suma puntos.'], ['Haz combos', 'Borrar varias líneas a la vez, o seguidas, multiplica los puntos.'], ['No te encierres', 'La partida termina cuando ninguna pieza cabe. Deja espacio para las grandes.']], 'Medallas: bronce 500 · plata 1.500 · oro 3.000 puntos'],
-  2048: ['2048', [['Desliza', 'Mueve todas las fichas hacia arriba, abajo, izquierda o derecha.'], ['Suma', 'Dos fichas iguales que chocan se unen: 2+2=4, 4+4=8…'], ['Llega a 2048', 'Tras cada jugada aparece una ficha nueva. Que no se te llene el tablero.'], ['Truco', 'Deja la ficha más grande en una esquina y construye alrededor.']], 'Medallas por ficha: bronce 256 · plata 512 · oro 1.024 · diamante 2.048'],
+  acueducto: ['Acueducto', [['Gira', 'Toca un tubo para girarlo un cuarto de vuelta.'], ['Lleva el agua', 'El agua sale del tanque y corre por los tubos conectados. Cada casa debe quedar con agua.'], ['Sin regar', 'Ganas cuando todas las piezas están unidas y ningún tubo queda abierto.'], ['Fija y avanza', 'Mantén presionada una pieza para fijarla. Empieza por los bordes: allí los tubos tienen menos opciones.']], 'Medallas: oro cerca de los giros ideales y sin pistas · plata con 1 pista o más giros · bronce al terminar'],
   sudoku: ['Sudoku', [['La regla', 'Cada fila, columna y caja de 3×3 lleva los números del 1 al 9 sin repetir.'], ['Cómo jugar', 'Toca una casilla vacía y luego el número.'], ['Notas', 'Con ✎ anotas posibles números en pequeño.'], ['Tienes 3 vidas', 'Cada número equivocado cuesta una vida. También tienes 3 pistas.']], 'Medallas: oro sin errores ni pistas · plata con 1 error o pista · bronce al terminar'],
   c4: ['Conecta 4', [['Tu turno', 'Toca una columna para soltar tu ficha verde. Cae hasta el fondo.'], ['Gana', 'Junta cuatro seguidas: horizontal, vertical o en diagonal.'], ['Defiende', 'Mira las jugadas de la máquina (rojas) y bloquea sus líneas de tres.']], 'Medallas: ganar en Fácil bronce · Normal plata · Difícil oro'],
   palabra: ['Palabra', [['Adivina', 'Escribe una palabra de 5 letras y toca Enviar. Tienes 6 intentos.'], ['Pistas de color', 'Verde: letra en su lugar. Amarillo: está en la palabra, en otro lugar. Gris: no está.'], ['Todos igual', 'La Palabra del día es la misma para todos. Compara tu resultado.']], 'Medallas: 1-2 intentos oro · 3-4 plata · 5-6 bronce'],
@@ -140,7 +140,7 @@ function pintarJuegos() {
     </div>
     <div class="p-tit sub"><h2>Sin límite</h2><span class="s">juega cuando quieras</span></div>
     <div class="jgrid">
-      <button class="jc" data-a="2048"><span class="ic">2048</span><b>2048 ${med('2048')}</b><small>Desliza y suma fichas</small><span class="r">${rec('2048') ? 'Récord ' + nf(rec('2048'), 0) : 'Sin récord'}</span></button>
+      <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Del día #${n} listo`; })()}</span></button>
       <button class="jc" data-a="c4"><span class="ic c4i"><i></i><i></i><i></i><i></i></span><b>Conecta 4 ${med('c4')}</b><small>Contra la máquina</small><span class="r">${(() => { const s = store.get('c4Stats', { g: 0, p: 0, j: 0 }); return s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Sin partidas'; })()}</span></button>
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
@@ -151,7 +151,8 @@ function pintarJuegos() {
     else if (a === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
     else if (a === 'sudokul') hojaJuego('Sudoku', 'sudoku', () => jSudokuMenu());
     else if (a === 'palabra') hojaJuego(`Palabra del día #${n}`, 'palabra', () => jPalabra(true));
-    else if (a === '2048') hojaJuego('2048', '2048', j2048);
+    else if (a === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
+    else if (a === 'acueductol') hojaJuego('Acueducto', 'acueducto', jAcueductoMenu);
     else if (a === 'c4') hojaJuego('Conecta 4', 'c4', jC4Menu);
   };
   $('#jStats').textContent = `Nivel ${lv.n} · ${R.hechos.length}/3 retos hoy`;
@@ -360,83 +361,151 @@ function jSudoku(diaria, nivel = 'medio') {
 }
 
 /* =========================================================
-   2048 con fichas que se deslizan
+   ACUEDUCTO · gira los tubos y lleva el agua del tanque a todas las casas
+   El tablero sale de un árbol al azar, así que siempre tiene solución.
    ========================================================= */
-function j2048() {
-  limpiar(); limpiar = () => {};
-  let S = store.get('g2048', null), sid = 1, fichas = [], ocupado = false;
-  const nuevo = () => ({ g: Array(16).fill(0), pts: 0, gano: false, max: 0 });
-  const libres = () => { const o = new Set(fichas.map(t => t.r * 4 + t.c)); return [...Array(16).keys()].filter(i => !o.has(i)); };
-  const agregar = () => { const v = libres(); if (!v.length) return; const i = v[Math.floor(Math.random() * v.length)]; fichas.push({ id: sid++, v: Math.random() < .9 ? 2 : 4, r: Math.floor(i / 4), c: i % 4, nueva: true }); };
-  const aGrid = () => { const g = Array(16).fill(0); fichas.forEach(t => { g[t.r * 4 + t.c] = t.v; }); return g; };
-  if (!S) { S = nuevo(); agregar(); agregar(); S.g = aGrid(); } else S.g.forEach((v, i) => { if (v) fichas.push({ id: sid++, v, r: Math.floor(i / 4), c: i % 4 }); });
-  J.innerHTML = `<div class="g48">${cabecera('2048')}<div class="bq-hud"><div><small>Puntos</small><b id="gP">0</b></div><div class="bq-combo" id="gC"></div><div><small>Récord</small><b id="gR">0</b></div></div>
-    <div class="bq-meta" id="gM"></div>
-    <div class="g48-t" id="gT">${Array(16).fill('<span class="g48-c"></span>').join('')}<div class="g48-f" id="gF"></div></div><p class="faint g48-ay">Desliza en cualquier dirección. Las fichas iguales se suman.</p><button class="link-b bq-nuevo" id="gN">Empezar de nuevo</button></div>`;
-  conectarCabecera('2048');
-  const capa = $('#gF');
-  const meta = () => { const mx = Math.max(...fichas.map(t => t.v), 0), sig = [256, 512, 1024, 2048].find(x => x > mx), m = { 256: 'bronce', 512: 'plata', 1024: 'oro', 2048: 'diamante' }[sig];
-    $('#gM').innerHTML = sig ? `<span>Próxima medalla: <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0]}</b> con la ficha ${sig}</span><i style="width:${Math.min(100, Math.log2(mx || 2) / Math.log2(sig) * 100)}%"></i>` : '<span><b style="color:#7fe8ff">¡Llegaste a 2048!</b> Sigue por más.</span><i style="width:100%"></i>'; };
-  const pinta = () => {
-    const vivos = new Set(fichas.map(t => t.id));
-    capa.querySelectorAll('[data-id]').forEach(el => { if (!vivos.has(+el.dataset.id)) el.remove(); });
-    fichas.forEach(t => {
-      let el = capa.querySelector(`[data-id="${t.id}"]`);
-      if (!el) { el = document.createElement('i'); el.dataset.id = t.id; capa.appendChild(el); }
-      el.className = `v${Math.min(t.v, 4096)}${t.nueva ? ' nueva' : ''}${t.suma ? ' suma' : ''}`; el.textContent = t.v;
-      el.style.setProperty('--r', t.r); el.style.setProperty('--c', t.c);
-      t.nueva = t.suma = false;
-    });
-    $('#gP').textContent = nf(S.pts, 0); $('#gR').textContent = nf(Math.max(store.get('rec:2048', 0), S.pts), 0); meta();
-  };
-  const puedeMover = () => { const g = aGrid(); return g.includes(0) || g.some((v, i) => (i % 4 < 3 && v === g[i + 1]) || (i < 12 && v === g[i + 4])); };
-  const fin = () => {
-    const mx = Math.max(...fichas.map(t => t.v)), prev = store.get('rec2048prev', 0), nuevoRec = S.pts > prev; store.set('g2048', null);
-    const medalla = mx >= 2048 ? 'diamante' : mx >= 1024 ? 'oro' : mx >= 512 ? 'plata' : mx >= 256 ? 'bronce' : null;
-    const xp = sumarXP(10 + Math.floor(S.pts / 200)); metrica('juego_fin:2048');
-    finJuego({ id: '2048', titulo: 'Sin movimientos', valor: nf(S.pts, 0), detalle: `Ficha mayor: ${mx}`, medalla, record: nuevoRec && prev > 0, xp,
-      acciones: [['Otra partida', ov => { ov.remove(); store.set('rec2048prev', store.get('rec:2048', 0)); S = nuevo(); fichas = []; capa.innerHTML = ''; agregar(); agregar(); S.g = aGrid(); store.set('g2048', S); pinta(); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en 2048 (ficha ${mx}) en Hoy.\n${location.origin}/#juegos`)]] });
-  };
-  const mover = dir => {
-    if (ocupado) return;
-    const vec = { izq: [0, -1], der: [0, 1], arr: [-1, 0], aba: [1, 0] }[dir];
-    const orden = [...fichas].sort((a, b) => dir === 'izq' ? a.c - b.c : dir === 'der' ? b.c - a.c : dir === 'arr' ? a.r - b.r : b.r - a.r);
-    const mapa = {}; fichas.forEach(t => { mapa[t.r * 4 + t.c] = t; });
-    let movio = false, gan = 0; const fusion = new Set(), quitar = [];
-    for (const t of orden) {
-      let r = t.r, c = t.c;
-      while (true) {
-        const nr = r + vec[0], nc = c + vec[1]; if (nr < 0 || nr > 3 || nc < 0 || nc > 3) break;
-        const o = mapa[nr * 4 + nc];
-        if (!o) { r = nr; c = nc; continue; }
-        if (o.v === t.v && !fusion.has(o.id) && !o.quitar) { r = nr; c = nc; t.quitar = true; o.v *= 2; o.suma = true; fusion.add(o.id); gan += o.v; quitar.push(t); }
-        break;
-      }
-      if (r !== t.r || c !== t.c) { movio = true; delete mapa[t.r * 4 + t.c]; t.r = r; t.c = c; if (!t.quitar) mapa[r * 4 + c] = t; }
+const AC_NIV = { facil: ['Fácil', 5], medio: ['Medio', 7], dificil: ['Difícil', 9] };
+const AC_U = 1, AC_R = 2, AC_D = 4, AC_L = 8;
+const acRot = m => ((m << 1) | (m >> 3)) & 15;                 // un giro a la derecha
+const acRotN = (m, k) => { for (let i = 0; i < (k % 4 + 4) % 4; i++) m = acRot(m); return m; };
+const AC_DIRS = [[AC_U, -1, 0, AC_D], [AC_R, 0, 1, AC_L], [AC_D, 1, 0, AC_U], [AC_L, 0, -1, AC_R]];
+function acGenerar(n, rng) {
+  // Árbol al azar desde el centro: crece por cualquier punta abierta, así sale con ramas y no un solo pasillo.
+  const sol = Array(n * n).fill(0), en = Array(n * n).fill(false), src = Math.floor(n / 2) * n + Math.floor(n / 2);
+  en[src] = true; let borde = [src], quedan = n * n - 1;
+  while (quedan) {
+    const k = Math.floor(rng() * borde.length), i = borde[k], r = Math.floor(i / n), c = i % n;
+    const op = AC_DIRS.filter(([, dr, dc]) => { const rr = r + dr, cc = c + dc; return rr >= 0 && rr < n && cc >= 0 && cc < n && !en[rr * n + cc]; });
+    const grado = [AC_U, AC_R, AC_D, AC_L].filter(b => sol[i] & b).length;
+    if (!op.length) { borde.splice(k, 1); continue; }
+    if (grado >= 3 && rng() < .85) continue;   // pocas cruces: se prefiere crecer por otra punta
+    const [b, dr, dc, o] = op[Math.floor(rng() * op.length)], j = (r + dr) * n + c + dc;
+    sol[i] |= b; sol[j] |= o; en[j] = true; borde.push(j); quedan--;
+  }
+  // Se revuelve: cada pieza queda girada al azar. Se cuenta el mínimo de toques para resolverlo.
+  let base, par;
+  do {
+    base = sol.map(m => acRotN(m, Math.floor(rng() * 4))); par = 0;
+    base.forEach((m, i) => { let k = 0; while (acRotN(m, k) !== sol[i]) k++; par += k; });
+  } while (par < n * n * .55);
+  return { n, src, sol, base, par };
+}
+function acAgua(S) {
+  // Qué piezas reciben agua desde el tanque y si hay alguna boca abierta.
+  const n = S.n, cur = S.base.map((m, i) => acRotN(m, S.giros[i])), con = Array(n * n).fill(false), pila = [S.src]; con[S.src] = true;
+  let fuga = false;
+  while (pila.length) {
+    const i = pila.pop(), r = Math.floor(i / n), c = i % n;
+    for (const [b, dr, dc, o] of AC_DIRS) {
+      if (!(cur[i] & b)) continue;
+      const rr = r + dr, cc = c + dc, j = rr * n + cc;
+      if (rr < 0 || rr >= n || cc < 0 || cc >= n || !(cur[j] & o)) { fuga = true; continue; }
+      if (!con[j]) { con[j] = true; pila.push(j); }
     }
-    if (!movio) return;
-    ocupado = true; sonar(gan ? 'ok' : 'tic');
-    quitar.forEach(t => { const el = capa.querySelector(`[data-id="${t.id}"]`); if (el) { el.style.setProperty('--r', t.r); el.style.setProperty('--c', t.c); el.style.zIndex = 0; } });
-    const vivos = fichas.filter(t => !t.quitar);
-    vivos.forEach(t => { const el = capa.querySelector(`[data-id="${t.id}"]`); if (el) { el.style.setProperty('--r', t.r); el.style.setProperty('--c', t.c); } });
-    setTimeout(() => {
-      fichas = vivos; agregar(); S.pts += gan; S.g = aGrid();
-      if (gan) { const cc = $('#gC'); cc.textContent = '+' + gan; cc.classList.remove('on'); void cc.offsetWidth; cc.classList.add('on'); }
-      const mx = Math.max(...fichas.map(t => t.v)); if (mx > (S.max || 0)) { S.max = mx; evento('2048_ficha', { v: mx }); if (mx >= 256) sonar('combo'); }
-      if (S.pts > store.get('rec:2048', 0)) store.set('rec:2048', S.pts);
-      store.set('g2048', S); pinta(); ocupado = false;
-      if (!S.gano && mx >= 2048) { S.gano = true; toast('¡Llegaste a 2048! Puedes seguir'); confeti(J); sonar('gana'); }
-      if (!puedeMover()) setTimeout(fin, 400);
-    }, 120);
+  }
+  return { cur, con, listo: !fuga && con.every(Boolean) };
+}
+function acSvg(m) {
+  const brazos = [[AC_U, 'M50 50V-2'], [AC_R, 'M50 50H102'], [AC_D, 'M50 50V102'], [AC_L, 'M50 50H-2']].filter(([b]) => m & b).map(([, d]) => d).join('');
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path class="ac-tb" d="${brazos}"/><path class="ac-ag" d="${brazos}"/><circle class="ac-tb" cx="50" cy="50" r="13"/><circle class="ac-ag" cx="50" cy="50" r="6"/></svg>`;
+}
+const AC_CASA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>';
+const AC_TANQUE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c3 3.6 5.5 6.6 5.5 9.6a5.5 5.5 0 0 1-11 0c0-3 2.5-6 5.5-9.6z"/></svg>';
+function jAcueductoMenu() {
+  const f = ymd(hoy0()), hd = store.get('acuHist', {})[f];
+  J.innerHTML = `<div class="j-intro">${cabecera('acueducto')}<div class="tag">Acueducto</div><h3>Lleva el agua a todas las casas</h3><p>Toca los tubos para girarlos hasta que el agua del tanque llegue a cada casa sin regarse.</p>
+    <button class="btn pri ac-dia" data-d>Acueducto del día #${nJuego()}<small style="display:block;font-size:11px;opacity:.85">${hd ? (hd.ok ? `Resuelto en ${fmtT(hd.t)}` : 'En curso') : '7×7 · el mismo para todos'}</small></button>
+    <div class="tag" style="margin-top:22px">Libre</div>
+    <div class="sd-niv">${Object.entries(AC_NIV).map(([k, v]) => `<button class="btn" data-n="${k}">${v[0]}<small style="display:block;font-size:11px;opacity:.8">${v[1]}×${v[1]}</small></button>`).join('')}</div>
+    <div class="rec">${store.get('acuLibres', 0) ? `${plural(store.get('acuLibres'), 'acueducto')} libre${store.get('acuLibres') === 1 ? '' : 's'} resuelto${store.get('acuLibres') === 1 ? '' : 's'}${rachaDe('acuHist') ? ' · racha del día: ' + plural(rachaDe('acuHist'), 'día') : ''}` : (rachaDe('acuHist') ? 'Racha del día: ' + plural(rachaDe('acuHist'), 'día') : 'Aún no has jugado libre')}</div></div>`;
+  conectarCabecera('acueducto');
+  J.querySelector('[data-d]').onclick = () => jAcueducto(true);
+  J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jAcueducto(false, b.dataset.n); };
+}
+function jAcueducto(diaria, nivel = 'medio') {
+  limpiar(); limpiar = () => {};
+  const f = ymd(hoy0()), hist = store.get('acuHist', {});
+  let S = diaria ? store.get('acuDia', null) : store.get('acuLibre', null);
+  if (diaria && (!S || S.f !== f)) S = null;
+  if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
+  if (!S) {
+    const n = diaria ? 7 : AC_NIV[nivel][1], g = acGenerar(n, diaria ? mulberry32(semilla() * 13 + 5) : Math.random);
+    S = { f, niv: diaria ? 'medio' : nivel, ...g, giros: Array(n * n).fill(0), fijas: [], mov: 0, pistas: 0, t: 0, ok: false };
+  }
+  const n = S.n, guardar = () => store.set(diaria ? 'acuDia' : 'acuLibre', S);
+  let iv = null, A = acAgua(S);
+  const casas = () => S.sol.map((m, i) => i !== S.src && [AC_U, AC_R, AC_D, AC_L].filter(b => m & b).length === 1 ? i : -1).filter(i => i >= 0);
+  const CASAS = casas();
+  const medallaDe = () => S.pistas === 0 && S.mov <= Math.ceil(S.par * 1.25) + 2 ? 'oro' : S.pistas <= 1 && S.mov <= S.par * 2 + 4 ? 'plata' : 'bronce';
+  J.innerHTML = `<div class="ac">${cabecera('acueducto')}<div class="bq-hud"><div><small>Giros</small><b id="acG">0</b></div><div><small>${diaria ? `Del día #${nJuego()}` : AC_NIV[S.niv][0]}</small><b id="acT">${fmtT(S.t)}</b></div><div><small>Ideal</small><b>${S.par}</b></div></div>
+    <div class="bq-meta" id="acM"></div>
+    <div class="ac-t" id="acTab" style="--n:${n}">${S.base.map((m, i) => `<button class="ac-c" data-i="${i}" aria-label="Tubo ${Math.floor(i / n) + 1}-${i % n + 1}"><span class="ac-p" style="transform:rotate(${S.giros[i] * 90}deg)">${acSvg(m)}</span>${i === S.src ? `<span class="ac-o ac-tq">${AC_TANQUE}</span>` : CASAS.includes(i) ? `<span class="ac-o ac-ca">${AC_CASA}</span>` : ''}</button>`).join('')}</div>
+    <p class="faint ac-ay">Toca para girar. Mantén presionado para fijar una pieza que ya está bien.</p>
+    <div class="sd-acc"><button class="btn" id="acP">💡 Pista</button><button class="btn" id="acR">↺ Revolver de nuevo</button></div></div>`;
+  conectarCabecera('acueducto');
+  const tab = $('#acTab'), celdas = [...tab.children];
+  const pinta = () => {
+    A = acAgua(S);
+    celdas.forEach((b, i) => { b.classList.toggle('agua', A.con[i]); b.classList.toggle('fija', S.fijas.includes(i)); });
+    const llenas = CASAS.filter(i => A.con[i]).length, m = medallaDe();
+    $('#acG').textContent = S.mov;
+    $('#acM').innerHTML = `<span>Casas con agua: <b>${llenas} de ${CASAS.length}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${llenas / CASAS.length * 100}%"></i>`;
+    $('#acP').textContent = `💡 Pista (${3 - S.pistas})`; $('#acP').disabled = S.pistas >= 3 || S.ok;
   };
-  let x0 = null, y0 = null; const t = $('#gT');
-  t.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; t.setPointerCapture(e.pointerId); });
-  t.addEventListener('pointerup', e => { if (x0 == null) return; const dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return; mover(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'der' : 'izq') : (dy > 0 ? 'aba' : 'arr')); });
-  const tecla = e => { const d = { ArrowLeft: 'izq', ArrowRight: 'der', ArrowUp: 'arr', ArrowDown: 'aba' }[e.key]; if (d) { e.preventDefault(); mover(d); } };
-  document.addEventListener('keydown', tecla); limpiar = () => document.removeEventListener('keydown', tecla);
-  $('#gN').onclick = () => { S = nuevo(); fichas = []; capa.innerHTML = ''; agregar(); agregar(); S.g = aGrid(); store.set('g2048', S); pinta(); };
-  store.set('rec2048prev', store.get('rec:2048', 0));
-  pinta(); if (!puedeMover()) fin();
+  const final = () => {
+    clearInterval(iv); S.ok = true; guardar(); pinta();
+    tab.classList.add('lleno'); sonar('combo');
+    const medalla = medallaDe(), nuevo = diaria ? !(hist[f] && hist[f].ok) : true;
+    if (diaria) { if (!(hist[f] && hist[f].ok)) { hist[f] = { ok: true, t: S.t, mov: S.mov }; store.set('acuHist', hist); } }
+    else { store.set('acuLibres', store.get('acuLibres', 0) + 1); store.set('acuLibre', null); }
+    const kr = 'acuRec:' + n, rec = store.get(kr, 0), record = !rec || S.t < rec; if (record) store.set(kr, S.t);
+    if (nuevo) evento(diaria ? 'acu_dia' : 'acu_libre', { med: medalla, n, pistas: S.pistas });
+    const xp = nuevo ? sumarXP({ 5: 20, 7: 35, 9: 55 }[n] + (medalla === 'oro' ? 20 : 0)) : 0;
+    metrica('juego_fin:acueducto');
+    setTimeout(() => finJuego({ id: 'acueducto', titulo: diaria ? `Acueducto del día #${nJuego()}` : `Acueducto ${AC_NIV[S.niv][0]} · ${n}×${n}`, valor: fmtT(S.t),
+      detalle: `${plural(S.mov, 'giro')} (ideal ${S.par}) · ${plural(S.pistas, 'pista')}${diaria && rachaDe('acuHist') > 1 ? ` · racha de ${rachaDe('acuHist')} días` : ''}`, medalla, record: record && rec > 0, xp,
+      acciones: diaria ? [['Compartir', () => compartir(`Llevé el agua a todas las casas en el Acueducto del día #${nJuego()}: ${fmtT(S.t)} y ${plural(S.mov, 'giro')}${medalla ? ' · medalla de ' + MEDALLA[medalla][0] : ''} 💧\n${location.origin}/#juegos`)], ['Jugar uno libre', () => jAcueductoMenu()]]
+        : [['Otro acueducto', () => jAcueducto(false, S.niv)], ['Cambiar nivel', () => jAcueductoMenu()]] }), 900);
+  };
+  const girar = i => {
+    if (S.ok || S.fijas.includes(i)) { if (S.fijas.includes(i)) sonar('mal'); return; }
+    const antes = A.con.filter(Boolean).length;
+    S.giros[i]++; S.mov++; celdas[i].firstChild.style.transform = `rotate(${S.giros[i] * 90}deg)`;
+    if (S.mov === 1 && !iv) arrancar();
+    pinta(); guardar();
+    const ahora = A.con.filter(Boolean).length;
+    sonar(ahora > antes + 2 ? 'ok' : 'pon');
+    if (A.listo) final();
+  };
+  const fijar = i => { if (S.ok) return; const k = S.fijas.indexOf(i); if (k >= 0) S.fijas.splice(k, 1); else S.fijas.push(i); sonar('tic'); try { navigator.vibrate && navigator.vibrate(12); } catch {} pinta(); guardar(); };
+  // Toque corto gira; presionar medio segundo fija o suelta la pieza.
+  let pr = null;
+  tab.addEventListener('pointerdown', e => { const b = e.target.closest('.ac-c'); if (!b) return; const i = +b.dataset.i; pr = { i, larga: false, t: setTimeout(() => { if (pr && pr.i === i) { pr.larga = true; fijar(i); } }, 480) }; });
+  const soltar = e => { if (!pr) return; clearTimeout(pr.t); const p = pr; pr = null; if (e.type === 'pointerup' && !p.larga) { const b = e.target.closest('.ac-c'); if (b && +b.dataset.i === p.i) girar(p.i); } };
+  tab.addEventListener('pointerup', soltar); tab.addEventListener('pointercancel', soltar); tab.addEventListener('pointerleave', soltar);
+  tab.addEventListener('contextmenu', e => e.preventDefault());
+  tab.addEventListener('keydown', e => { const b = e.target.closest('.ac-c'); if (!b) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); girar(+b.dataset.i); } else if (e.key === 'f' || e.key === 'F') fijar(+b.dataset.i); });
+  $('#acP').onclick = () => {
+    if (S.pistas >= 3 || S.ok) return;
+    // Arregla una pieza mal puesta, de preferencia junto al agua para que se note el avance.
+    const mal = S.base.map((m, i) => i).filter(i => acRotN(S.base[i], S.giros[i]) !== S.sol[i]);
+    if (!mal.length) return;
+    const cerca = mal.filter(i => { const r = Math.floor(i / n), c = i % n; return AC_DIRS.some(([, dr, dc]) => { const rr = r + dr, cc = c + dc; return rr >= 0 && rr < n && cc >= 0 && cc < n && A.con[rr * n + cc]; }); });
+    const i = (cerca.length ? cerca : mal)[0]; let k = 0; while (acRotN(S.base[i], S.giros[i] + k) !== S.sol[i]) k++;
+    S.giros[i] += k; S.pistas++; if (!S.fijas.includes(i)) S.fijas.push(i);
+    celdas[i].firstChild.style.transform = `rotate(${S.giros[i] * 90}deg)`; celdas[i].classList.add('pista'); setTimeout(() => celdas[i].classList.remove('pista'), 900);
+    if (!iv) arrancar(); sonar('ok'); pinta(); guardar(); if (A.listo) final();
+  };
+  $('#acR').onclick = () => {
+    if (diaria && !S.ok) { S.giros = S.giros.map(() => 0); S.fijas = []; S.mov = 0; S.pistas = 0; celdas.forEach(b => { b.firstChild.style.transform = 'rotate(0deg)'; }); pinta(); guardar(); toast('Volviste al tablero inicial'); return; }
+    if (diaria) { jAcueductoMenu(); return; }
+    store.set('acuLibre', null); jAcueducto(false, S.niv);
+  };
+  $('#acR').textContent = diaria ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
+  const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#acT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
+  if (S.ok) tab.classList.add('lleno'); else if (S.mov) arrancar();
+  guardar(); pinta();
+  limpiar = () => { clearInterval(iv); guardar(); };
 }
 
 /* =========================================================
