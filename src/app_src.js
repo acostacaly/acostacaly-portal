@@ -1265,7 +1265,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 22;
+const VER = 24;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1959,9 +1959,10 @@ function porQueItems() {
   }
   return out;
 }
+const pqMala = new Set();
 function pintarPorQue() {
   const el = $('#nPorQue'); if (!el) return;
-  const L = porQueItems();
+  const L = porQueItems().filter(t => !pqMala.has(t.img));
   if (L.length < 3) { el.hidden = true; return; }
   el.hidden = false;
   const car = el.querySelector('.so-car'), x0 = car ? car.scrollLeft : 0;
@@ -1970,6 +1971,9 @@ function pintarPorQue() {
       <span class="pq-n">${i + 1}${t.g.tr ? ` · ${esc(fmtTr(t.g.tr))}+ búsquedas` : ''}</span>
       <span class="pq-t"><b>${esc(cap(t.g.q))}</b><small>${esc(recorta(t.por, 120))}</small><em>${esc(t.src || '')}</em></span></button>`).join('')}</div>`;
   const nc = el.querySelector('.so-car'); if (x0) nc.scrollLeft = x0; marcarDesliza(nc);
+  // Si una foto no carga (o llega diminuta), esa tarjeta sale del carrusel: nunca se muestra una tarjeta sin foto.
+  L.forEach(t => { const im = new Image(), mala = () => { if (pqMala.has(t.img)) return; pqMala.add(t.img); pintarPorQue(); };
+    im.onerror = mala; im.onload = () => { if (im.naturalWidth < 60) mala(); }; im.src = t.img; });
   el.onclick = e => { const b = e.target.closest('.pq'); if (!b) return; const t = L[+b.dataset.i]; metrica('por_que_tend');
     const l = notasTrend(t.g).filter(y => !PROMO.test(y.title)); if (t.propia) l.unshift(t.propia); if (l.length) abrirLector(l[0], l, 0); };
 }

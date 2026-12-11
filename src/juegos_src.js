@@ -1,7 +1,7 @@
 'use strict';
 /* =========================================================
    Hoy · Juegos (v17) — se carga al abrir la pestaña Juegos
-   Bloques · Sudoku · Acueducto · Conecta 4 · Palabra del día
+   Bloques · Sudoku · Acueducto · Frutería · Conecta 4 · Palabra del día
    Capa común: cómo se juega, medallas, celebración, sonido, retos diarios y nivel de jugador.
    ========================================================= */
 const PALABRAS = 'ABEJA ABONO ACERO ACTOR AGUJA ALAMO ALDEA ALETA ALTAR ALZAR AMIGO ANCHO ANGEL ANIMO ANTES APODO ARBOL ARENA AREPA ARETE ARROZ ASADO ASTRO ATAJO ATLAS AUDAZ AUTOR AVENA AVISO AYUDA BAHIA BALON BANCO BANDA BARCO BARRO BELLO BICHO BINGO BOLSA BOMBA BORDE BRAZO BREVE BRISA BROMA BRUJA BUENA BUQUE BURRO CABLE CABRA CACAO CAIDA CALDO CALLE CALMA CALOR CAMPO CANAL CANOA CANTO CAPAZ CARNE CARRO CARTA CASCO CAUSA CAZAR CEBRA CERCA CERDO CESTA CHICO CHIVA CICLO CIELO CIFRA CINCO CIRCO CLARO CLASE CLAVE CLIMA COBRE COCHE COFRE COLOR COMER CORAL CORTE COSTA CREMA CRUCE CUERO CUEVA CULPA CURSO DANZA DEBIL DECIR DELTA DESEO DIOSA DISCO DOLOR DONDE DOSIS DRAMA DUCHA DUEÑO DULCE DUQUE ENANO ENERO ENVIO ERROR ETAPA EXITO EXTRA FALDA FALSO FALTA FANGO FAROL FAUNA FELIZ FERIA FIBRA FICHA FIERA FINCA FIRMA FLACO FLORA FONDO FORMA FRESA FRUTA FUEGO GAFAS GALLO GANAR GARZA GASTO GENTE GLOBO GOLPE GORDO GORRA GRADO GRANO GRASA GRAVE GRITO GRUPO GUAPO HABIL HACER HACHA HIELO HIMNO HOGAR HONGO HORNO HOTEL HUEVO HUMOR IGUAL JABON JARRA JAULA JOVEN JUEGO JUGAR JULIO JUNIO JUNTO JUSTO LABIO LAPIZ LARGO LATIR LAVAR LECHE LEJOS LENTO LEONA LETRA LIBRO LIDER LIMON LINEA LISTO LLAMA LLAVE LLENO LOCAL LUCHA LUGAR LUNES MADRE MANGO MARCO MAREO MARZO MAYOR MEDIO MEJOR MENOR MENTA MENTE METAL METRO MIEDO MIRAR MISMO MITAD MOLER MONTE MORAL MORIR MOSCA MOTOR MOVER MUCHO MUJER MUNDO MUSEO MUSGO NACER NADAR NAIPE NARIZ NEGRO NIEVE NOCHE NORTE NOVIA NUEVO NUNCA OLIVA ORDEN OREJA OTOÑO PADRE PAGAR PALMA PANAL PAPEL PARAR PARCE PARED PARTE PASAR PASTA PATIO PAUSA PAVOR PECHO PEDAL PEGAR PEINE PELEA PENAL PERLA PERRO PESCA PIANO PICAR PIEZA PILAR PINTA PINZA PISTA PLACA PLANO PLATA PLATO PLAYA PLAZA PLUMA POBRE PODER POEMA POETA POLLO POLVO PONER PRADO PRESA PRIMA PRISA PULPO PUNTO QUESO RADIO RAMPA RAZON RECTA REGLA REINA RELOJ REMAR RENTA RESTO RIFLE RIVAL ROBAR ROBLE RODAR ROLLO RONDA ROSAL RUANA RUBIO RUEDA RUIDO RUMBO SABIO SABOR SACAR SALIR SALSA SALTO SALUD SANTO SAUCE SECAR SELVA SERIE SEÑAL SEÑOR SIGLO SIGNO SILLA SOBRE SORDO SUAVE SUBIR SUCIO SUDOR SUELO SUEÑO TABLA TALLA TALLO TANGO TARDE TAREA TECHO TECLA TEJER TELAR TEMOR TENAZ TENIS TENOR TERCO TIBIO TIGRE TINTA TINTO TIRAR TOCAR TOMAR TONTO TORRE TORTA TOSCO TOTAL TRAGO TRAJE TRAMA TRAPO TRATO TRAZO TRIBU TRIGO TROPA TRUCO TUMBA TURNO UNIDO UNTAR USADO VAGON VALLE VALOR VAPOR VEJEZ VELOZ VENTA VERDE VIAJE VICIO VIDEO VIEJO VIGOR VIOLA VIRUS VISOR VISTA VIUDO VIVIR VOLAR VOTAR YEGUA YERNO ZANJA ZARPA ZORRO ZURDO'.split(' ');
@@ -46,6 +46,8 @@ const RETOS = [
   { id: 'b2l', j: 'bloques', t: 'Borra 2 líneas de un solo movimiento en Bloques', ok: (e, d) => e === 'bloques_lineas' && d.n >= 2 },
   { id: 'adia', j: 'acueducto', t: 'Lleva el agua a todas las casas en el Acueducto del día', ok: (e) => e === 'acu_dia' },
   { id: 'aoro', j: 'acueductol', t: 'Gana medalla de oro en un Acueducto libre', ok: (e, d) => e === 'acu_libre' && d.med === 'oro' },
+  { id: 'fdia', j: 'fruteria', t: 'Prepara todos los jugos de la Frutería del día', ok: (e) => e === 'fr_dia' },
+  { id: 'foro', j: 'fruterial', t: 'Gana medalla de oro en una Frutería libre', ok: (e, d) => e === 'fr_libre' && d.med === 'oro' },
   { id: 'sdia', j: 'sudoku', t: 'Resuelve el Sudoku del día', ok: (e) => e === 'sudoku_dia' },
   { id: 'sfac', j: 'sudokul', t: 'Resuelve un Sudoku libre sin errores', ok: (e, d) => e === 'sudoku_libre' && d.err === 0 },
   { id: 'c4g', j: 'c4', t: 'Gánale a la máquina en Conecta 4', ok: (e, d) => e === 'c4' && d.res === 'g' },
@@ -81,6 +83,7 @@ function evento(tipo, d = {}) {
 const AYUDA = {
   bloques: ['Bloques', [['Arrastra', 'Toma una de las tres piezas de abajo y suéltala en el tablero.'], ['Completa líneas', 'Cada fila o columna llena desaparece y suma puntos.'], ['Haz combos', 'Borrar varias líneas a la vez, o seguidas, multiplica los puntos.'], ['No te encierres', 'La partida termina cuando ninguna pieza cabe. Deja espacio para las grandes.']], 'Medallas: bronce 500 · plata 1.500 · oro 3.000 puntos'],
   acueducto: ['Acueducto', [['Gira', 'Toca un tubo para girarlo un cuarto de vuelta.'], ['Lleva el agua', 'El agua sale del tanque y corre por los tubos conectados. Cada casa debe quedar con agua.'], ['Sin regar', 'Ganas cuando todas las piezas están unidas y ningún tubo queda abierto.'], ['Fija y avanza', 'Mantén presionada una pieza para fijarla. Empieza por los bordes: allí los tubos tienen menos opciones.']], 'Medallas: oro cerca de los giros ideales y sin pistas · plata con 1 pista o más giros · bronce al terminar'],
+  fruteria: ['Frutería', [['Elige', 'Toca un vaso para tomar la fruta de arriba (y las iguales que estén debajo de ella).'], ['Sirve', 'Toca otro vaso para pasarlas. Solo caen sobre la misma fruta o en un vaso vacío, y cada vaso lleva 4.'], ['Licúa', 'Un vaso con 4 frutas iguales se vuelve jugo. Gana cuando todos los jugos estén listos.'], ['La canasta', 'Guarda una fruta suelta cuando te trabes. Te salva, pero quita el oro. También puedes deshacer.']], 'Medallas: oro sin canasta ni deshacer · plata hasta 3 deshacer · bronce al terminar'],
   sudoku: ['Sudoku', [['La regla', 'Cada fila, columna y caja de 3×3 lleva los números del 1 al 9 sin repetir.'], ['Cómo jugar', 'Toca una casilla vacía y luego el número.'], ['Notas', 'Con ✎ anotas posibles números en pequeño.'], ['Tienes 3 vidas', 'Cada número equivocado cuesta una vida. También tienes 3 pistas.']], 'Medallas: oro sin errores ni pistas · plata con 1 error o pista · bronce al terminar'],
   c4: ['Conecta 4', [['Tu turno', 'Toca una columna para soltar tu ficha verde. Cae hasta el fondo.'], ['Gana', 'Junta cuatro seguidas: horizontal, vertical o en diagonal.'], ['Defiende', 'Mira las jugadas de la máquina (rojas) y bloquea sus líneas de tres.']], 'Medallas: ganar en Fácil bronce · Normal plata · Difícil oro'],
   palabra: ['Palabra', [['Adivina', 'Escribe una palabra de 5 letras y toca Enviar. Tienes 6 intentos.'], ['Pistas de color', 'Verde: letra en su lugar. Amarillo: está en la palabra, en otro lugar. Gris: no está.'], ['Todos igual', 'La Palabra del día es la misma para todos. Compara tu resultado.']], 'Medallas: 1-2 intentos oro · 3-4 plata · 5-6 bronce'],
@@ -139,8 +142,9 @@ function pintarJuegos() {
       <button class="jd" data-a="palabra"><span class="tag">Palabra del día #${n} ${med('palabra')}</span><b>${pw ? (pw.ok ? `En ${plural(pw.t, 'intento')}` : 'Hoy se escapó') : '5 letras, 6 intentos'}</b><small>${rachaDe('palHist') ? 'Racha: ' + plural(rachaDe('palHist'), 'día') : 'La misma para todos'}</small></button>
     </div>
     <div class="p-tit sub"><h2>Sin límite</h2><span class="s">juega cuando quieras</span></div>
-    <div class="jgrid">
-      <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Del día #${n} listo`; })()}</span></button>
+    <div class="jgrid j4">
+      <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
+      <button class="jc" data-a="fruterial"><span class="ic fr-ic">🍓</span><b>Frutería ${med('fruteria')}</b><small>Ordena frutas y prepara jugos</small><span class="r">${(() => { const h = store.get('frHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
       <button class="jc" data-a="c4"><span class="ic c4i"><i></i><i></i><i></i><i></i></span><b>Conecta 4 ${med('c4')}</b><small>Contra la máquina</small><span class="r">${(() => { const s = store.get('c4Stats', { g: 0, p: 0, j: 0 }); return s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Sin partidas'; })()}</span></button>
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
@@ -153,6 +157,8 @@ function pintarJuegos() {
     else if (a === 'palabra') hojaJuego(`Palabra del día #${n}`, 'palabra', () => jPalabra(true));
     else if (a === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
     else if (a === 'acueductol') hojaJuego('Acueducto', 'acueducto', jAcueductoMenu);
+    else if (a === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
+    else if (a === 'fruterial') hojaJuego('Frutería', 'fruteria', jFruteriaMenu);
     else if (a === 'c4') hojaJuego('Conecta 4', 'c4', jC4Menu);
   };
   $('#jStats').textContent = `Nivel ${lv.n} · ${R.hechos.length}/3 retos hoy`;
@@ -504,6 +510,162 @@ function jAcueducto(diaria, nivel = 'medio') {
   $('#acR').textContent = diaria ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#acT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
   if (S.ok) tab.classList.add('lleno'); else if (S.mov) arrancar();
+  guardar(); pinta();
+  limpiar = () => { clearInterval(iv); guardar(); };
+}
+
+/* =========================================================
+   FRUTERÍA: ordena las frutas en vasos y prepara los jugos
+   ========================================================= */
+const FR_FRUTAS = [['mora', '🫐', '#6c5ce7'], ['fresa', '🍓', '#ff4d6d'], ['mango', '🥭', '#ffb020'], ['piña', '🍍', '#f6d743'], ['limón', '🍋', '#c9e85c'],
+  ['uva', '🍇', '#9b5de5'], ['coco', '🥥', '#efe6d6'], ['patilla', '🍉', '#ff7a8a'], ['kiwi', '🥝', '#7ccf4a']];
+const FR_NIV = { facil: ['Fácil', 5], medio: ['Medio', 7], dificil: ['Difícil', 9] };
+const FR_CAP = 4;
+const frLleno = v => v.length === FR_CAP && v.every(x => x === v[0]);
+// Cuántas piezas iguales hay arriba del vaso.
+const frArriba = v => { let k = 0; while (k < v.length && v[v.length - 1 - k] === v[v.length - 1]) k++; return k; };
+// ¿Se puede pasar de a hacia b? (b puede ser la canasta, de capacidad 1)
+function frPuede(a, b, capB = FR_CAP) {
+  if (!a.length || frLleno(a) || b.length >= capB) return false;
+  return !b.length || b[b.length - 1] === a[a.length - 1];
+}
+function frMover(V, i, j, capJ = FR_CAP) {
+  const a = V[i], b = V[j], n = Math.min(frArriba(a), capJ - b.length);
+  for (let k = 0; k < n; k++) b.push(a.pop());
+  return n;
+}
+// Resolvedor por búsqueda en profundidad (sin canasta): garantiza que todo tablero tenga salida.
+function frResolver(V0, lim = 250000) {
+  const vistos = new Set(); let nodos = 0;
+  const clave = V => V.map(v => v.join('')).sort().join('|');
+  const dfs = V => {
+    if (V.every(v => !v.length || frLleno(v))) return true;
+    if (++nodos > lim) return false;
+    const k = clave(V); if (vistos.has(k)) return false; vistos.add(k);
+    for (let i = 0; i < V.length; i++) for (let j = 0; j < V.length; j++) {
+      if (i === j || !frPuede(V[i], V[j])) continue;
+      if (!V[j].length && frArriba(V[i]) === V[i].length) continue;   // mover un vaso de un solo sabor a uno vacío no sirve
+      const W = V.map(v => v.slice()); frMover(W, i, j);
+      if (dfs(W)) return true;
+    }
+    return false;
+  };
+  return dfs(V0.map(v => v.slice()));
+}
+function frGenerar(k, rng) {
+  for (let t = 0; t < 400; t++) {
+    const p = shuffle(Array.from({ length: k * FR_CAP }, (_, i) => i % k), rng);
+    const V = Array.from({ length: k }, (_, i) => p.slice(i * FR_CAP, i * FR_CAP + FR_CAP));
+    V.push([], []);
+    // Que no arranque casi armado: ningún vaso con 3 iguales arriba, y ninguno ya completo.
+    if (V.some(v => v.length && (frLleno(v) || frArriba(v) >= 3))) continue;
+    if (frResolver(V)) return V;
+  }
+  return null;
+}
+function jFruteriaMenu() {
+  const f = ymd(hoy0()), hd = store.get('frHist', {})[f];
+  J.innerHTML = `<div class="j-intro">${cabecera('fruteria')}<div class="tag">Frutería</div><h3>Ordena las frutas y prepara los jugos</h3><p>Pasa las frutas de vaso en vaso hasta que cada vaso tenga una sola fruta. Cada vaso completo se vuelve jugo.</p>
+    <button class="btn pri" data-d>Frutería del día #${nJuego()}<small style="display:block;font-size:11px;opacity:.85">${hd ? (hd.ok ? `Lista en ${fmtT(hd.t)}` : 'En curso') : '7 frutas · la misma para todos'}</small></button>
+    <div class="tag" style="margin-top:22px">Libre</div>
+    <div class="sd-niv">${Object.entries(FR_NIV).map(([k, v]) => `<button class="btn" data-n="${k}">${v[0]}<small style="display:block;font-size:11px;opacity:.8">${v[1]} frutas</small></button>`).join('')}</div>
+    <div class="rec">${store.get('frLibres', 0) ? `${plural(store.get('frLibres'), 'tanda')} libre${store.get('frLibres') === 1 ? '' : 's'} lista${store.get('frLibres') === 1 ? '' : 's'}${rachaDe('frHist') ? ' · racha del día: ' + plural(rachaDe('frHist'), 'día') : ''}` : (rachaDe('frHist') ? 'Racha del día: ' + plural(rachaDe('frHist'), 'día') : 'Aún no has jugado libre')}</div></div>`;
+  conectarCabecera('fruteria');
+  J.querySelector('[data-d]').onclick = () => jFruteria(true);
+  J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jFruteria(false, b.dataset.n); };
+}
+function jFruteria(diaria, nivel = 'medio') {
+  limpiar(); limpiar = () => {};
+  const f = ymd(hoy0()), hist = store.get('frHist', {});
+  let S = diaria ? store.get('frDia', null) : store.get('frLibre', null);
+  if (diaria && (!S || S.f !== f)) S = null;
+  if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
+  if (!S) {
+    const k = diaria ? 7 : FR_NIV[nivel][1], rng = diaria ? mulberry32(semilla() * 7 + 3) : Math.random;
+    const V = frGenerar(k, rng), orden = shuffle(FR_FRUTAS.map((_, i) => i), rng).slice(0, k);   // qué frutas salen hoy
+    S = { f, niv: diaria ? 'medio' : nivel, ini: V, V: V.map(v => v.slice()), fr: orden, can: [], usoCan: false, desh: 0, mov: 0, t: 0, ok: false, hist: [] };
+  }
+  const guardar = () => store.set(diaria ? 'frDia' : 'frLibre', S);
+  const FR = i => FR_FRUTAS[S.fr[i]];
+  let iv = null, sel = null;   // sel: índice del vaso elegido, o 'c' para la canasta
+  const medallaDe = () => !S.usoCan && S.desh === 0 ? 'oro' : S.desh <= 3 ? 'plata' : 'bronce';
+  J.innerHTML = `<div class="fr">${cabecera('fruteria')}<div class="bq-hud"><div><small>Movidas</small><b id="frMv">0</b></div><div><small>${diaria ? `Del día #${nJuego()}` : FR_NIV[S.niv][0]}</small><b id="frT">${fmtT(S.t)}</b></div><div><small>Jugos</small><b id="frJ">0</b></div></div>
+    <div class="bq-meta" id="frM"></div>
+    <div class="fr-mesa" id="frMesa"></div>
+    <div class="fr-can-w"><button class="fr-can" id="frCan" aria-label="Canasta"><span class="fr-can-t">Canasta</span><span class="fr-can-h" id="frCanH"></span></button><p class="faint">Guarda una fruta cuando te trabes. Usarla quita el oro.</p></div>
+    <div class="sd-acc"><button class="btn" id="frD">↶ Deshacer</button><button class="btn" id="frR">↺ Empezar de nuevo</button></div></div>`;
+  conectarCabecera('fruteria');
+  const mesa = $('#frMesa');
+  const pieza = (x, cls = '') => `<i class="fr-p${cls}" style="--c:${FR(x)[2]}">${FR(x)[1]}</i>`;
+  const pinta = (nuevos = null) => {
+    const jugos = S.V.filter(frLleno).length, total = S.fr.length, m = medallaDe();
+    mesa.style.setProperty('--n', S.V.length <= 5 ? S.V.length : Math.ceil(S.V.length / 2));
+    mesa.innerHTML = S.V.map((v, i) => {
+      const listo = frLleno(v), arriba = sel === i ? frArriba(v) : 0;
+      return `<button class="fr-v${listo ? ' jugo' : ''}${sel === i ? ' sel' : ''}" data-v="${i}" aria-label="Vaso ${i + 1}${listo ? ': jugo de ' + FR(v[0])[0] : ''}"${listo ? ` style="--c:${FR(v[0])[2]}"` : ''}>
+        ${listo ? `<span class="fr-jugo"><b>${FR(v[0])[1]}</b><small>Jugo de ${FR(v[0])[0]}</small></span>` : v.map((x, k) => pieza(x, (k >= v.length - arriba ? ' alza' : '') + (nuevos && nuevos.v === i && k >= v.length - nuevos.n ? ' cae' : ''))).join('')}</button>`;
+    }).join('');
+    $('#frCanH').innerHTML = S.can.length ? pieza(S.can[0], (sel === 'c' ? ' alza' : '') + (nuevos && nuevos.v === 'c' ? ' cae' : '')) : '';
+    $('#frCan').classList.toggle('sel', sel === 'c');
+    $('#frMv').textContent = S.mov; $('#frJ').textContent = `${jugos}/${total}`;
+    $('#frM').innerHTML = `<span>Jugos listos: <b>${jugos} de ${total}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${jugos / total * 100}%"></i>`;
+    $('#frD').disabled = !S.hist.length || S.ok;
+  };
+  const hayJugada = () => {
+    const T = [...S.V.map(v => [v, FR_CAP]), [S.can, 1]];
+    return T.some(([a], i) => T.some(([b, cap], j) => i !== j && frPuede(a, b, cap)));
+  };
+  const final = () => {
+    clearInterval(iv); S.ok = true; sel = null; guardar(); pinta(); sonar('combo');
+    const medalla = medallaDe(), nuevo = diaria ? !(hist[f] && hist[f].ok) : true, k = S.fr.length;
+    if (diaria) { if (nuevo) { hist[f] = { ok: true, t: S.t, mov: S.mov }; store.set('frHist', hist); } }
+    else { store.set('frLibres', store.get('frLibres', 0) + 1); store.set('frLibre', null); }
+    const kr = 'frRec:' + k, rec = store.get(kr, 0), record = !rec || S.t < rec; if (record) store.set(kr, S.t);
+    if (nuevo) evento(diaria ? 'fr_dia' : 'fr_libre', { med: medalla, k });
+    const xp = nuevo ? sumarXP({ 5: 20, 7: 35, 9: 55 }[k] + (medalla === 'oro' ? 20 : 0)) : 0;
+    metrica('juego_fin:fruteria');
+    setTimeout(() => finJuego({ id: 'fruteria', titulo: diaria ? `Frutería del día #${nJuego()}` : `Frutería ${FR_NIV[S.niv][0]} · ${k} frutas`, valor: fmtT(S.t),
+      detalle: `${plural(S.mov, 'movida')} · ${S.usoCan ? 'usaste la canasta' : 'sin canasta'} · ${S.desh ? `deshiciste ${plural(S.desh, 'vez', 'veces')}` : 'sin deshacer'}${diaria && rachaDe('frHist') > 1 ? ` · racha de ${rachaDe('frHist')} días` : ''}`, medalla, record: record && rec > 0, xp,
+      acciones: diaria ? [['Compartir', () => compartir(`Preparé los ${k} jugos de la Frutería del día #${nJuego()}: ${fmtT(S.t)} y ${plural(S.mov, 'movida')}${medalla ? ' · medalla de ' + MEDALLA[medalla][0] : ''} ${S.fr.map(i => FR_FRUTAS[i][1]).join('')}\n${location.origin}/#juegos`)], ['Jugar una libre', () => jFruteriaMenu()]]
+        : [['Otra tanda', () => jFruteria(false, S.niv)], ['Cambiar nivel', () => jFruteriaMenu()]] }), 900);
+  };
+  const tocar = d => {   // d: índice de vaso o 'c'
+    if (S.ok) return;
+    if (sel === null) {
+      const src = d === 'c' ? S.can : S.V[d];
+      if (!src.length || (d !== 'c' && frLleno(src))) { sonar('mal'); return; }
+      sel = d; sonar('tic'); pinta(); return;
+    }
+    if (sel === d) { sel = null; pinta(); return; }
+    const a = sel === 'c' ? S.can : S.V[sel], b = d === 'c' ? S.can : S.V[d], cap = d === 'c' ? 1 : FR_CAP;
+    if (!frPuede(a, b, cap)) {
+      // Si el destino también tiene fruta, cambia la selección a ese vaso.
+      if (d !== 'c' && S.V[d].length && !frLleno(S.V[d])) { sel = d; sonar('tic'); pinta(); return; }
+      sonar('mal'); sel = null; pinta(); return;
+    }
+    S.hist.push({ V: S.V.map(v => v.slice()), can: S.can.slice(), uso: S.usoCan }); if (S.hist.length > 60) S.hist.shift();
+    const antes = S.V.filter(frLleno).length;
+    const T = [...S.V, S.can], ia = sel === 'c' ? S.V.length : sel, ib = d === 'c' ? S.V.length : d;
+    const n = frMover(T, ia, ib, cap);
+    if (d === 'c') S.usoCan = true;
+    S.mov++; sel = null; if (!iv) arrancar();
+    const ahora = S.V.filter(frLleno).length;
+    sonar(ahora > antes ? 'combo' : 'pon'); guardar(); pinta({ v: d, n });
+    if (ahora > antes) { const b2 = mesa.querySelector(`[data-v="${d}"]`); if (b2) b2.classList.add('licua'); }
+    if (S.V.every(v => !v.length || frLleno(v)) && !S.can.length) { final(); return; }
+    if (!hayJugada()) toast('No quedan movidas: deshaz o empieza de nuevo');
+  };
+  mesa.onclick = e => { const b = e.target.closest('[data-v]'); if (b) tocar(+b.dataset.v); };
+  $('#frCan').onclick = () => tocar('c');
+  $('#frD').onclick = () => { const h = S.hist.pop(); if (!h || S.ok) return; S.V = h.V; S.can = h.can; S.usoCan = h.uso; S.desh++; S.mov++; sel = null; sonar('tic'); guardar(); pinta(); };
+  $('#frR').onclick = () => {
+    if (diaria && !S.ok) { S.V = S.ini.map(v => v.slice()); S.can = []; S.hist = []; S.mov = 0; S.desh = 0; S.usoCan = false; sel = null; guardar(); pinta(); toast('Volviste al tablero inicial'); return; }
+    if (diaria) { jFruteriaMenu(); return; }
+    store.set('frLibre', null); jFruteria(false, S.niv);
+  };
+  $('#frR').textContent = diaria ? (S.ok ? 'Jugar una libre' : '↺ Empezar de nuevo') : '↺ Otra tanda';
+  const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#frT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
+  if (!S.ok && S.mov) arrancar();
   guardar(); pinta();
   limpiar = () => { clearInterval(iv); guardar(); };
 }

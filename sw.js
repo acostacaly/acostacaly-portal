@@ -1,5 +1,5 @@
-const V = 'hoy-v22';
-const SHELL = ['/', '/app.js?v=22', '/manifest.webmanifest', '/icon.svg'];
+const V = 'hoy-v24';
+const SHELL = ['/', '/app.js?v=24', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).catch(() => {}).then(() => self.skipWaiting()));
 });
