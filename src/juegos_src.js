@@ -140,7 +140,7 @@ function pintarJuegos() {
     </div>
     <div class="p-tit sub"><h2>Sin límite</h2><span class="s">juega cuando quieras</span></div>
     <div class="jgrid">
-      <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Del día #${n} listo`; })()}</span></button>
+      <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
       <button class="jc" data-a="c4"><span class="ic c4i"><i></i><i></i><i></i><i></i></span><b>Conecta 4 ${med('c4')}</b><small>Contra la máquina</small><span class="r">${(() => { const s = store.get('c4Stats', { g: 0, p: 0, j: 0 }); return s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Sin partidas'; })()}</span></button>
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
