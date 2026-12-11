@@ -482,6 +482,7 @@ async function cargarNoticias() {
 function aplicarNoti(porFeed) {
   noti = porFeed; todasNotas = Object.values(noti).flat();
   try { agrupar(); pintarMasContado(); } catch {}
+  try { if (social) pintarPorQue(); } catch {}
   try { probarFotos(); } catch {}
   if (!MET.ttfc && todasNotas.length) { MET.ttfc = 1; metrica('ttfc', performance.now() - MET.t0); }
   armarCola(); try { pintarSocial(); } catch {} if (mazoDep) mazoDep.cargar(); if (typeof pintarDepNoticias === 'function') pintarDepNoticias(); pintarFinNotis(); pintarCinta(); if (abrirTitulares.repinta) abrirTitulares.repinta();
@@ -1264,7 +1265,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 20;
+const VER = 21;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1703,10 +1704,16 @@ function pintarMasContado() {
   const top = masContado();
   if (!top.length) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<div class="lbl"><span>Lo que todos están contando</span><span class="faint" style="font-size:11.5px">últimas 30 horas</span></div>
-    ${top.map((g, i) => { const x = g.items.find(y => y.image) || g.items[0];
-      return `<button class="mc" data-i="${i}"><span class="mc-n">${i + 1}</span><span class="mc-t"><b>${esc(x.title)}</b><small>En ${g.src.size} medios · ${esc([...g.src].slice(0, 3).join(', '))}${g.src.size > 3 ? '…' : ''}</small></span>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`; }).join('')}`;
-  el.onclick = e => { const b = e.target.closest('.mc'); if (!b) return; const g = top[+b.dataset.i], l = [...new Map(g.items.map(y => [y.src, y])).values()]; metrica('mas_contado'); abrirLector(l[0], l, 0); };
+  const ab = store.get('masAbierto', false), fotos = top.map(g => (g.items.find(y => y.image) || {}).image).filter(Boolean).slice(0, 4);
+  el.classList.toggle('abierto', ab);
+  el.innerHTML = `<button class="mc-cab" aria-expanded="${ab}"><span class="mc-fotos">${fotos.map(u => `<i style="background-image:${cssUrl(u)}"></i>`).join('')}</span>
+      <span class="mc-ct"><b>Lo que todos están contando</b><small>${plural(top.length, 'historia')} en varios medios · últimas 30 horas</small></span><span class="mc-fl" aria-hidden="true">›</span></button>
+    <div class="mc-lista">${top.map((g, i) => { const x = g.items.find(y => y.image) || g.items[0];
+      return `<button class="mc" data-i="${i}"><span class="mc-n">${i + 1}</span><span class="mc-t"><b>${esc(x.title)}</b><small>En ${g.src.size} medios · ${esc([...g.src].slice(0, 3).join(', '))}${g.src.size > 3 ? '…' : ''}</small></span>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`; }).join('')}</div>`;
+  el.onclick = e => {
+    if (e.target.closest('.mc-cab')) { const v = !el.classList.contains('abierto'); store.set('masAbierto', v); el.classList.toggle('abierto', v); e.target.closest('.mc-cab').setAttribute('aria-expanded', v); metrica(v ? 'mas_contado_abre' : 'mas_contado_cierra'); return; }
+    const b = e.target.closest('.mc'); if (!b) return; const g = top[+b.dataset.i], l = [...new Map(g.items.map(y => [y.src, y])).values()]; metrica('mas_contado'); abrirLector(l[0], l, 0);
+  };
 }
 
 // ---------- mi equipo ----------
@@ -1913,12 +1920,58 @@ function notasTrend(g) { return (g.n || []).map(n => ({ title: n.t, link: n.u, i
 function pintarTendStrip() {
   const el = $('#nTend'); if (!el) return;
   const G = social && social.google || [];
-  if (!G.length) { el.hidden = true; return; }
+  if (!G.length) { el.hidden = true; pintarPorQue(); return; }
   el.hidden = false;
   el.innerHTML = `<button class="tz-l" data-s="1"><i></i>Tendencias</button><div class="tz-c">${G.slice(0, 8).map((g, i) => `<button data-g="${i}">${esc(cap(g.q))}</button>`).join('')}</div>`;
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return; metrica('tend_strip');
     if (b.dataset.g != null) { const g = G[+b.dataset.g], l = notasTrend(g); if (l.length) abrirLector(l[0], l, 0); } else irTab('p-social'); };
   marcarDesliza(el.querySelector('.tz-c'));
+  pintarPorQue();
+}
+// ---------- por qué es tendencia: cada búsqueda con su foto y el titular que la explica ----------
+const PROMO = /promo|bonus|bono|apuesta|betting|odds|cuotas|pron[oó]stico|prediction|how to watch|live stream|d[oó]nde ver|en vivo y gratis/i;
+const palabras = t => new Set(sinTilde(t || '').replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)));
+function notaPropia(g) {
+  // Busca la misma historia en los medios del portal (trae foto grande y resumen).
+  // Debe nombrar lo buscado y además coincidir con los titulares de la tendencia, para no confundir temas.
+  const pq = palabras(g.q), ref = new Set((g.n || []).flatMap(y => [...fichas(y.t)]));
+  if (!pq.size || !ref.size || !todasNotas.length) return null;
+  const lim = Date.now() - 48 * 3600e3, nec = Math.min(pq.size, 2);
+  let mejor = null;
+  for (const x of todasNotas) {
+    if (!x.image || !x.title || !x.date || x.date < lim || x.cat === 'social') continue;
+    const px = palabras(x.title); let c = 0; pq.forEach(w => { if (px.has(w) || [...px].some(y => y.startsWith(w))) c++; });
+    if (c < nec) continue;
+    let r = 0; fichas(x.title).forEach(w => { if (ref.has(w)) r++; });
+    if (r >= 2 && (!mejor || x.date > mejor.date)) mejor = x;
+  }
+  return mejor;
+}
+function porQueItems() {
+  const G = social && social.google || [], out = [];
+  for (const g of G) {
+    const n = (g.n || []).filter(y => y.t && !PROMO.test(y.t)), propia = notaPropia(g);
+    const img = (propia && propia.image) || g.img || (n.find(y => y.img) || {}).img;
+    const por = propia ? propia.title : n[0] && n[0].t;
+    if (!img || !por) continue;   // siempre con foto y con la explicación
+    out.push({ g, img, por, src: propia ? propia.src : n[0].src, propia });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+function pintarPorQue() {
+  const el = $('#nPorQue'); if (!el) return;
+  const L = porQueItems();
+  if (L.length < 3) { el.hidden = true; return; }
+  el.hidden = false;
+  const car = el.querySelector('.so-car'), x0 = car ? car.scrollLeft : 0;
+  el.innerHTML = `<div class="pq-h"><h3>Por qué es tendencia</h3><span>lo más buscado hoy en Colombia</span></div>
+    <div class="so-car pq-car" id="pqCar">${L.map((t, i) => `<button class="pq" data-i="${i}" style="background-image:${cssUrl(t.img)}">
+      <span class="pq-n">${i + 1}${t.g.tr ? ` · ${esc(fmtTr(t.g.tr))}+ búsquedas` : ''}</span>
+      <span class="pq-t"><b>${esc(cap(t.g.q))}</b><small>${esc(recorta(t.por, 120))}</small><em>${esc(t.src || '')}</em></span></button>`).join('')}</div>`;
+  const nc = el.querySelector('.so-car'); if (x0) nc.scrollLeft = x0; marcarDesliza(nc);
+  el.onclick = e => { const b = e.target.closest('.pq'); if (!b) return; const t = L[+b.dataset.i]; metrica('por_que_tend');
+    const l = notasTrend(t.g).filter(y => !PROMO.test(y.title)); if (t.propia) l.unshift(t.propia); if (l.length) abrirLector(l[0], l, 0); };
 }
 const PESADO = /muri[óo]|muert|fallec|asesin|homicid|c[aá]ncer|tragedia|accidente|violaci|abus[oa]|robo|herid|crimen|ataque|disparo|balacera|secuestr|suicid|captur|c[aá]rcel|guerra|cad[aá]ver|droga|sexual|v[ií]ctima|polic[ií]a|fiscal[ií]a|denunci|golpi|maltrat|enferm|hospital|urgencia|quir[óo]fano/i;
 function virales() {
