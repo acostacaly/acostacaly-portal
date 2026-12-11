@@ -214,7 +214,7 @@ footer{margin-top:40px;font-size:13px;color:#9aa3b2} footer a{color:#9aa3b2}
   <p>La TRM es una referencia. Las casas de cambio y los bancos compran por debajo y venden por encima de ella para ganar en la operación, así que el precio que te dan en ventanilla casi nunca coincide con la TRM.</p>
 
   <a class="btn" href="/">Convertir monedas en Hoy</a>
-  <footer>Fuente: Superintendencia Financiera de Colombia, publicada en datos.gov.co. Se actualiza cada 30 minutos. <a href="/festivos/2027/">Festivos de Colombia 2027</a></footer>
+  <footer>Fuente: Superintendencia Financiera de Colombia, publicada en datos.gov.co. Se actualiza cada 30 minutos. <a href="/festivos/2027/">Festivos de Colombia 2027</a> · <a href="/un-dia-como-hoy/">Un día como hoy</a></footer>
 </main>
 </body>
 </html>
