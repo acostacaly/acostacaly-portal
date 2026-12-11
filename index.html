@@ -61,7 +61,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>
   (function () { try { var t = localStorage.getItem('portal:tema'); t = t ? JSON.parse(t) : 'dark'; document.documentElement.dataset.theme = t; } catch (e) { document.documentElement.dataset.theme = 'dark'; } })();
 </script>
@@ -420,6 +420,10 @@ svg{flex:none}
 .tl-mas,.tl-fin{text-align:center;font-family:var(--mono);font-size:11px;color:var(--faint);padding:22px 0 6px;letter-spacing:.06em}
 .falla{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px;box-shadow:0 20px 60px rgba(0,0,0,.4);text-align:center;width:min(92vw,340px)}
 .falla[hidden]{display:none}
+.sinred{flex:none;margin:2px 20px 6px;padding:7px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12.5px;line-height:1.35;display:flex;align-items:center;gap:8px}
+.sinred::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#e0a43a}
+.sinred b{color:var(--text);font-weight:600}
+.sinred[hidden]{display:none}
 .falla span{font-size:13px;color:var(--muted)}
 .falla button{margin-top:6px;background:var(--accent);color:var(--on-accent);font-weight:600;padding:10px 16px;border-radius:12px}
 .tl-vacio{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:56px 20px;color:var(--muted)}
@@ -1521,6 +1525,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
       <button class="t-clima" id="tClima" type="button" aria-label="Clima"><span>Clima</span></button>
     </div>
   </header>
+  <div class="sinred" id="sinRed" role="status" hidden></div>
 
   <nav class="menu" id="menu" aria-label="Secciones">
     <button data-ir="p-noticias" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h10A1.5 1.5 0 0 1 17 5.5V19a1 1 0 0 0 2 0V9h.5A1.5 1.5 0 0 1 21 10.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M7.5 8h6M7.5 11.5h6M7.5 15h4"/></svg><span>Noticias</span></button>
@@ -1668,16 +1673,28 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   window.__reparar = function (manual) {
     var ya = false; try { ya = !!sessionStorage.getItem(K); sessionStorage.setItem(K, '1'); } catch (e) {}
     if (ya && !manual) { var f = document.getElementById('falla'); if (f) f.hidden = false; return; }
+    // Sin señal no se borra nada: la copia guardada es lo único que hay. Solo se limpia si el servidor responde.
+    var limpiar = function () {
     var p = [];
     try { if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
     try { if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
     Promise.all(p).catch(function () {}).then(function () { location.replace(location.pathname + '?r=' + Date.now()); });
+    };
+    var sinRed = function () {
+      try { sessionStorage.removeItem(K); } catch (e) {}
+      var f = document.getElementById('falla'); if (!f) return;
+      f.querySelector('b').textContent = 'Sin conexión'; f.querySelector('span').textContent = 'Abre Hoy. de nuevo cuando tengas señal.'; f.hidden = false;
+    };
+    if (navigator.onLine === false) return sinRed();
+    var c = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (c) c.abort(); }, 6000);
+    fetch('/probe.php?r=' + Date.now(), { cache: 'no-store', signal: c ? c.signal : undefined })
+      .then(function () { clearTimeout(t); limpiar(); }, function () { clearTimeout(t); sinRed(); });
   };
   addEventListener('error', function (e) { if (!window.__appOk && /app\.js/.test(e.filename || '')) __reparar(); });
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=26" defer onerror="__reparar()"></script>
+<script src="app.js?v=27" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
