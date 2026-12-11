@@ -202,6 +202,8 @@ function irTab(id, sub) {
     $$('#menu button[data-ir]').forEach(b => b.classList.toggle('on', b.dataset.ir === id));
     scroller.scrollTop = 0;
     metrica('tab:' + TAB_HASH[id]);
+    { const ruta = id === 'p-noticias' ? '/' : '/' + TAB_HASH[id] + '/';   // cada sección tiene su propia URL
+      if (location.pathname !== ruta) try { history.replaceState(history.state, '', ruta + location.search); } catch {} }
     document.dispatchEvent(new CustomEvent('tab', { detail: id }));
   }
   const p = sub && document.getElementById(sub);
@@ -214,8 +216,10 @@ $('#menu').addEventListener('click', e => {
   if (b.dataset.ir === tabActual) { reiniciarSeccion(tabActual); return; }   // tocar de nuevo el ícono activo = volver al inicio de esa sección
   irTab(b.dataset.ir);
 });
-{ const h = location.hash.slice(1), id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h); irTab(id || 'p-noticias');   // un enlace compartido (#juegos) sí abre su sección
-  if (h) try { history.replaceState(history.state, '', location.pathname + location.search); } catch {} }
+{ const h = location.hash.slice(1), r = location.pathname.split('/')[1] || '';   // /finanzas/ o un enlace viejo (#juegos) abren su sección
+  const id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h) || (TAB_HASH[window.HOY_TAB] && window.HOY_TAB) || Object.keys(TAB_HASH).find(k => TAB_HASH[k] === r);
+  if (h) try { history.replaceState(history.state, '', location.pathname + location.search); } catch {}
+  irTab(id || 'p-noticias'); }
 function reiniciarSeccion(id) {
   scroller.scrollTo({ top: 0, behavior: 'smooth' });
   const pag = $(`.pag[data-menu="${id}"]`); if (pag) $$('.cats,.so-car,.tz-c', pag).forEach(c => c.scrollTo({ left: 0, behavior: 'smooth' }));
@@ -292,7 +296,8 @@ function pintarFestivo() {
     <div class="fest-n">${esc(f.n)}</div>
     <div class="fest-d"><span class="f">${cap(fLarga(f.d))}</span><span class="e">${falta === 0 ? 'hoy' : falta === 1 ? 'mañana' : 'en ' + falta + ' días'}</span></div>
     ${nota}${puente}
-    <button class="link-b" id="verCal">Calendario y todos los festivos ${IC.flecha}</button>`;
+    <button class="link-b" id="verCal">Calendario y todos los festivos ${IC.flecha}</button>
+    <a class="link-b" href="/festivos/2027/" style="margin-left:14px">Festivos 2027 ${IC.flecha}</a>`;
   $('#verCal').onclick = abrirCalendario;
 }
 let calY, calM;
@@ -1002,7 +1007,7 @@ function pintarFinanzas() {
   const vDiv = (p, inv) => { const cls = p > 0.005 ? (inv ? 'neg' : 'pos') : p < -0.005 ? (inv ? 'pos' : 'neg') : 'muted'; return `<span class="${cls}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`; };
   const eurCop = euHoy ? act.v * euHoy.v : null, eurCopAnt = euAnt && ant ? ant.v * euAnt.v : null;
   $('#tasas').innerHTML = `
-    <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div><a class="verif" href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Verificar ↗</a></div>
+    <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div><a class="verif" href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Verificar ↗</a><a class="verif" href="/dolar-hoy/" style="margin-left:10px">Ver más ›</a></div>
     <div class="tasa"><div class="k">Euro · con TRM</div><div class="v">${eurCop ? '$' + nf(eurCop) : '—'}</div><div class="d">${eurCop && eurCopAnt ? vDiv(pct(eurCop, eurCopAnt), true) : ''}</div></div>
     <div class="tasa"><div class="k">Euro / dólar</div><div class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</div><div class="d">${euHoy && euAnt ? vDiv(pct(euHoy.v, euAnt.v)) : ''}</div></div>`;
   $('#convNota').textContent = `TRM oficial: 1 USD = $${nf(act.v)}${eurCop ? ` · 1 EUR = $${nf(eurCop)}` : ''} COP. Escribe en cualquier moneda.`;

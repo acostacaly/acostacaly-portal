@@ -11,6 +11,11 @@ ErrorDocument 404 /404.html
   # Un día como hoy: /un-dia-como-hoy/10-de-diciembre/ (con barra final)
   RewriteRule ^un-dia-como-hoy/([0-9]{1,2}-de-[a-z]+)$ /un-dia-como-hoy/$1/ [R=301,L]
   RewriteRule ^un-dia-como-hoy/([0-9]{1,2})-de-([a-z]+)/$ un-dia-como-hoy/index.php?d=$1&m=$2 [L,QSA]
+
+  # Una URL por sección de la app: /finanzas/, /deportes/, /social/, /hoy/, /juegos/ (Noticias es la portada)
+  RewriteRule ^(finanzas|deportes|social|hoy|juegos)$ /$1/ [R=301,L]
+  RewriteRule ^(finanzas|deportes|social|hoy|juegos)/$ seccion.php?s=$1 [L,QSA]
+  RewriteRule ^noticias/?$ / [R=301,L]
 </IfModule>
 AddType application/manifest+json .webmanifest
 ServerSignature Off
