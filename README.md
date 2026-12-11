@@ -15,3 +15,9 @@ Cambia el número de versión en `index.html` (`app.js?v=N`) y en `sw.js` (`V` y
 - `robots.txt` y `sitemap.xml` están en la raíz. Actualiza `lastmod` del sitemap cuando agregues páginas.
 - `404.html` es la página de error; `.htaccess` la usa con `ErrorDocument`.
 - Si cambias de dominio: reemplaza `https://acostacaly.com/` en `index.html`, `robots.txt` y `sitemap.xml`, y redirige el dominio viejo con 301.
+
+## Página de festivos
+
+`festivos/<año>/index.html` es una página estática para buscadores. Se genera con
+`python3 src/festivos_pagina.py 2027` (mismas reglas que `festivos()` en `src/base_v2.js`).
+Cada diciembre conviene generar la del año siguiente y agregarla a `sitemap.xml` y al pie de `index.html`.
