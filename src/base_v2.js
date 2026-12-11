@@ -179,8 +179,10 @@ function festivos(y) {
     [addD(P, -3), 'Jueves Santo'], [addD(P, -2), 'Viernes Santo'], [F(5, 1), 'Día del Trabajo'],
     [addD(P, 43), 'Ascensión del Señor'], [addD(P, 64), 'Corpus Christi'], [addD(P, 71), 'Sagrado Corazón'],
     [L(6, 29), 'San Pedro y San Pablo'], [F(7, 20), 'Independencia de Colombia'], [F(8, 7), 'Batalla de Boyacá'],
-    [L(8, 15), 'Asunción de la Virgen'], [L(10, 12), 'Día de la Raza'], [L(11, 1), 'Todos los Santos'],
+    [L(8, 15), 'Asunción de la Virgen'], [L(10, 12), 'Diversidad Étnica y Cultural'], [L(11, 1), 'Todos los Santos'],
     [L(11, 11), 'Independencia de Cartagena'], [F(12, 8), 'Inmaculada Concepción'], [F(12, 25), 'Navidad'],
+    // Ley 2578 de 2026: Virgen de Chiquinquirá (9 de julio), se traslada al lunes como los demás
+    ...(y >= 2026 ? [[L(7, 9), 'Virgen de Chiquinquirá']] : []),
   ].map(([d, n]) => ({ d, n })).sort((a, b) => a.d - b.d);
   const mapa = new Map(lista.map(f => [ymd(f.d), f.n]));
   return (_fest[y] = { lista, mapa });
