@@ -36,3 +36,6 @@ falla usa la última copia buena, y si no hay ninguna responde 503 para que Goog
 con atribución CC BY-SA 4.0 y enlace a cada artículo. `/un-dia-como-hoy/` muestra la fecha de hoy (hora de Colombia) y
 `/un-dia-como-hoy/10-de-diciembre/` cualquier día; la regla está en `.htaccess`. Guarda cada fecha en `cache/efemerides/` por 7 días.
 Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitemap.xml`.
+
+## URLs por sección
+`/finanzas/`, `/deportes/`, `/social/`, `/hoy/` y `/juegos/` las sirve `seccion.php` (regla en `.htaccess`): es la misma app de `index.html` con título, descripción, canonical y H1 propios, `<base href="/">` y `window.HOY_TAB` para abrir esa sección. Noticias es la portada (`/noticias/` redirige a `/`). Al cambiar de sección, la app actualiza la URL con `history.replaceState`. Las cinco están en `sitemap.xml` y en el pie.

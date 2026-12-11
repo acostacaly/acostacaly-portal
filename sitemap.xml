@@ -6,6 +6,31 @@
     <changefreq>hourly</changefreq>
   </url>
   <url>
+    <loc>https://acostacaly.com/finanzas/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/deportes/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>hourly</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>hourly</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/hoy/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/juegos/</loc>
+    <lastmod>2026-12-11</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
     <loc>https://acostacaly.com/festivos/2027/</loc>
     <lastmod>2026-12-11</lastmod>
     <changefreq>monthly</changefreq>
