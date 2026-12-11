@@ -1,5 +1,17 @@
 Options -Indexes
 DirectoryIndex index.html index.php
+ErrorDocument 404 /404.html
+
+# Una sola versión del sitio: www.acostacaly.com pasa a acostacaly.com (301)
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^www\.acostacaly\.com$ [NC]
+  RewriteRule ^ https://acostacaly.com%{REQUEST_URI} [R=301,L]
+
+  # Un día como hoy: /un-dia-como-hoy/10-de-diciembre/ (con barra final)
+  RewriteRule ^un-dia-como-hoy/([0-9]{1,2}-de-[a-z]+)$ /un-dia-como-hoy/$1/ [R=301,L]
+  RewriteRule ^un-dia-como-hoy/([0-9]{1,2})-de-([a-z]+)/$ un-dia-como-hoy/index.php?d=$1&m=$2 [L,QSA]
+</IfModule>
 AddType application/manifest+json .webmanifest
 ServerSignature Off
 

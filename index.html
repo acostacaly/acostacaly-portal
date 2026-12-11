@@ -1,10 +1,56 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-CO">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Hoy · noticias, dólar, festivos y juegos</title>
+<title>Hoy · Dólar TRM, noticias y festivos de Colombia</title>
 <meta name="description" content="Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.">
+<link rel="canonical" href="https://acostacaly.com/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<!-- Vista previa al compartir (WhatsApp, Facebook, X, LinkedIn) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Hoy">
+<meta property="og:locale" content="es_CO">
+<meta property="og:url" content="https://acostacaly.com/">
+<meta property="og:title" content="Hoy · Dólar TRM, noticias y festivos de Colombia">
+<meta property="og:description" content="Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.">
+<meta property="og:image" content="https://acostacaly.com/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Hoy. Noticias, dólar con la TRM, festivos, clima y un reto mental diario.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hoy · Dólar TRM, noticias y festivos de Colombia">
+<meta name="twitter:description" content="Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.">
+<meta name="twitter:image" content="https://acostacaly.com/og-image.png">
+<!-- Datos estructurados para buscadores -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://acostacaly.com/#website",
+      "url": "https://acostacaly.com/",
+      "name": "Hoy",
+      "description": "Tu resumen diario: noticias por categorías, dólar y euro con la TRM, festivos de Colombia, clima y un reto mental diario.",
+      "inLanguage": "es-CO",
+      "publisher": { "@id": "https://acostacaly.com/#organization" }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://acostacaly.com/#organization",
+      "name": "Hoy",
+      "url": "https://acostacaly.com/",
+      "logo": {
+        "@type": "ImageObject",
+        "url": "https://acostacaly.com/icon-512.png",
+        "width": 512,
+        "height": 512
+      }
+    }
+  ]
+}
+</script>
 <meta name="theme-color" content="#070b14">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -58,6 +104,8 @@ svg{flex:none}
 .top{display:flex;align-items:center;justify-content:space-between;padding:12px 20px 4px;padding-top:max(12px,env(safe-area-inset-top));flex:none}
 .marca{font-family:var(--serif);font-size:25px;font-weight:400;letter-spacing:-.02em;line-height:1}
 .marca i{font-style:normal;color:var(--accent)}
+.marca-h{font-size:inherit;font-weight:inherit;line-height:1;margin:0}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .top-der{display:flex;align-items:center;gap:10px}
 .t-hora{font-family:var(--mono);font-size:12px;color:var(--faint)}
 .t-clima{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12.5px;padding:5px 11px 5px 8px;border-radius:99px;background:var(--card2);color:var(--text);max-width:52vw}
@@ -1432,6 +1480,9 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 .snf b{font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.snf small{color:var(--muted);font-size:12px}
 .so-atr{font-size:11px;color:var(--faint);margin:6px 2px 0}.so-atr a{color:var(--muted)}
 .nf-f{display:flex;gap:14px;align-items:flex-end;margin-bottom:12px}.nf-f img{width:110px;border-radius:12px}.nf-f h3{margin:6px 0 4px;font-size:20px}.nf-f small{color:var(--muted)}
+.pie{margin-top:auto;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--faint)}
+.pie b{color:var(--muted);font-weight:500}.pie nav{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -1439,7 +1490,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 <div class="app" id="app">
 
   <header class="top">
-    <span class="marca">Hoy<i>.</i></span>
+    <h1 class="marca-h"><span class="marca">Hoy<i>.</i></span><span class="sr"> · noticias, dólar con la TRM, festivos y juegos de Colombia</span></h1>
     <div class="top-der">
       <span class="t-hora" id="tHora"></span>
       <button class="t-clima" id="tClima" type="button" aria-label="Clima"><span>Clima</span></button>
@@ -1560,6 +1611,10 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
     <section class="pag" id="p-juegos" data-menu="p-juegos">
       <div class="p-tit"><h2>Juegos</h2><span class="s" id="jStats">Para despejarse un rato</span></div>
       <div class="jx" id="jx"><span class="skel" style="height:190px;border-radius:22px"></span></div>
+      <footer class="pie">
+        <p><b>Hoy.</b> es un portal colombiano para empezar el día: noticias por categorías, el dólar y el euro con la TRM oficial, indicadores económicos, festivos y puentes, clima de tu ciudad, efemérides y un reto mental diario.</p>
+        <nav aria-label="Páginas"><a href="/dolar-hoy/">Dólar hoy en Colombia</a><a href="/un-dia-como-hoy/">Un día como hoy</a><a href="/festivos/2027/">Festivos de Colombia 2027</a></nav>
+      </footer>
     </section>
 
   </main>
@@ -1596,7 +1651,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=21" defer onerror="__reparar()"></script>
+<script src="app.js?v=22" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
