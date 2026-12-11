@@ -8,6 +8,8 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 - `cache/` lo crean los PHP en el servidor; no va al repositorio.
 
 ## Publicar
+Hostinger está conectado a este repositorio (rama `main` → `public_html`): todo lo que se une a `main` se publica solo en acostacaly.com.
+
 Cambia el número de versión en `index.html` (`app.js?v=N`) y en `sw.js` (`V` y `SHELL`) para que los navegadores tomen la versión nueva.
 
 ## SEO
