@@ -105,12 +105,28 @@ $selT = array_flip(array_column($sel, 't'));
 $eventos = array_slice($porAnio(array_values(array_filter($E['events'], fn($x) => !isset($selT[$x['t']])))), 0, 30);
 $nac = array_slice($porAnio($E['births']), 0, 20);
 $fal = array_slice($porAnio($E['deaths']), 0, 20);
-$conm = array_slice($E['holidays'], 0, 12);
+// Mayúscula inicial (algunos textos de Wikipedia empiezan en minúscula).
+function mayus($t) { return mb_strtoupper(mb_substr($t, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($t, 1, null, 'UTF-8'); }
+// Etiqueta corta para "Se conmemora": solo el nombre de la fecha y el país, sin la explicación.
+function etiqueta($t) {
+    $t = preg_replace('/\s*Por (estados|provincias|regiones|departamentos|comunidades autónomas):\s*/iu', ' ', $t);
+    if (preg_match('/^(.+?[^\s.])\.(?=\s*\p{Lu}|\s*$)/u', $t, $m)) $t = $m[1];
+    if (preg_match('/^([^:]+):\s*(.+)$/u', $t, $m)) {
+        $pais = $m[1];
+        do { $antes = $pais; $pais = preg_replace('/^(\p{L}[\p{L} ]*?)\s*\1(?=\s|$)/u', '$1', $pais); } while ($pais !== $antes);
+        $t = trim($pais) . ': ' . trim($m[2]);
+    }
+    $t = trim(preg_replace('/\s+/u', ' ', $t));
+    if (mb_strlen($t, 'UTF-8') > 90) $t = rtrim(mb_substr($t, 0, 88, 'UTF-8'), ' ,;:') . '…';
+    return mayus($t);
+}
+$conm = [];
+foreach ($E['holidays'] as $x) { $e = etiqueta($x['t']); if ($e !== '' && !isset($conm[$e])) $conm[$e] = $x; if (count($conm) >= 12) break; }
 
 $lista = function ($arr, $pre = false) use ($h) {
     $o = '<ul class="ef">';
     foreach ($arr as $x) {
-        $txt = $h(($pre && !empty($x['pre']) ? $x['pre'] : '') . $x['t']);
+        $txt = $h(($pre && !empty($x['pre']) ? $x['pre'] : '') . mayus($x['t']));
         $o .= '<li>' . ($x['y'] !== null ? '<b>' . $h($x['y'] < 0 ? abs($x['y']) . ' a. C.' : $x['y']) . '</b>' : '')
             . '<span>' . $txt . ($x['u'] ? ' <a href="' . $h($x['u']) . '" rel="noopener" target="_blank" title="' . $h($x['n']) . ' en Wikipedia">Leer más</a>' : '') . '</span></li>';
     }
@@ -189,7 +205,7 @@ footer{margin-top:40px;font-size:13px;color:#9aa3b2} footer a{color:#9aa3b2}
   <p><?= $h($intro) ?></p>
 <?php if ($conm): ?>
   <h2>Se conmemora</h2>
-  <div class="chips"><?php foreach ($conm as $x) echo '<span>' . $h($x['t']) . '</span>'; ?></div>
+  <div class="chips"><?php foreach ($conm as $e => $x) echo '<span>' . $h($e) . '</span>'; ?></div>
 <?php endif; if ($enCol): ?>
   <h2>En Colombia</h2>
   <?= $lista($enCol, true) ?>
