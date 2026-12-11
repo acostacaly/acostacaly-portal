@@ -29,3 +29,10 @@ Cada diciembre conviene generar la del año siguiente y agregarla a `sitemap.xml
 `dolar-hoy/index.php` muestra la TRM oficial (Superintendencia Financiera, vía datos.gov.co) con el valor dentro del HTML,
 para que los buscadores lo lean sin JavaScript. Guarda una copia en `cache/trm-pagina.json` por 30 minutos; si la fuente
 falla usa la última copia buena, y si no hay ninguna responde 503 para que Google no guarde una página vacía.
+
+## Un día como hoy
+
+`un-dia-como-hoy/index.php` arma una página por fecha con las efemérides de Wikipedia en español (feed `onthisday` de Wikimedia),
+con atribución CC BY-SA 4.0 y enlace a cada artículo. `/un-dia-como-hoy/` muestra la fecha de hoy (hora de Colombia) y
+`/un-dia-como-hoy/10-de-diciembre/` cualquier día; la regla está en `.htaccess`. Guarda cada fecha en `cache/efemerides/` por 7 días.
+Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitemap.xml`.

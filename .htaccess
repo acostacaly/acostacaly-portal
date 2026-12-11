@@ -7,6 +7,10 @@ ErrorDocument 404 /404.html
   RewriteEngine On
   RewriteCond %{HTTP_HOST} ^www\.acostacaly\.com$ [NC]
   RewriteRule ^ https://acostacaly.com%{REQUEST_URI} [R=301,L]
+
+  # Un día como hoy: /un-dia-como-hoy/10-de-diciembre/ (con barra final)
+  RewriteRule ^un-dia-como-hoy/([0-9]{1,2}-de-[a-z]+)$ /un-dia-como-hoy/$1/ [R=301,L]
+  RewriteRule ^un-dia-como-hoy/([0-9]{1,2})-de-([a-z]+)/$ un-dia-como-hoy/index.php?d=$1&m=$2 [L,QSA]
 </IfModule>
 AddType application/manifest+json .webmanifest
 ServerSignature Off
