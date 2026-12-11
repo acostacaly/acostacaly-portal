@@ -23,3 +23,9 @@ Cambia el número de versión en `index.html` (`app.js?v=N`) y en `sw.js` (`V` y
 `festivos/<año>/index.html` es una página estática para buscadores. Se genera con
 `python3 src/festivos_pagina.py 2027` (mismas reglas que `festivos()` en `src/base_v2.js`).
 Cada diciembre conviene generar la del año siguiente y agregarla a `sitemap.xml` y al pie de `index.html`.
+
+## Página del dólar hoy
+
+`dolar-hoy/index.php` muestra la TRM oficial (Superintendencia Financiera, vía datos.gov.co) con el valor dentro del HTML,
+para que los buscadores lo lean sin JavaScript. Guarda una copia en `cache/trm-pagina.json` por 30 minutos; si la fuente
+falla usa la última copia buena, y si no hay ninguna responde 503 para que Google no guarde una página vacía.
