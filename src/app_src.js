@@ -243,7 +243,7 @@ function ponerTema(t) { document.documentElement.dataset.theme = t; store.set('t
 ponerTema(document.documentElement.dataset.theme || 'dark');
 let promptInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; });
-if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}));
 
 /* =========================================================
    FESTIVOS DE COLOMBIA
@@ -1270,11 +1270,11 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 24;
+const VER = 26;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
-  if (!juegosCarg) juegosCarg = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'juegos.js?v=' + VER; sc.onload = ok; sc.onerror = () => { juegosCarg = null; sc.remove(); no(); }; document.head.appendChild(sc); });
+  if (!juegosCarg) juegosCarg = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/juegos.js?v=' + VER; sc.onload = ok; sc.onerror = () => { juegosCarg = null; sc.remove(); no(); }; document.head.appendChild(sc); });
   return juegosCarg;
 }
 function abrirJuegosTab() { cargarJuegos().then(() => pintarJuegos()).catch(() => { $('#jx').innerHTML = '<p class="err">No cargaron los juegos. Revisa la conexión e inténtalo de nuevo.</p>'; }); }

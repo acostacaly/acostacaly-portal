@@ -35,8 +35,8 @@ $reemplazos = [
   '/<meta name="twitter:title" content="[^"]*">/' => '<meta name="twitter:title" content="' . $e($titulo) . '">',
   '/<meta name="twitter:description" content="[^"]*">/' => '<meta name="twitter:description" content="' . $e($desc) . '">',
   '/(<h1 class="marca-h">.*?<span class="sr">)[^<]*(<\/span><\/h1>)/s' => '${1} · ' . $e($h1) . '${2}',
-  // Rutas relativas (app.js, manifest, *.php) resueltas desde la raíz, y la sección que la app debe abrir.
-  '/<head>/' => '<head>' . "\n" . '<base href="/">' . "\n" . '<script>window.HOY_TAB=' . json_encode($tab) . '</script>',
+  // La sección que la app debe abrir (index.html ya trae <base href="/"> para las rutas relativas).
+  '/<base href="\/">/' => '<base href="/">' . "\n" . '<script>window.HOY_TAB=' . json_encode($tab) . '</script>',
 ];
 foreach ($reemplazos as $re => $por) $html = preg_replace($re, $por, $html, 1);
 header('Content-Type: text/html; charset=utf-8');
