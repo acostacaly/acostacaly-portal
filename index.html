@@ -1233,6 +1233,11 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 #dVista button.on{opacity:1;background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 80%,#000),color-mix(in srgb,var(--a3) 70%,#000));color:#fff;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--a1) 60%,transparent)}
 #dVista button:not(.on):hover{background:var(--card)}
 .dep-top{display:block}
+/* Selectores (Nacional/Internacional, Dólar/Euro, rangos, herramientas): botones claros con el activo marcado (v37) */
+.seg{padding:4px;gap:4px;border-radius:12px;border:1px solid var(--line)}
+.seg button{font-weight:600;padding:8px 14px;border-radius:9px;color:var(--text);opacity:.72;transition:background .2s,opacity .2s}
+.seg button.on{opacity:1;background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 80%,#000),color-mix(in srgb,var(--a3) 70%,#000));color:#fff;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--a1) 60%,transparent)}
+.seg button:not(.on):hover{background:var(--card);opacity:1}
 /* Fin del mazo: seguir con la siguiente categoría */
 .mazo-vacio .mv-sig{margin-top:14px;font-size:15px;padding:12px 18px}
 .mazo-vacio .mv-ay{display:block;margin-top:8px;font-size:12.5px;color:var(--muted)}
@@ -1855,7 +1860,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=36" defer onerror="__reparar()"></script>
+<script src="app.js?v=37" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
