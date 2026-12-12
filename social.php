@@ -5,14 +5,14 @@
  *  - X: tendencias de la última hora en Colombia (trends24.in)
  *  - Música: top diario de Spotify Colombia (kworb.net) con carátulas (oEmbed de Spotify)
  *  - YouTube: videos en tendencia en Colombia (kworb.net)
- *  - Netflix: lo más popular disponible en Netflix Colombia (TMDB/JustWatch), si existe la clave de TMDB
+ *  - Netflix: sugerencias de Netflix Colombia en varias listas (TMDB/JustWatch), si existe la clave de TMDB
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: public, max-age=300');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
-$CF = "$DIR/social-v5.json";
+$CF = "$DIR/social-v6.json";
 $debug = false;   // sin modo de depuración público: cada llamada sin caché dispara 4 descargas externas
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
 if (is_file($CF)) @touch($CF);
@@ -97,29 +97,81 @@ if (!$pls) {
     foreach ($PL as $id => $g) { $j = json_decode((string) ($r2[$id] ?? ''), true); if (!empty($j['title'])) $pls[] = ['id' => $id, 't' => $j['title'], 'g' => $g, 'img' => $j['thumbnail_url'] ?? '']; }
     if (count($pls) >= 3) @file_put_contents($PF, json_encode($pls, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 }
-// Popular en Netflix Colombia (TMDB + disponibilidad de JustWatch). La clave vive fuera de la carpeta pública:
+// Netflix Colombia (TMDB + disponibilidad de JustWatch). La clave vive fuera de la carpeta pública:
 // /domains/acostacaly.com/hoy-config/tmdb.txt (clave v3 o token de lectura v4). Sin clave, la sección no aparece.
-$netflix = [];
-$KF = dirname(__DIR__) . '/hoy-config/tmdb.txt'; $NF = "$DIR/netflix2.json";
-if (is_file($KF)) {
-    $netflix = is_file($NF) && time() - filemtime($NF) < 6 * 3600 ? (json_decode(file_get_contents($NF), true) ?: []) : [];
-    if (!$netflix) {
-        $k = trim(file_get_contents($KF)); $v4 = strpos($k, 'eyJ') === 0;
-        $base = 'https://api.themoviedb.org/3/discover/%s?watch_region=CO&with_watch_providers=8&with_watch_monetization_types=flatrate&sort_by=popularity.desc&language=es-CO&page=1' . ($v4 ? '' : '&api_key=' . urlencode($k));
-        foreach (['tv' => 'Serie', 'movie' => 'Película'] as $tipo => $nom) {
-            $c = curl_init(sprintf($base, $tipo)); curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 10, CURLOPT_HTTPHEADER => $v4 ? ["Authorization: Bearer $k", 'Accept: application/json'] : ['Accept: application/json']]);
-            $j = json_decode((string) curl_exec($c), true); curl_close($c);
-            foreach (array_slice($j['results'] ?? [], 0, 10) as $r) $netflix[] = ['t' => $r['name'] ?? $r['title'] ?? '', 'tipo' => $nom, 'id' => $r['id'], 'k' => $tipo,
-                'img' => !empty($r['poster_path']) ? 'https://image.tmdb.org/t/p/w342' . $r['poster_path'] : '', 'y' => substr($r['first_air_date'] ?? $r['release_date'] ?? '', 0, 4),
-                'n' => round((float) ($r['vote_average'] ?? 0), 1), 'pop' => $r['popularity'] ?? 0, 'sin' => mb_substr($r['overview'] ?? '', 0, 300)];
+// Arma varias listas (lo más visto, estrenos, en español, por género, joyas) en un solo "pool" que la app mezcla:
+// una selección distinta cada día, filtros por gusto y "Sorpréndeme". Se renueva cada 6 horas; si TMDB falla, queda la copia anterior.
+$GEN = [28 => 'Acción', 12 => 'Aventura', 16 => 'Animación', 35 => 'Comedia', 80 => 'Crimen', 99 => 'Documental', 18 => 'Drama', 10751 => 'Familia',
+    14 => 'Fantasía', 36 => 'Historia', 27 => 'Terror', 10402 => 'Música', 9648 => 'Misterio', 10749 => 'Romance', 878 => 'Ciencia ficción',
+    53 => 'Suspenso', 10752 => 'Bélica', 37 => 'Western', 10759 => 'Acción', 10762 => 'Infantil', 10764 => 'Reality', 10765 => 'Ciencia ficción',
+    10766 => 'Novela', 10767 => 'Entrevistas', 10768 => 'Política'];
+function netflixArmar(string $k, array $GEN): array {
+    $v4 = strpos($k, 'eyJ') === 0; $api = getenv('HOY_TMDB_BASE') ?: 'https://api.themoviedb.org/3';
+    $hoy = date('Y-m-d'); $hace = date('Y-m-d', strtotime('-120 days')); $p2 = mt_rand(1, 2); $p3 = mt_rand(1, 3);
+    // id => [nombre del filtro, descripción, [tipo => parámetros]]
+    $L = [
+        'top' => ['Lo más visto', 'lo más visto en Colombia', ['tv' => '', 'movie' => '']],
+        'nuevo' => ['Estrenos', 'estrenadas en los últimos meses', ['tv' => "first_air_date.gte=$hace&first_air_date.lte=$hoy", 'movie' => "primary_release_date.gte=$hace&primary_release_date.lte=$hoy"]],
+        'es' => ['En español', 'series y películas en español', ['tv' => "with_original_language=es&page=$p2", 'movie' => "with_original_language=es&page=$p2"]],
+        'reir' => ['Para reír', 'comedias', ['tv' => "with_genres=35&page=$p2", 'movie' => "with_genres=35&page=$p2"]],
+        'suspenso' => ['Suspenso', 'misterio, crimen y suspenso', ['tv' => "with_genres=9648%7C80&page=$p2", 'movie' => "with_genres=53%7C9648&page=$p2"]],
+        'accion' => ['Acción', 'acción y aventura', ['tv' => "with_genres=10759&page=$p2", 'movie' => "with_genres=28&page=$p2"]],
+        'familia' => ['En familia', 'para ver con los niños', ['tv' => 'with_genres=10751', 'movie' => "with_genres=10751&page=$p2"]],
+        'terror' => ['Terror', 'para no dormir', ['movie' => "with_genres=27&page=$p2"]],
+        'docs' => ['Documentales', 'historias reales', ['tv' => 'with_genres=99', 'movie' => 'with_genres=99']],
+        'joyas' => ['Joyas', 'las mejor calificadas', ['tv' => "sort_by=vote_average.desc&vote_count.gte=500&page=$p3", 'movie' => "sort_by=vote_average.desc&vote_count.gte=1500&page=$p3"]],
+    ];
+    $mh = curl_multi_init(); $hs = [];
+    foreach ($L as $id => [, , $tipos]) foreach ($tipos as $tipo => $q) {
+        $u = "$api/discover/$tipo?watch_region=CO&with_watch_providers=8&with_watch_monetization_types=flatrate&language=es-CO&include_adult=false"
+            . (strpos($q, 'sort_by=') === false ? '&sort_by=popularity.desc' : '') . ($q !== '' ? "&$q" : '') . ($v4 ? '' : '&api_key=' . urlencode($k));
+        $c = curl_init($u);
+        curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => 1, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_HTTPHEADER => $v4 ? ["Authorization: Bearer $k", 'Accept: application/json'] : ['Accept: application/json']]);
+        curl_multi_add_handle($mh, $c); $hs["$id|$tipo"] = $c;
+    }
+    do { curl_multi_exec($mh, $run); if ($run) curl_multi_select($mh, 1); } while ($run);
+    $pool = []; $listas = [];
+    foreach ($L as $id => [$nom, $desc, $tipos]) {
+        $porTipo = [];
+        foreach ($tipos as $tipo => $q) {
+            $c = $hs["$id|$tipo"]; $j = json_decode((string) curl_multi_getcontent($c), true); curl_multi_remove_handle($mh, $c); curl_close($c);
+            $porTipo[$tipo] = [];
+            foreach ($j['results'] ?? [] as $r) {
+                if (empty($r['poster_path'])) continue;
+                $key = "$tipo:" . $r['id'];
+                if (!isset($pool[$key])) $pool[$key] = ['t' => $r['name'] ?? $r['title'] ?? '', 'tipo' => $tipo === 'tv' ? 'Serie' : 'Película', 'id' => $r['id'], 'k' => $tipo,
+                    'img' => 'https://image.tmdb.org/t/p/w342' . $r['poster_path'], 'bg' => !empty($r['backdrop_path']) ? 'https://image.tmdb.org/t/p/w780' . $r['backdrop_path'] : '',
+                    'y' => substr($r['first_air_date'] ?? $r['release_date'] ?? '', 0, 4), 'n' => round((float) ($r['vote_average'] ?? 0), 1),
+                    'g' => array_values(array_unique(array_filter(array_map(fn($g) => $GEN[$g] ?? null, array_slice($r['genre_ids'] ?? [], 0, 3))))),
+                    'sin' => mb_substr(trim($r['overview'] ?? ''), 0, 240)];
+                if (in_array($key, $porTipo[$tipo], true)) continue;
+                $porTipo[$tipo][] = $key;
+                if (count($porTipo[$tipo]) >= 12) break;
+            }
         }
         // series y películas intercaladas (las series dominan la popularidad y taparían las películas)
-        $se = array_values(array_filter($netflix, fn($n) => $n['k'] === 'tv')); $pe = array_values(array_filter($netflix, fn($n) => $n['k'] === 'movie')); $netflix = [];
-        for ($i = 0; $i < max(count($se), count($pe)); $i++) { if (isset($se[$i])) $netflix[] = $se[$i]; if (isset($pe[$i])) $netflix[] = $pe[$i]; }
-        if ($netflix) @file_put_contents($NF, json_encode($netflix, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $se = $porTipo['tv'] ?? []; $pe = $porTipo['movie'] ?? []; $ks = [];
+        for ($i = 0; $i < max(count($se), count($pe)); $i++) { if (isset($se[$i])) $ks[] = $se[$i]; if (isset($pe[$i])) $ks[] = $pe[$i]; }
+        if (count($ks) >= 4) $listas[] = ['id' => $id, 'n' => $nom, 'd' => $desc, 'k' => $ks];
     }
+    curl_multi_close($mh);
+    return $listas ? ['pool' => $pool, 'listas' => $listas, 'act' => date('c')] : [];
 }
-$out = ['google' => $google, 'playlists' => $pls, 'netflix' => $netflix, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
+$netflix = []; $nf = null;
+$KF = dirname(__DIR__) . '/hoy-config/tmdb.txt'; $NF = "$DIR/netflix3.json";
+if (is_file($KF)) {
+    $viejo = is_file($NF) ? (json_decode(file_get_contents($NF), true) ?: null) : null;
+    $nf = $viejo && time() - filemtime($NF) < 6 * 3600 ? $viejo : null;
+    if (!$nf) {
+        @touch($NF);   // evita que varias visitas a la vez disparen la descarga
+        $nf = netflixArmar(trim(file_get_contents($KF)), $GEN) ?: $viejo;
+        if ($nf && $nf !== $viejo) @file_put_contents($NF, json_encode($nf, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+    }
+    // Lista simple de lo más visto, para la versión anterior de la app mientras se actualiza
+    if ($nf) foreach ($nf['listas'] as $l) if ($l['id'] === 'top') foreach ($l['k'] as $key) { $n = $nf['pool'][$key]; unset($n['bg'], $n['g']); $netflix[] = $n; }
+}
+$out = ['google' => $google, 'playlists' => $pls, 'netflix' => $netflix, 'nf' => $nf, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
 if ($debug) { $out['debug'] = ['len' => array_map('strlen', $r), 'snip' => $snip]; echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if ($google || $x || $musica) @file_put_contents($CF, $js, LOCK_EX);

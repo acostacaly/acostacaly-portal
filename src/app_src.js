@@ -1273,7 +1273,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 27;
+const VER = 28;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2001,7 +2001,7 @@ function pintarSocial() {
     ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
     ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
     ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
-    ${(S.netflix || []).length ? `${sec('Popular en Netflix', 'Colombia · series y películas')}<div class="so-car so-nf">${S.netflix.slice(0, 16).map((n, i) => `<button class="snf" data-nf="${i}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}><em>${esc(n.tipo)}</em>${n.n ? `<i>★ ${esc(String(n.n).replace('.', ','))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc(n.y || '')}</small></button>`).join('')}</div><p class="so-atr">Datos de <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · disponibilidad de JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</p>` : ''}
+    <div id="sNf" class="nf-b"></div>
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
     ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
   el.onclick = e => {
@@ -2009,14 +2009,105 @@ function pintarSocial() {
     const g = e.target.closest('.sg'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
     const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_playlist'); const p = (S.playlists || []).find(x => x.id === pl.dataset.pl);
       abrirHoja(p ? p.t : 'Playlist', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
-    const nf = e.target.closest('[data-nf]'); if (nf) { const n = S.netflix[+nf.dataset.nf]; metrica('social_netflix');
-      abrirHoja(n.t, c => { c.innerHTML = `<div class="nf-f">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<div><span class="cat" style="--c:#e50914">${esc(n.tipo)}</span><h3>${esc(n.t)}</h3><small>${esc(n.y || '')}${n.n ? ` · ★ ${esc(String(n.n).replace('.', ','))} en TMDB` : ''}</small></div></div>${n.sin ? `<p>${esc(n.sin)}</p>` : ''}
-        <div class="pie"><a class="btn pri" href="https://www.netflix.com/search?q=${encodeURIComponent(n.t)}" target="_blank" rel="noopener">Buscar en Netflix ↗</a><a class="btn" href="https://www.themoviedb.org/${n.k}/${n.id}" target="_blank" rel="noopener">Ficha en TMDB</a></div>`; }); return; }
+    if (clicNetflix(e, S)) return;
     const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
+  pintarNetflix(S);
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
 }
 setInterval(cargarSocial, 20 * 60e3);
+
+/* ---------- Netflix: sugerencias que cambian ----------
+   social.php manda un "pool" de títulos y varias listas (lo más visto, estrenos, en español, por género, joyas).
+   "Para hoy" arma cada día una selección nueva sin repetir lo de los días anteriores; los filtros mezclan su lista
+   en cada visita (menos "Lo más visto", que va en orden); "Ver otras" trae otra tanda y "Sorpréndeme" propone uno al azar. */
+const NF_MOS = 12;
+let nfLista = 'hoy';
+const nfOrden = {}, nfVistos = new Set();
+function nfDatos(S) {
+  if (S && S.nf && S.nf.pool && (S.nf.listas || []).length) return S.nf;
+  const pool = {}, k = [];   // respaldo: formato anterior (solo lo más visto)
+  ((S && S.netflix) || []).forEach(n => { const key = n.k + ':' + n.id; if (!pool[key]) { pool[key] = n; k.push(key); } });
+  return k.length ? { pool, listas: [{ id: 'top', n: 'Lo más visto', d: 'lo más visto en Colombia', k }] } : null;
+}
+const semilla = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+function nfIntercala(ks, n) {   // series y películas alternadas
+  const se = ks.filter(k => k.startsWith('tv:')), pe = ks.filter(k => !k.startsWith('tv:')), o = [];
+  for (let i = 0; o.length < n && (i < se.length || i < pe.length); i++) { if (se[i]) o.push(se[i]); if (pe[i] && o.length < n) o.push(pe[i]); }
+  return o;
+}
+// Selección del día: la misma durante el día, distinta cada día y sin repetir lo mostrado los 4 días anteriores.
+function nfParaHoy(nf) {
+  const hoy = ymd(new Date()), reg = store.get('nfDias', {});
+  const ya = (reg[hoy] || []).filter(k => nf.pool[k]);
+  if (ya.length >= 8) return ya;
+  const antes = new Set(Object.keys(reg).filter(d => d !== hoy).flatMap(d => reg[d] || []));
+  const todos = shuffle(Object.keys(nf.pool), mulberry32(semilla(hoy)));
+  let el = todos.filter(k => !antes.has(k)); if (el.length < NF_MOS) el = el.concat(todos.filter(k => antes.has(k)));
+  // primero uno con imagen ancha y buena nota, para la tarjeta grande
+  const i0 = el.findIndex(k => nf.pool[k].bg && (nf.pool[k].n || 0) >= 6.5); if (i0 > 0) el.unshift(el.splice(i0, 1)[0]);
+  const out = [el[0]].concat(nfIntercala(el.slice(1), NF_MOS - 1)).filter(Boolean);
+  const nuevo = {}; Object.keys(reg).filter(d => d < hoy).sort().slice(-4).forEach(d => { nuevo[d] = reg[d]; }); nuevo[hoy] = out; store.set('nfDias', nuevo);
+  return out;
+}
+function nfClaves(nf, id) {
+  if (nfOrden[id] && nfOrden[id].every(k => nf.pool[k])) return nfOrden[id];
+  const l = nf.listas.find(x => x.id === id);
+  return (nfOrden[id] = id === 'hoy' ? nfParaHoy(nf) : !l ? [] : id === 'top' ? l.k.slice(0, 20) : nfIntercala(shuffle(l.k), 20));
+}
+function nfOtras(nf) {   // otra tanda: lo que no se acaba de mostrar va primero
+  const id = nfLista, ahora = new Set(nfClaves(nf, id).slice(0, NF_MOS));
+  const base = id === 'hoy' ? Object.keys(nf.pool) : (nf.listas.find(x => x.id === id) || { k: [] }).k;
+  const mez = shuffle(base), nuevos = mez.filter(k => !ahora.has(k));
+  nfOrden[id] = nfIntercala(nuevos.length >= 6 ? nuevos : mez, 20);
+}
+const nfNota = n => n.n ? `★ ${String(n.n).replace('.', ',')}` : '';
+const nfMeta = n => [n.y, (n.g || [])[0]].filter(Boolean).join(' · ');
+function pintarNetflix(S) {
+  const el = $('#sNf'); if (!el) return;
+  const nf = nfDatos(S); if (!nf) { el.innerHTML = ''; return; }
+  if (nfLista !== 'hoy' && !nf.listas.some(l => l.id === nfLista)) nfLista = 'hoy';
+  const chips = [{ id: 'hoy', n: 'Para hoy', d: 'una selección distinta cada día' }].concat(nf.listas.length > 1 ? nf.listas : []);
+  const act = chips.find(c => c.id === nfLista) || chips[0];
+  const ks = nfClaves(nf, nfLista), top = nfLista === 'top';
+  let hero = '', resto = ks;
+  if (nfLista === 'hoy' && ks.length && nf.pool[ks[0]].bg) {
+    const h = nf.pool[ks[0]]; resto = ks.slice(1);
+    hero = `<button class="nf-hero" data-nfk="${esc(ks[0])}" style="background-image:${cssUrl(h.bg)}"><span class="nf-ht"><em>Para ver hoy · ${esc(h.tipo)}</em><b>${esc(h.t)}</b><small>${esc([nfMeta(h), nfNota(h)].filter(Boolean).join(' · '))}</small>${h.sin ? `<span>${esc(recorta(h.sin, 120))}</span>` : ''}</span></button>`;
+  }
+  const x0 = (el.querySelector('.nf-chips') || {}).scrollLeft || 0;
+  el.innerHTML = `<div class="so-h"><h3>Netflix</h3><span>${esc(cap(act.d || act.n))}</span></div>
+    ${chips.length > 1 ? `<div class="cats nf-chips">${chips.map(c => `<button data-nfl="${esc(c.id)}"${c.id === nfLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>` : ''}
+    ${hero}<div class="so-car so-nf${top ? ' nf-top' : ''}">${resto.slice(0, NF_MOS).map((k, i) => { const n = nf.pool[k]; return `<button class="snf" data-nfk="${esc(k)}" style="--i:${i}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}>${top ? `<span class="nf-r">${i + 1}</span>` : ''}<em>${esc(n.tipo)}</em>${n.n ? `<i>${esc(nfNota(n))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc(nfMeta(n))}</small></button>`; }).join('')}</div>
+    <div class="nf-acc"><button class="btn pri" data-nfsor>Sorpréndeme</button>${!top && resto.length ? '<button class="btn" data-nfotras>Ver otras ↻</button>' : ''}</div>
+    <p class="so-atr">Datos de <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · disponibilidad de JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</p>`;
+  const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
+  const car = el.querySelector('.so-car'); if (car) marcarDesliza(car);
+}
+function nfFicha(c, s, n, otra) {
+  nfVistos.add(n.k + ':' + n.id);
+  const h2 = s && s.querySelector('.hoja-top h2'); if (h2) h2.textContent = n.t;
+  c.innerHTML = `${n.bg ? `<div class="nf-fbg" style="background-image:${cssUrl(n.bg)}"></div>` : ''}<div class="nf-f">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<div><span class="cat" style="--c:#e50914">${esc(n.tipo)}</span><h3>${esc(n.t)}</h3><small>${esc([n.y, (n.g || []).join(', ')].filter(Boolean).join(' · '))}${n.n ? ` · ★ ${esc(String(n.n).replace('.', ','))} en TMDB` : ''}</small></div></div>${n.sin ? `<p>${esc(n.sin)}</p>` : ''}
+    <div class="pie"><a class="btn pri" href="https://www.netflix.com/search?q=${encodeURIComponent(n.t)}" target="_blank" rel="noopener">Buscar en Netflix ↗</a>${otra ? '<button class="btn" data-nfotra>Otra sugerencia ↻</button>' : ''}<a class="btn" href="https://www.themoviedb.org/${encodeURIComponent(n.k)}/${encodeURIComponent(n.id)}" target="_blank" rel="noopener">Ficha en TMDB</a></div>`;
+  const b = c.querySelector('[data-nfotra]'); if (b) b.onclick = () => { metrica('nf_otra'); const m = otra(); if (m) { nfFicha(c, s, m, otra); c.scrollTop = 0; } };
+}
+function nfAlAzar(nf) {   // de la lista elegida (o de todo en "Para hoy"): primero lo no visto y bien calificado
+  const l = nf.listas.find(x => x.id === nfLista), base = nfLista !== 'hoy' && l ? l.k : Object.keys(nf.pool);
+  const nuevos = base.filter(k => !nfVistos.has(k)), buenos = nuevos.filter(k => (nf.pool[k].n || 0) >= 6.5);
+  const de = buenos.length ? buenos : nuevos.length ? nuevos : base;
+  return de.length ? nf.pool[de[Math.floor(Math.random() * de.length)]] : null;
+}
+function clicNetflix(e, S) {
+  const nf = nfDatos(S); if (!nf || !e.target.closest('#sNf')) return false;
+  const ch = e.target.closest('[data-nfl]');
+  if (ch) { if (ch.dataset.nfl !== nfLista) { nfLista = ch.dataset.nfl; metrica('nf_lista:' + nfLista); pintarNetflix(S); const car = $('#sNf .so-car'); if (car) car.scrollLeft = 0; } return true; }
+  if (e.target.closest('[data-nfotras]')) { metrica('nf_otras'); nfOtras(nf); pintarNetflix(S); const car = $('#sNf .so-car'); if (car && car.scrollTo) car.scrollTo({ left: 0, behavior: 'smooth' }); return true; }
+  if (e.target.closest('[data-nfsor]')) { metrica('nf_sorprende'); const n = nfAlAzar(nf); if (n) abrirHoja(n.t, (c, s) => nfFicha(c, s, n, () => nfAlAzar(nf))); return true; }
+  const b = e.target.closest('[data-nfk]');
+  if (b) { const n = nf.pool[b.dataset.nfk]; if (n) { metrica('social_netflix'); abrirHoja(n.t, (c, s) => nfFicha(c, s, n)); } return true; }
+  return false;
+}
+
 
 /* ---------- Versículo del día (Reina-Valera 1960; se lee completo en YouVersion) ---------- */
 let versiculo = null;
