@@ -576,7 +576,7 @@ const TEMAS = {
   farandula: ['farandula', 'actriz', 'cantante', 'reality', 'influencer', 'influenciadora', 'celebridad', 'famosa', 'famoso', 'presentadora', 'presentador', 'boda', 'divorcio', 'romance', 'shakira', 'karol g', 'j balvin', 'maluma', 'feid', 'bad bunny', 'kardashian', 'taylor swift', 'princesa', 'reina letizia', 'familia real', 'alfombra roja', 'telenovela', 'protagonista', 'concierto', 'gira', 'grammy', 'latin grammy', 'videoclip', 'rapero', 'reggaeton', 'miss universo', 'la casa de los famosos'],
   cine: ['pelicula', 'peliculas', 'cine', 'cineasta', 'estreno', 'estrenos', 'taquilla', 'netflix', 'hbo', 'disney+', 'prime video', 'apple tv', 'trailer', 'oscar', 'premios oscar', 'globos de oro', 'cannes', 'festival de cine', 'director de cine', 'saga', 'secuela', 'marvel', 'star wars', 'documental', 'episodio', 'showrunner', 'anime', 'serie de television', 'miniserie', 'reparto', 'guion'],
   tecnologia: ['tecnologia', 'tecnologica', 'iphone', 'android', 'smartphone', 'apple', 'samsung', 'xiaomi', 'microsoft', 'windows', 'software', 'ciberseguridad', 'hacker', 'hackers', 'ciberataque', 'videojuego', 'videojuegos', 'consola', 'playstation', 'xbox', 'nintendo', 'redes sociales', 'whatsapp', 'tiktok', 'instagram', 'chip', 'chips', 'semiconductores', 'gadget', 'portatil', 'robot', 'startup', 'elon musk', 'spacex', 'tesla'],
-  ia: ['inteligencia artificial', 'ia', 'chatgpt', 'openai', 'gemini', 'claude', 'anthropic', 'copilot', 'llm', 'modelo de lenguaje', 'modelos de lenguaje', 'ia generativa', 'deepseek', 'nvidia', 'aprendizaje automatico', 'machine learning', 'agentes de ia', 'sam altman'],
+  ia: ['inteligencia artificial', 'ia', 'chatgpt', 'openai', 'gemini', 'claude', 'anthropic', 'copilot', 'llm', 'modelo de lenguaje', 'modelos de lenguaje', 'ia generativa', 'deepseek', 'nvidia', 'aprendizaje automatico', 'machine learning', 'agentes de ia', 'agente de ia', 'sam altman', 'ias', 'chatbot', 'chatbots', 'deepmind', 'grok', 'mistral', 'algoritmo', 'algoritmos', 'automatizacion', 'robots humanoides', 'deepfake', 'deepfakes'],
   ciencia: ['cientificos', 'cientifico', 'investigadores', 'estudio revela', 'nasa', 'telescopio', 'astronomia', 'astronomos', 'planeta', 'galaxia', 'asteroide', 'fosil', 'fosiles', 'especie', 'especies', 'dinosaurio', 'evolucion', 'genetica', 'adn', 'fisica', 'quimica', 'biologia', 'oceano', 'glaciar', 'cambio climatico', 'volcan', 'arqueologos', 'arqueologia'],
   salud: ['salud', 'medico', 'medicos', 'medica', 'hospital', 'clinica', 'enfermedad', 'enfermedades', 'cancer', 'vacuna', 'vacunacion', 'eps', 'paciente', 'pacientes', 'diabetes', 'virus', 'dengue', 'nutricion', 'dieta', 'obesidad', 'cardiaco', 'colesterol', 'ansiedad', 'depresion', 'salud mental', 'sintomas', 'tratamiento', 'medicamento', 'medicamentos', 'pandemia'],
   finanzas: ['dolar', 'peso colombiano', 'inflacion', 'banco de la republica', 'tasas de interes', 'tasa de interes', 'bolsa de valores', 'economia', 'economico', 'economica', 'pib', 'impuestos', 'reforma tributaria', 'petroleo', 'ecopetrol', 'mercados', 'inversion', 'inversionistas', 'credito', 'bancos', 'banca', 'empresas', 'exportaciones', 'aranceles', 'desempleo', 'salario minimo', 'presupuesto', 'deuda', 'bitcoin', 'criptomonedas'],
@@ -594,6 +594,10 @@ function clasificar(feed, x) {
   const def = catDeFeed[feed]; if (def === 'social') return ['social'];
   const p = puntajes(x), cats = new Set();
   let best = null; for (const k in p) if (k !== def && (!best || p[k] > p[best])) best = k;
+  if (def === 'ia' && !(p.ia > 0)) {
+    // Los feeds de IA cuelan notas que no tocan el tema: van a donde sí encajan, o a ninguna sección.
+    return best && p[best] >= 2 ? [best] : [];
+  }
   if (GENERALES.has(feed)) {
     // Un medio general: la nota va al tema que claramente trata; si no, se queda en su sección.
     if (best && p[best] >= 3 && p[best] > (p[def] || 0) && best !== 'geopolitica') cats.add(best);
@@ -1275,7 +1279,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 33;
+const VER = 34;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1746,6 +1750,21 @@ function masVigila(el) {
 }
 document.addEventListener('tab', () => { const el = $('#nMas'); if (el) { el.classList.remove('abierto'); const c = el.querySelector('.mc-cab'); if (c) c.setAttribute('aria-expanded', false); } });
 store.del('masAbierto');
+
+// ---------- menú inferior: cada tanto brilla uno de los botones no activos, al azar ----------
+(() => {
+  const quieto = matchMedia('(prefers-reduced-motion: reduce)');
+  let ultimo = null;
+  const brillar = () => {
+    setTimeout(brillar, 6000 + Math.random() * 5000);
+    if (document.hidden || quieto.matches) return;
+    const L = $$('#menu button').filter(b => !b.classList.contains('on') && b !== ultimo);
+    const b = L[Math.floor(Math.random() * L.length)]; if (!b) return;
+    ultimo = b; b.classList.toggle('brilla', false); void b.offsetWidth; b.classList.add('brilla');
+    setTimeout(() => b.classList.toggle('brilla', false), 2200);
+  };
+  setTimeout(brillar, 4000);
+})();
 
 // ---------- mi equipo ----------
 let miEq = store.get('miEq', null);
@@ -2250,6 +2269,12 @@ const feedPortada = (() => {
   const btnVer = (txt, fn) => `<button class="fd-ver" data-fa="${act(fn)}">${txt} <span aria-hidden="true">›</span></button>`;
   const cab = (titulo, extra, color) => `<div class="fd-h"><span class="fd-k"${color ? ` style="--c:${color}"` : ''}><i></i>${titulo}</span>${extra || ''}</div>`;
   const fondo = (img, c) => `background-image:${img ? cssUrl(img) + ',' : ''}linear-gradient(135deg,${c || 'var(--a3)'},color-mix(in srgb,${c || 'var(--a3)'} 30%,var(--bg)))`;
+  // Foto de una noticia con respaldo: si no hay foto o no carga, queda el logo y el nombre del medio sobre el color del tema.
+  const conFoto = x => fotoOk(x.image);
+  const capa = (x, c, mini) => {
+    const fav = favUrl(x.link), u = conFoto(x) ? x.image : '';
+    return `<span class="fd-capa${mini ? ' mini' : ''}" style="--c:${c}"><i class="fd-marca">${fav ? `<img src="${esc(fav)}" alt="" onerror="this.remove()">` : ''}${mini ? '' : `<em>${esc(x.src || '')}</em>`}</i>${u ? `<img class="fd-im" src="${esc(u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove();fotoFalla('${esc(u).replace(/'/g, '%27')}')">` : ''}</span>`;
+  };
   const irSeccion = (id, sub) => () => { metrica('feed_ir:' + id); irTab(id, sub); };
 
   /* ---------- noticias por tema ---------- */
@@ -2261,20 +2286,20 @@ const feedPortada = (() => {
   function bTema() {
     const recientes = hist.filter(h => h.c).slice(-4).map(h => h.c);
     for (const id of shuffle(temas()).filter(c => !recientes.includes(c))) {
-      const L = notasDe(id), conImg = L.filter(x => x.image), col = COLCAT[id] || 'var(--a3)';
+      const L = notasDe(id), conImg = L.filter(conFoto), col = COLCAT[id] || 'var(--a3)';
       if (L.length < 3) continue;
       const ver = btnVer('Ver todo', () => { metrica('feed_tema:' + id); elegirCat(id); scroller.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }); });
       if (conImg.length >= 4 && Math.random() < 0.4) {   // carrusel de fotos
         const l = conImg.slice(0, 6); l.forEach(x => usados.add(x.link));
         const a = act((b, i) => abrirLector(l[i], l, i));
-        return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}<div class="so-car fd-car">${l.map((x, i) => `<button class="fd-ct" data-fa="${a}" data-i="${i}" style="${fondo(x.image, col)}"><span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
+        return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}<div class="so-car fd-car">${l.map((x, i) => `<button class="fd-ct" data-fa="${a}" data-i="${i}">${capa(x, col)}<span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
       }
       const g = conImg[0] || L[0], resto = L.filter(x => x !== g).slice(0, 3), l = [g, ...resto];
       l.forEach(x => usados.add(x.link));
       const a = act((b, i) => abrirLector(l[i], l, i));
       return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}
-        <button class="fd-gran" data-fa="${a}" data-i="0" style="${fondo(g.image, col)}"><span><small>${esc(g.src)}${g.date ? ' · ' + hace(g.date) : ''}</small><b>${esc(recorta(g.title, 130))}</b>${g.summary ? `<em>${esc(recorta(limpiaTxt(g.summary), 140))}</em>` : ''}</span></button>
-        ${resto.map((x, i) => `<button class="fd-fila" data-fa="${a}" data-i="${i + 1}">${x.image ? `<span class="fd-mini" style="${fondo(x.image, col)}"></span>` : ''}<span class="fd-ft"><b>${esc(recorta(x.title, 110))}</b><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small></span></button>`).join('')}` };
+        <button class="fd-gran" data-fa="${a}" data-i="0">${capa(g, col)}<span><small>${esc(g.src)}${g.date ? ' · ' + hace(g.date) : ''}</small><b>${esc(recorta(g.title, 130))}</b>${g.summary ? `<em>${esc(recorta(limpiaTxt(g.summary), 140))}</em>` : ''}</span></button>
+        ${resto.map((x, i) => `<button class="fd-fila" data-fa="${a}" data-i="${i + 1}"><span class="fd-mini">${capa(x, col, 1)}</span><span class="fd-ft"><b>${esc(recorta(x.title, 110))}</b><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small></span></button>`).join('')}` };
     }
     return null;
   }
@@ -2347,10 +2372,10 @@ const feedPortada = (() => {
       <a class="cardx fd-efe" href="${esc(e.u || '/un-dia-como-hoy/')}" target="_blank" rel="noopener">${e.th ? `<span class="fd-efe-im" style="${fondo(e.th, '#e6a94c')}"></span>` : ''}<span><small>${e.y} · hace ${plural(anios, 'año')}</small><b>${esc(recorta(cap(e.t), 220))}</b></span></a>` };
   }
   function bVirales() {
-    const V = virales().filter(x => !usados.has(x.link)).slice(0, 6); if (V.length < 3) return null;
+    const V0 = virales().filter(x => !usados.has(x.link)), V = V0.filter(conFoto).concat(V0.filter(x => !conFoto(x))).slice(0, 6); if (V.length < 3) return null;
     V.forEach(x => usados.add(x.link));
     const a = act((b, i) => abrirLector(V[i], V, i));
-    return { html: `${cab('Virales y redes', btnVer('Más en Social', irSeccion('p-social')), '#ff7eb6')}<div class="so-car fd-car">${V.map((x, i) => `<button class="fd-ct fd-v" data-fa="${a}" data-i="${i}" style="${fondo(x.image, '#ff7eb6')}"><span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
+    return { html: `${cab('Virales y redes', btnVer('Más en Social', irSeccion('p-social')), '#ff7eb6')}<div class="so-car fd-car">${V.map((x, i) => `<button class="fd-ct fd-v" data-fa="${a}" data-i="${i}">${capa(x, '#ff7eb6')}<span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
   }
   function bMusica() {
     const M = (social && social.musica || []).slice(0, 5); if (M.length < 3) return null;
