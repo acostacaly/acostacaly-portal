@@ -1647,6 +1647,29 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 .fd-atajos button{font-size:13px;font-weight:600;padding:8px 14px;border-radius:99px;background:var(--card2);border:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.tz-c .tzc,.fd-jg-ic,.pq.pq-ve,.fd-dato p.fd-entra{animation:none}.fd-b{transition:none}}
 @media (min-width:820px){.fd-ct{width:220px}.fd-gran{min-height:280px}}
+
+/* fotos del recorrido con respaldo */
+.fd-capa{position:absolute;inset:0;overflow:hidden;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 55%,var(--card2)),color-mix(in srgb,var(--c) 14%,var(--bg)) 75%)}
+.fd-capa .fd-marca{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;font-style:normal;opacity:.9}
+.fd-capa .fd-marca img{width:44px;height:44px;border-radius:12px;background:#fff;padding:5px;box-shadow:0 6px 18px -6px rgba(0,0,0,.5)}
+.fd-capa .fd-marca em{font-style:normal;font-family:var(--serif);font-size:17px;color:#fff;opacity:.75;white-space:nowrap}
+.fd-capa .fd-im{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.fd-capa .fd-im.ok{opacity:1}
+.fd-capa.mini .fd-marca{top:50%}
+.fd-capa.mini .fd-marca img{width:28px;height:28px;border-radius:8px;padding:3px}
+.fd-mini{position:relative;overflow:hidden}
+.fd-gran::before,.fd-ct::before{z-index:1}
+.fd-gran>span,.fd-ct>span{z-index:2}
+/* menú: brillo leve y al azar en los botones no activos */
+.menu button{isolation:isolate}
+.menu button[data-ir="p-noticias"]{--bc:#5cc8ff}.menu button[data-ir="p-finanzas"]{--bc:#2dd4bf}.menu button[data-ir="p-deportes"]{--bc:#ff4757}.menu button[data-ir="p-social"]{--bc:#ff7eb6}.menu button[data-ir="p-juegos"]{--bc:#b89cff}.menu button[data-mas]{--bc:#ffd166}
+.menu button.brilla:not(.on)::after{content:"";position:absolute;inset:1px;border-radius:13px;z-index:-1;pointer-events:none;background:radial-gradient(circle at 50% 38%,color-mix(in srgb,var(--bc) 34%,transparent),transparent 72%);animation:menuHalo 2.1s ease-in-out both}
+.menu button.brilla:not(.on) svg{animation:menuIcono 2.1s ease-in-out both}
+.menu button.brilla:not(.on) span{animation:menuTexto 2.1s ease-in-out both}
+@keyframes menuHalo{0%,100%{opacity:0;transform:scale(.6)}45%{opacity:1;transform:scale(1)}}
+@keyframes menuIcono{0%,100%{filter:none;transform:none}45%{color:var(--bc);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--bc) 70%,transparent));transform:translateY(-1px) scale(1.06)}}
+@keyframes menuTexto{45%{color:var(--text)}}
+@media (prefers-reduced-motion:reduce){.menu button.brilla::after,.menu button.brilla svg,.menu button.brilla span{animation:none}}
 </style>
 </head>
 <body>
@@ -1829,7 +1852,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=33" defer onerror="__reparar()"></script>
+<script src="app.js?v=34" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
