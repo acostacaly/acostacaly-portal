@@ -1275,7 +1275,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 32;
+const VER = 33;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2304,7 +2304,8 @@ const feedPortada = (() => {
     }
     if (!todos.length) return null;
     const est = p => p.st === 'in' ? 0 : p.st === 'pre' ? 1 : 2;
-    const L = todos.sort((a, b) => est(a.p) - est(b.p) || prio(a.l) - prio(b.l) || a.p.f.localeCompare(b.p.f)).slice(0, 4);
+    const dia = p => p.st === 'pre' && etiquetaDia(p.f) !== 'Hoy' ? 1 : 0;   // lo de hoy antes que lo de mañana
+    const L = todos.sort((a, b) => est(a.p) - est(b.p) || dia(a.p) - dia(b.p) || prio(a.l) - prio(b.l) || a.p.f.localeCompare(b.p.f)).slice(0, 4);
     const vivos = todos.filter(x => x.p.st === 'in').length, ir = act(irSeccion('p-deportes'));
     let mio = '';
     if (miEq) { const i = infoEquipo(); if (i && (i.vivo || i.prox)) mio = `<div class="fd-mio">${miEq.logo ? `<img src="${esc(miEq.logo)}" alt="">` : '⚽'}<span>${i.vivo ? `<b>${esc(miEq.c || miEq.n)}</b> está jugando ahora` : `<b>${esc(miEq.c || miEq.n)}</b> ${esc(textoProx(i.prox))}`}</span></div>`; }
