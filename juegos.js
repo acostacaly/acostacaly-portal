@@ -11,41 +11,120 @@ const semillaJ = () => +ymd(hoy0()).replace(/-/g, '');
 const fmtT = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
 function rachaDe(clave) { const h = store.get(clave, {}); let d = hoy0(), c = 0; if (!h[ymd(d)]) d = addD(d, -1); while (h[ymd(d)] && h[ymd(d)].ok) { c++; d = addD(d, -1); } return c; }
 
-/* ---------- Sonido y vibración (cortos, se pueden apagar) ---------- */
-let _ac = null;
+/* ---------- Sonido, música y vibración (v30): con cuerpo, pero cortos y livianos; todo se puede apagar ---------- */
+let _ac = null, _bus = null, _eco = null, _ruido = null;
 const conSonido = () => store.get('jSonido', true);
+const conMusica = () => store.get('jMusica', true);
 const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
-const VIBRA = { tic: 6, pon: 10, ok: 14, mal: 45, combo: [15, 30, 15], gana: [20, 40, 20, 40, 60], jugo: [12, 24, 30], agua: 12, sube: [20, 30, 20, 30, 80] };
+const VIBRA = { tic: 6, pon: 10, ok: 14, mal: 45, combo: [15, 30, 15], gana: [20, 40, 20, 40, 60], jugo: [12, 24, 30], agua: 12, sube: [20, 30, 20, 30, 80], pierde: [60, 40, 90], alerta: [30, 60, 30], latido: [25, 90, 35] };
+// Un solo motor de audio: compresor (para que nada reviente) y un eco corto que da cuerpo.
+function audio() {
+  if (!_ac) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    _ac = new AC();
+    const comp = _ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 5; comp.attack.value = .003; comp.release.value = .18;
+    comp.connect(_ac.destination); _bus = comp;
+    const sr = _ac.sampleRate, len = Math.floor(sr * 1.1), ir = _ac.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
+    _eco = _ac.createConvolver(); _eco.buffer = ir; const ge = _ac.createGain(); ge.gain.value = .28; _eco.connect(ge).connect(comp);
+    _ruido = _ac.createBuffer(1, sr, sr); const r = _ruido.getChannelData(0); for (let i = 0; i < sr; i++) r[i] = Math.random() * 2 - 1;
+  }
+  if (_ac.state === 'suspended') _ac.resume();
+  return _ac;
+}
+const st = s => Math.pow(2, s / 12);
+// Voz: oscilador con envolvente, filtro opcional, segunda voz desafinada (más gorda) y envío al eco.
+function voz(T, at, f, d, { tipo = 'triangle', v = .08, f2, filtro, filtro2, q = 1, det = 0, eco = .3, ataque = .006, dest } = {}) {
+  const ac = _ac, t0 = T + at, g = ac.createGain(); let sal = g;
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + ataque); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  if (filtro) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = q; fl.frequency.setValueAtTime(filtro, t0); if (filtro2) fl.frequency.exponentialRampToValueAtTime(filtro2, t0 + d); g.connect(fl); sal = fl; }
+  const salida = dest || _bus; sal.connect(salida); if (eco && !dest) { const s = ac.createGain(); s.gain.value = eco; sal.connect(s).connect(_eco); }
+  [0, det].filter((x, i) => i === 0 || x).forEach(c => { const o = ac.createOscillator(); o.type = tipo; o.frequency.setValueAtTime(f, t0); o.detune.value = c;
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d); o.connect(g); o.start(t0); o.stop(t0 + d + .05); });
+}
+// Ruido filtrado: golpes, soplidos, platillos, burbujas.
+function ruido(T, at, d, { v = .05, tipo = 'bandpass', f = 1200, f2, q = 1, eco = .2, ataque = .004, dest } = {}) {
+  const ac = _ac, t0 = T + at, s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = _ruido; s.loop = true; fl.type = tipo; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+  g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + ataque); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  s.connect(fl).connect(g).connect(dest || _bus); if (eco && !dest) { const e = ac.createGain(); e.gain.value = eco; g.connect(e).connect(_eco); }
+  s.start(t0, Math.random() * .5); s.stop(t0 + d + .05);
+}
+const golpe = (T, at, v = .2, f = 150) => voz(T, at, f, .16, { tipo: 'sine', v, f2: 45, eco: 0, ataque: .002 });   // bombo corto
 function sonar(t, k = 0) {
   if (VIBRA[t]) vibrar(VIBRA[t]);
   if (!conSonido()) return;
   try {
-    _ac = _ac || new (window.AudioContext || window.webkitAudioContext)();
-    if (_ac.state === 'suspended') _ac.resume();
-    const T = _ac.currentTime, st = s => Math.pow(2, s / 12);
-    // Una voz corta: frecuencia (con barrido opcional), duración, forma y volumen.
-    const voz = (at, f, d, tipo = 'triangle', v = .08, f2) => { const o = _ac.createOscillator(), g = _ac.createGain(); o.type = tipo; o.frequency.setValueAtTime(f, T + at);
-      if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + at + d); g.gain.setValueAtTime(.0001, T + at); g.gain.exponentialRampToValueAtTime(v, T + at + .008);
-      g.gain.exponentialRampToValueAtTime(.0001, T + at + d); o.connect(g).connect(_ac.destination); o.start(T + at); o.stop(T + at + d + .03); };
-    const arpegio = (base, pasos, d, tipo, v) => pasos.forEach((s, i) => voz(i * d * .8, base * st(s), d * (i === pasos.length - 1 ? 2.2 : 1), tipo, v));
-    const sube = Math.min(k, 8);
-    if (t === 'tic') voz(0, 1500, .035, 'sine', .05, 1050);
-    else if (t === 'pon') voz(0, 560 * st(sube), .1, 'sine', .14, 250 * st(sube));
-    else if (t === 'ok') { voz(0, 660, .07); voz(.06, 990, .12); }
-    else if (t === 'combo') arpegio(523 * st(sube * 2), [0, 4, 7, 12], .065, 'triangle', .08);
-    else if (t === 'mal') { voz(0, 230, .16, 'square', .03, 130); voz(0, 115, .18, 'sine', .08, 80); }
-    else if (t === 'gana') { arpegio(523, [0, 4, 7, 12], .1, 'triangle', .08); [12, 16, 19].forEach(s => voz(.36, 523 * st(s), .6, 'triangle', .045)); }
-    else if (t === 'sube') arpegio(392, [0, 4, 7, 12, 16, 19, 24], .055, 'triangle', .07);
-    else if (t === 'agua') { voz(0, 320, .14, 'sine', .12, 1150); voz(.1, 1300, .06, 'sine', .05); }
-    else if (t === 'jugo') { voz(0, 160, .28, 'sawtooth', .025, 480); voz(.24, 880, .09, 'sine', .1, 1320); }
-    else if (t === 'voltea') voz(0, 620 * st(sube * 2), .06, 'sine', .07, 760 * st(sube * 2));
-    else if (t === 'vuela') voz(0, 300, .12, 'sine', .035, 720);
-    else voz(0, 440, .05);
+    const ac = audio(); if (!ac) return; const T = ac.currentTime + .01, s = Math.min(k, 8);
+    if (t === 'tic') { voz(T, 0, 1900, .035, { tipo: 'sine', v: .05, f2: 1200, eco: .1 }); ruido(T, 0, .02, { v: .03, tipo: 'highpass', f: 5000, eco: 0 }); }
+    else if (t === 'pon') { golpe(T, 0, .16, 170); voz(T, 0, 520 * st(s), .16, { v: .1, f2: 400 * st(s) }); voz(T, 0, 1040 * st(s), .08, { tipo: 'sine', v: .03 }); }
+    else if (t === 'ok') { golpe(T, 0, .12); [0, 7, 12].forEach((n, i) => voz(T, i * .055, 784 * st(n), .3, { v: .07, eco: .45 })); ruido(T, .1, .25, { v: .025, tipo: 'highpass', f: 7000, eco: .5 }); }
+    else if (t === 'combo') {
+      // Entre más largo el combo, más alto, más notas y más golpe.
+      const base = 392 * st(s * 2), n = [0, 4, 7, 12, 16, 19].slice(0, 4 + Math.min(2, s));
+      golpe(T, 0, .22); if (s >= 2) golpe(T, .2, .18);
+      ruido(T, 0, .35, { v: .05 + s * .006, f: 600, f2: 5000, q: 1.5, eco: .3 });
+      n.forEach((x, i) => { voz(T, .03 + i * .05, base * st(x), .22 + (i === n.length - 1 ? .35 : 0), { tipo: 'sawtooth', v: .045, filtro: 2600, filtro2: 900, det: 9, eco: .4 }); voz(T, .03 + i * .05, base * st(x + 12), .18, { tipo: 'sine', v: .03 }); });
+      if (s >= 3) ruido(T, .25, .6, { v: .035, tipo: 'highpass', f: 6000, eco: .6 });
+    }
+    else if (t === 'mal') { golpe(T, 0, .2, 110); voz(T, 0, 180, .22, { tipo: 'sawtooth', v: .06, f2: 95, filtro: 900, filtro2: 300, det: 14, eco: .1 }); ruido(T, 0, .1, { v: .04, f: 400, eco: 0 }); }
+    else if (t === 'gana') {
+      // Fanfarria: tres golpes de bronce, acorde largo que se abre, platillo y chispitas arriba.
+      const C = 261.6; [[0, 0], [.13, 0], [.26, 0]].forEach(([at]) => { golpe(T, at, .2); [0, 4, 7].forEach(n => voz(T, at, C * st(n + 12), .12, { tipo: 'sawtooth', v: .04, filtro: 3000, det: 10, eco: .2 })); });
+      golpe(T, .42, .26); [0, 4, 7, 12, 16].forEach(n => voz(T, .42, C * st(n + 12), 1.3, { tipo: 'sawtooth', v: .035, filtro: 900, filtro2: 4200, det: 12, ataque: .05, eco: .5 }));
+      voz(T, .42, C / 2, 1.1, { tipo: 'triangle', v: .12, eco: .2 });
+      ruido(T, .42, 1.2, { v: .06, tipo: 'highpass', f: 5000, ataque: .01, eco: .6 });
+      [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => voz(T, .5 + i * .06, C * st(n + 24), .25, { tipo: 'sine', v: .03, eco: .6 }));
+    }
+    else if (t === 'pierde') { [0, -1, -2, -4].forEach((n, i) => voz(T, i * .28, 392 * st(n), i === 3 ? .8 : .26, { tipo: 'sawtooth', v: .05, filtro: 500, filtro2: i === 3 ? 250 : 1400, det: 8, ataque: .03, eco: .3 })); golpe(T, .84, .2, 90); }
+    else if (t === 'sube') { ruido(T, 0, .5, { v: .05, f: 300, f2: 6000, q: 2, eco: .3 }); [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => voz(T, .05 + i * .05, 392 * st(n), .3, { tipo: 'square', v: .025, filtro: 3500, eco: .5 })); golpe(T, .42, .24); [12, 16, 19, 24].forEach(n => voz(T, .42, 392 * st(n), 1, { v: .04, eco: .6 })); }
+    else if (t === 'agua') { voz(T, 0, 280, .12, { tipo: 'sine', v: .12, f2: 1100, eco: .3 }); voz(T, .09, 420, .1, { tipo: 'sine', v: .09, f2: 1500, eco: .3 }); ruido(T, .02, .3, { v: .04, f: 1800, f2: 700, q: 3, eco: .4 }); }
+    else if (t === 'jugo') { voz(T, 0, 110, .35, { tipo: 'sawtooth', v: .04, f2: 330, filtro: 600, filtro2: 2400, det: 25, eco: .1 }); ruido(T, 0, .35, { v: .03, f: 900, f2: 3000, q: 2, eco: 0 }); voz(T, .33, 1046, .4, { v: .08, eco: .6 }); voz(T, .33, 1568, .3, { tipo: 'sine', v: .04, eco: .6 }); }
+    else if (t === 'voltea') { ruido(T, 0, .04, { v: .05, f: 3000, eco: 0 }); voz(T, .01, 523 * st(s * 2), .12, { v: .07, f2: 660 * st(s * 2), eco: .3 }); }
+    else if (t === 'vuela') ruido(T, 0, .22, { v: .05, f: 500, f2: 2600, q: 2, eco: .2 });
+    else if (t === 'alerta') { [0, .16].forEach(at => voz(T, at, 880, .12, { tipo: 'square', v: .03, filtro: 2500, eco: .2 })); golpe(T, 0, .18, 120); }
+    else if (t === 'latido') { golpe(T, 0, .28, 90); golpe(T, .18, .2, 80); }
+    else voz(T, 0, 440, .05);
   } catch {}
 }
 
+/* Música de fondo opcional: un ritmo tropical suave que se acelera cuando la partida se pone tensa. */
+const musica = (() => {
+  let quiere = false, iv = null, g = null, paso = 0, prox = 0, tension = 0, lat = 0;
+  const ACORDES = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], C = 261.6;   // Do, Sol, La menor, Fa
+  const MARIMBA = [0, -1, 1, 2, -1, 1, 2, 1], BAJO = [1, 0, 0, 1, 0, 0, 1, 0];
+  const nota = (T, f, d, o) => voz(T, 0, f, d, { ...o, dest: g, eco: 0 });
+  const programar = (T, p) => {
+    const ac = ACORDES[Math.floor(p / 8) % 4], i = p % 8, x = tension;
+    if (BAJO[i]) nota(T, C / 4 * st(ac[i === 6 ? 2 : 0]), .3, { tipo: 'triangle', v: .22 });
+    if (MARIMBA[i] >= 0) { const f = C * st(ac[MARIMBA[i]] + (p % 32 >= 16 && i === 6 ? 12 : 0)); nota(T, f, .22, { tipo: 'sine', v: .09 }); nota(T, f * 4, .05, { tipo: 'sine', v: .02 }); }
+    if (i % 2) ruido(T, 0, .05, { v: .025 + x * .02, tipo: 'highpass', f: 7000, dest: g });
+    if (x > .3 && i % 2 === 0) voz(T, 0, 140, .14, { tipo: 'sine', v: .2 * x, f2: 45, dest: g, ataque: .002 });
+    if (x > .6) ruido(T + 60 / tempo() / 4, 0, .03, { v: .02, tipo: 'highpass', f: 9000, dest: g });
+    if (x > .85 && i === 0 && ++lat % 2) sonar('latido');
+  };
+  const tempo = () => 100 + tension * 34;
+  const tick = () => { if (!_ac || !g) return; while (prox < _ac.currentTime + .2) { programar(prox, paso++); prox += 60 / tempo() / 2; } };
+  const iniciar = () => {
+    if (iv || !conSonido() || !conMusica() || document.hidden) return;
+    try { const ac = audio(); if (!ac) return; g = ac.createGain(); g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(.32, ac.currentTime + 1.5); g.connect(_bus);
+      paso = 0; prox = ac.currentTime + .1; iv = setInterval(tick, 50); } catch {}
+  };
+  const apagar = () => { clearInterval(iv); iv = null; if (g && _ac) { const v = g; try { v.gain.cancelScheduledValues(_ac.currentTime); v.gain.setValueAtTime(Math.max(v.gain.value, .0001), _ac.currentTime); v.gain.exponentialRampToValueAtTime(.0001, _ac.currentTime + .4); } catch {} setTimeout(() => { try { v.disconnect(); } catch {} }, 600); } g = null; };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) apagar(); else if (quiere) iniciar(); });
+  return {
+    iniciar() { quiere = true; tension = 0; iniciar(); },
+    parar() { quiere = false; tension = 0; apagar(); },
+    refrescar() { if (quiere && conSonido() && conMusica()) iniciar(); else apagar(); },
+    tension(x) { const antes = tension; tension = Math.max(0, Math.min(1, x)); if (tension > .6 && antes <= .6) sonar('alerta'); },
+  };
+})();
+
 /* Estilos de la capa de diversión: van con este archivo para que la portada no cambie. */
 (() => { if (document.getElementById('jFun')) return; const st = document.createElement('style'); st.id = 'jFun'; st.textContent = `.j-fx{position:fixed;inset:0;pointer-events:none;z-index:310;overflow:hidden}
+.j-cab-d{display:flex;gap:8px}
+.j-mus{opacity:.45;filter:grayscale(1);transition:opacity .2s,filter .2s}
+.j-mus.on{opacity:1;filter:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--a1) 55%,transparent)}
 .j-fx i{position:absolute;border-radius:50%;will-change:transform,opacity}
 .j-flota{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:900;font-size:20px;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:.5px rgba(0,0,0,.25);text-shadow:0 2px 0 rgba(0,0,0,.25),0 4px 16px rgba(0,0,0,.45);animation:jFlota 1.25s cubic-bezier(.2,.9,.3,1) forwards}
 .j-flota.grande{font-size:30px;background:linear-gradient(135deg,#ffe066,#ffb020 45%,#ff7ac6);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25)) drop-shadow(0 6px 14px rgba(0,0,0,.35))}
@@ -90,7 +169,7 @@ function sonar(t, k = 0) {
 .jx-big{position:relative;overflow:hidden}
 .jx-arte{position:absolute;right:14px;top:14px;display:grid;grid-template-columns:repeat(3,15px);gap:3px;transform:rotate(8deg);opacity:.95}
 .jx-arte i{width:15px;height:15px;border-radius:4px;background:color-mix(in srgb,var(--text) 8%,transparent)}
-.jx-arte i[class]{background:var(--k);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);animation:jBloque 3.2s ease-in-out infinite;animation-delay:calc(var(--k-i, 0s))}
+.jx-arte i[class]{background:var(--k);box-shadow:inset 0 -3px 0 rgba(0,0,0,.2);animation:jBloque 3.2s ease-in-out infinite}
 .jx-arte i:nth-child(odd)[class]{animation-delay:-1.2s}
 @keyframes jBloque{0%,70%,100%{transform:none}80%{transform:scale(1.18)}}
 .jd{position:relative;overflow:hidden}
@@ -255,16 +334,20 @@ function ayuda(id, alCerrar) {
   ov.querySelector('.j-ay-ok').onclick = () => { ov.remove(); sonar('tic'); alCerrar && alCerrar(); };
 }
 function cabecera(id, extra = '') {
-  return `<div class="j-cab"><button class="j-ic" data-ay="${id}" aria-label="Cómo se juega">?</button>${extra}<button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></div>`;
+  return `<div class="j-cab"><button class="j-ic" data-ay="${id}" aria-label="Cómo se juega">?</button>${extra}<span class="j-cab-d"><button class="j-ic j-mus${conMusica() && conSonido() ? ' on' : ''}" data-mus aria-label="Música">🎵</button><button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></span></div>`;
 }
 function conectarCabecera(id) {
   J.querySelectorAll('[data-ay]').forEach(b => b.onclick = () => ayuda(id));
-  J.querySelectorAll('[data-son]').forEach(b => b.onclick = () => { store.set('jSonido', !conSonido()); b.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); });
+  const marcaMus = () => J.querySelectorAll('[data-mus]').forEach(b => b.classList.toggle('on', conMusica() && conSonido()));
+  J.querySelectorAll('[data-son]').forEach(b => b.onclick = () => { store.set('jSonido', !conSonido()); b.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); musica.refrescar(); marcaMus(); });
+  J.querySelectorAll('[data-mus]').forEach(b => b.onclick = () => { if (!conSonido()) { store.set('jSonido', true); J.querySelectorAll('[data-son]').forEach(x => x.textContent = '🔊'); store.set('jMusica', true); } else store.set('jMusica', !conMusica());
+    musica.refrescar(); marcaMus(); toast(conMusica() ? 'Música encendida' : 'Música apagada'); });
 }
 const ARTE = { sudoku: '🧩', acueducto: '💧', fruteria: '<span>🍍</span><span>🍓</span><span>🥭</span>', c4: '<i></i><i></i><i></i><i></i>' };
 const arte = id => `<div class="j-arte j-arte-${id}" aria-hidden="true">${ARTE[id]}</div>`;
 const MEDALLA = { bronce: ['Bronce', '#d08a4c'], plata: ['Plata', '#c9d3e0'], oro: ['Oro', '#ffc94d'], diamante: ['Diamante', '#7fe8ff'] };
 function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones }) {
+  musica.tension(0);
   const ov = document.createElement('div'); ov.className = 'j-fin';
   const m = medalla && MEDALLA[medalla];
   ov.innerHTML = `<div class="j-fin-c">${m ? `<div class="med-w" style="--m:${m[1]}"><i class="rayos"></i><div class="medalla"><span>★</span></div></div><div class="med-n" style="color:${m[1]}">Medalla de ${m[0]}</div>` : ''}
@@ -285,8 +368,8 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones })
   if (store.get('mejorMedalla:' + id) !== 'oro' && m) { const orden = ['bronce', 'plata', 'oro', 'diamante'], prev = store.get('mejorMedalla:' + id, ''); if (orden.indexOf(medalla) > orden.indexOf(prev)) store.set('mejorMedalla:' + id, medalla); }
 }
 function hojaJuego(titulo, id, fn) {
-  abrirHoja(titulo, c => { c.innerHTML = '<div class="juego jg" id="juego"></div>'; J = c.querySelector('#juego'); pulsar(J); fn(); if (!store.get('ayudaVista:' + id)) ayuda(id); },
-    () => { limpiar(); limpiar = () => {}; pintarJuegos(); });
+  abrirHoja(titulo, c => { c.innerHTML = '<div class="juego jg" id="juego"></div>'; J = c.querySelector('#juego'); pulsar(J); musica.iniciar(); fn(); if (!store.get('ayudaVista:' + id)) ayuda(id); },
+    () => { limpiar(); limpiar = () => {}; musica.parar(); pintarJuegos(); });
 }
 
 /* ---------- Portada ---------- */
@@ -303,7 +386,7 @@ function pintarJuegos() {
     <div class="cardx j-retos"><div class="lbl"><span>Retos de hoy</span><span class="faint">${R.hechos.length} de 3 · +50 XP c/u</span></div>
       ${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="j-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span>${ok ? '' : '<i>›</i>'}</button>`; }).join('')}
       <div class="j-retos-pie">${R.hechos.length === 3 ? '¡Día completo! Ganaste el trofeo de hoy.' : 'Completa los tres y gana el trofeo del día (+100 XP).'}</div></div>
-    <button class="reto jx-big" data-a="bloques"><span class="jx-arte" aria-hidden="true">${[3, 3, 0, 1, 3, 0, 1, 1, 2].map((c, i) => `<i class="${c ? 'c' + [0, 1, 4, 2][c] : ''}" style="--k:${i}"></i>`).join('')}</span><div class="tag">Bloques ${med('bloques')}</div><h3>Encaja, completa líneas y encadena combos</h3>
+    <button class="reto jx-big" data-a="bloques"><span class="jx-arte" aria-hidden="true">${[3, 3, 0, 1, 3, 0, 1, 1, 2].map((c, i) => `<i class="${c ? 'c' + [0, 1, 4, 2][c] : ''}"></i>`).join('')}</span><div class="tag">Bloques ${med('bloques')}</div><h3>Encaja, completa líneas y encadena combos</h3>
       <p>Arrastra las piezas al tablero. Cada fila o columna llena desaparece.</p>
       <div class="fila"><span class="rach">${rec('bloques') ? 'Récord: ' + nf(rec('bloques'), 0) : 'Sin récord todavía'}</span><span class="btn pri">${bq ? 'Continuar' : 'Jugar'}</span></div></button>
     <div class="jx-dia">
@@ -318,7 +401,7 @@ function pintarJuegos() {
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
   el.onclick = e => {
-    const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
+    const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); musica.refrescar(); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
     else if (a === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
@@ -377,6 +460,7 @@ function jBloques() {
   let nuevas = true;   // piezas recién repartidas: entran saltando a la bandeja
   const pinta = () => {
     celdas.forEach((el, i) => { el.className = S.g[i] ? 'c' + S.g[i] : ''; });
+    musica.tension((S.g.filter(Boolean).length / (N * N) - .35) / .4);
     $('#bqP').textContent = nf(S.pts, 0); $('#bqR').textContent = nf(Math.max(store.get('rec:bloques', 0), S.pts), 0); meta();
     band.innerHTML = S.p.map((p, k) => { if (!p) return '<div class="bq-pz vacio"></div>';
       const h = Math.max(...p.f.map(a => a[0])) + 1, w = Math.max(...p.f.map(a => a[1])) + 1, ok = algunLugar(p.f);
@@ -388,7 +472,7 @@ function jBloques() {
   const apagado = on => celdas.forEach((el, i) => { if (on && S.g[i]) anima(el, [{ filter: 'none' }, { filter: 'grayscale(1) brightness(.55)' }], { duration: 260, delay: Math.floor(i / N) * 45, fill: 'forwards', easing: 'ease-out' });
     if (!on && el.getAnimations) el.getAnimations().forEach(a => a.cancel()); });
   const fin = () => {
-    apagado(true); sonar('mal');
+    apagado(true); sonar('pierde'); musica.tension(0);
     const rec = store.get('rec:bloques', 0), nuevoRec = S.pts > rec; if (nuevoRec) store.set('rec:bloques', S.pts); store.set('bqJuego', null);
     const medalla = S.pts >= 3000 ? 'oro' : S.pts >= 1500 ? 'plata' : S.pts >= 500 ? 'bronce' : null;
     evento('bloques_pts', { pts: S.pts }); const xp = sumarXP(10 + Math.floor(S.pts / 100) + (nuevoRec ? 20 : 0));
@@ -517,7 +601,7 @@ function jSudoku(diaria, nivel = 'medio') {
         : [['Otro sudoku', () => jSudokuMenu()], ['Ver tablero', ov => ov.remove()]] });
   };
   const sinVidas = () => {
-    sonar('mal');
+    sonar('pierde'); musica.tension(0);
     const ov = document.createElement('div'); ov.className = 'j-fin';
     ov.innerHTML = `<div class="j-fin-c"><div class="score" style="font-size:44px">💔</div><small>Se acabaron las vidas</small><div class="k">Puedes seguir sin límite de errores, pero esta partida ya no da medalla.</div>
       <div class="acc2"><button class="btn pri" data-s>Seguir jugando</button><button class="btn" data-r>${diaria ? 'Salir' : 'Otro sudoku'}</button></div></div>`;
@@ -542,7 +626,7 @@ function jSudoku(diaria, nivel = 'medio') {
     else {
       if (S.val[sel] === S.sol[sel]) return;
       S.val[sel] = n; delete S.notas[sel];
-      if (n !== S.sol[sel]) { S.err++; sonar('mal'); guardar(); pinta(); sacudir(celda(sel), 5); if (!S.sinLimite) anima($$('#sdV .vida')[3 - S.err], [{ scale: 1.9 }, { scale: 1 }], 420);
+      if (n !== S.sol[sel]) { S.err++; sonar('mal'); if (!S.sinLimite && S.err === 2) musica.tension(.95); guardar(); pinta(); sacudir(celda(sel), 5); if (!S.sinLimite) anima($$('#sdV .vida')[3 - S.err], [{ scale: 1.9 }, { scale: 1 }], 420);
         if (S.err >= 3 && !S.sinLimite) setTimeout(sinVidas, 450); return; }
       sonar('pon', n % 5); for (const k in S.notas) if (grupos(sel).flat().includes(+k)) S.notas[k] = S.notas[k].filter(x => x !== n);
       guardar(); pinta(); anima(celda(sel), [{ scale: 1.6, opacity: .2 }, { scale: 1, opacity: 1 }], 340); celebrar(sel);
@@ -944,8 +1028,8 @@ function jC4(niv) {
     const xp = sumarXP(res === 'g' ? { facil: 15, normal: 30, dificil: 50 }[niv] : 5);
     setTimeout(() => finJuego({ id: 'c4', titulo: res === 'g' ? '¡Ganaste!' : res === 'p' ? 'Ganó la máquina' : 'Empate', valor: `${st.g} – ${st.p}`, detalle: `Marcador total · nivel ${C4_NIV[niv][0]}`,
       medalla: res === 'g' ? C4_NIV[niv][2] : null, xp, acciones: [['Revancha', () => jC4(niv)], ['Cambiar nivel', () => jC4Menu()], ['Ver tablero', ov => ov.remove()]] }), 1300);
-    if (res === 'p') sonar('mal'); };
-  const jugar = (c, p) => { const r = fila(g, c); if (r < 0) { sacudir(celdas[c], 4); sonar('mal'); return false; } g[r * C + c] = p; ult = r * C + c; pinta();
+    if (res === 'p') sonar('pierde'); musica.tension(0); };
+  const jugar = (c, p) => { const r = fila(g, c); if (r < 0) { sacudir(celdas[c], 4); sonar('mal'); return false; } g[r * C + c] = p; ult = r * C + c; pinta(); musica.tension(g.filter(Boolean).length / (C * 6) * 1.1);
     setTimeout(() => { sonar('pon', p === 1 ? 3 : 0); vibrar(8); }, 200 + r * 25); return true; };
   $('#c4T').onclick = e => {
     const b = e.target.closest('[data-c]'); if (!b || fin || turno !== 1) return;
@@ -1014,11 +1098,11 @@ function jPalabra(diaria) {
           const medalla = gano ? (filas.length <= 2 ? 'oro' : filas.length <= 4 ? 'plata' : 'bronce') : null;
           const xp = sumarXP(gano ? (diaria ? 30 : 10) + (7 - filas.length) * 5 : 3);
           if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : 'Palabra libre', valor: sol, detalle: `En ${plural(filas.length, 'intento')}`, medalla, xp, acciones: [['Ver resultado', ov => ov.remove()]] });
-          else sonar('mal');
+          else { sonar('pierde'); musica.tension(0); }
         }, 5 * 130 + (gano ? 1250 : 500));
         return;
       }
-      sonar('tic');
+      sonar('tic'); musica.tension(filas.length >= 5 ? .95 : filas.length * .15);
       if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas });
     } else if (act.length < 5) { act += l; letra = true; sonar('tic'); }
     pinta(); girar = -1;
