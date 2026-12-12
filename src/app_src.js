@@ -227,6 +227,7 @@ function reiniciarSeccion(id) {
   scroller.scrollTo({ top: 0, behavior: 'smooth' });
   const pag = $(`.pag[data-menu="${id}"]`); if (pag) $$('.cats,.so-car,.tz-c', pag).forEach(c => c.scrollTo({ left: 0, behavior: 'smooth' }));
   if (id === 'p-noticias' && typeof elegirCat === 'function') elegirCat('destacadas');
+  if (id === 'p-noticias') setTimeout(() => { try { feedPortada.reiniciar(); } catch {} }, 700);
   if (id === 'p-deportes' && typeof pintarDeportes === 'function') { depLiga = 'hoy'; depVista = 'prox'; pintarDeportes(); }
   metrica('reinicio:' + (TAB_HASH[id] || id));
 }
@@ -490,6 +491,7 @@ async function cargarNoticias() {
 function aplicarNoti(porFeed) {
   noti = porFeed; todasNotas = Object.values(noti).flat();
   try { agrupar(); pintarMasContado(); } catch {}
+  try { feedPortada.datos(); } catch {}
   try { if (social) pintarPorQue(); } catch {}
   try { probarFotos(); } catch {}
   if (!MET.ttfc && todasNotas.length) { MET.ttfc = 1; metrica('ttfc', performance.now() - MET.t0); }
@@ -1273,7 +1275,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 31;
+const VER = 32;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1712,17 +1714,38 @@ function pintarMasContado() {
   const top = masContado();
   if (!top.length) { el.hidden = true; return; }
   el.hidden = false;
-  const ab = store.get('masAbierto', false), fotos = top.map(g => (g.items.find(y => y.image) || {}).image).filter(Boolean).slice(0, 4);
+  const ab = el.classList.contains('abierto'), fotos = top.map(g => (g.items.find(y => y.image) || {}).image).filter(Boolean).slice(0, 4);
   el.classList.toggle('abierto', ab);
   el.innerHTML = `<button class="mc-cab" aria-expanded="${ab}"><span class="mc-fotos">${fotos.map(u => `<i style="background-image:${cssUrl(u)}"></i>`).join('')}</span>
       <span class="mc-ct"><b>Lo que todos están contando</b><small>${plural(top.length, 'historia')} en varios medios · últimas 30 horas</small></span><span class="mc-fl" aria-hidden="true">›</span></button>
     <div class="mc-lista">${top.map((g, i) => { const x = g.items.find(y => y.image) || g.items[0];
-      return `<button class="mc" data-i="${i}"><span class="mc-n">${i + 1}</span><span class="mc-t"><b>${esc(x.title)}</b><small>En ${g.src.size} medios · ${esc([...g.src].slice(0, 3).join(', '))}${g.src.size > 3 ? '…' : ''}</small></span>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`; }).join('')}</div>`;
+      return `<button class="mc" data-i="${i}"><span class="mc-n">${i + 1}</span><span class="mc-t"><b>${esc(x.title)}</b><small>En ${g.src.size} medios · ${esc([...g.src].slice(0, 3).join(', '))}${g.src.size > 3 ? '…' : ''}</small></span>${x.image ? `<img src="${esc(x.image)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</button>`; }).join('')}
+      <button class="mc-cerrar">Contraer <span aria-hidden="true">⌃</span></button></div>`;
+  masVigila(el);
   el.onclick = e => {
-    if (e.target.closest('.mc-cab')) { const v = !el.classList.contains('abierto'); store.set('masAbierto', v); el.classList.toggle('abierto', v); e.target.closest('.mc-cab').setAttribute('aria-expanded', v); metrica(v ? 'mas_contado_abre' : 'mas_contado_cierra'); return; }
+    if (e.target.closest('.mc-cerrar')) { masCerrar(el); metrica('mas_contado_cierra'); return; }
+    if (e.target.closest('.mc-cab')) { const v = !el.classList.contains('abierto'); if (v) { el.classList.add('abierto'); el._visto = 1; } else masCerrar(el); e.target.closest('.mc-cab').setAttribute('aria-expanded', v); metrica(v ? 'mas_contado_abre' : 'mas_contado_cierra'); return; }
     const b = e.target.closest('.mc'); if (!b) return; const g = top[+b.dataset.i], l = [...new Map(g.items.map(y => [y.src, y])).values()]; metrica('mas_contado'); abrirLector(l[0], l, 0);
   };
 }
+
+// Al cerrarse, si el bloque quedó arriba de lo que estás viendo, la página no salta: se compensa lo que se encogió.
+function masCerrar(el) {
+  if (!el.classList.contains('abierto')) return;
+  const sr = scroller.getBoundingClientRect(), r0 = el.getBoundingClientRect(), arriba = r0.bottom < sr.top + 40, h0 = el.offsetHeight;
+  scroller.style.overflowAnchor = 'none';
+  el.classList.remove('abierto'); const cab = el.querySelector('.mc-cab'); if (cab) cab.setAttribute('aria-expanded', false);
+  if (arriba) scroller.scrollTop -= h0 - el.offsetHeight;
+  else if (r0.top < sr.top) scroller.scrollTop += el.getBoundingClientRect().top - sr.top - 8;
+  setTimeout(() => { scroller.style.overflowAnchor = ''; }, 250);
+}
+function masVigila(el) {
+  if (el._io) return;
+  el._io = new IntersectionObserver(es => { for (const x of es) { if (x.isIntersecting) { if (el.classList.contains('abierto')) el._visto = 1; } else if (el._visto && el.classList.contains('abierto')) { el._visto = 0; masCerrar(el); } } }, { root: scroller });
+  el._io.observe(el);
+}
+document.addEventListener('tab', () => { const el = $('#nMas'); if (el) { el.classList.remove('abierto'); const c = el.querySelector('.mc-cab'); if (c) c.setAttribute('aria-expanded', false); } });
+store.del('masAbierto');
 
 // ---------- mi equipo ----------
 let miEq = store.get('miEq', null);
@@ -1930,11 +1953,38 @@ function pintarTendStrip() {
   const G = social && social.google || [];
   if (!G.length) { el.hidden = true; pintarPorQue(); return; }
   el.hidden = false;
-  el.innerHTML = `<button class="tz-l" data-s="1"><i></i>Tendencias</button><div class="tz-c">${G.slice(0, 8).map((g, i) => `<button data-g="${i}">${esc(cap(g.q))}</button>`).join('')}</div>`;
+  // Cada chip lleva su puesto y una foto pequeña; si la búsqueda tiene tarjeta abajo, el chip la trae a la vista.
+  const foto = g => g.img || ((g.n || []).find(y => y.img) || {}).img || '';
+  const x0 = (el.querySelector('.tz-c') || {}).scrollLeft || 0;
+  el.innerHTML = `<button class="tz-l" data-s="1"><i></i>Tendencias</button><div class="tz-c">${G.slice(0, 8).map((g, i) => { const f = foto(g);
+    return `<button class="tzc${i < 3 ? ' top3' : ''}" data-g="${i}" style="--d:${i * 45}ms"><span class="tzc-av"${f ? ` style="background-image:${cssUrl(f)}"` : ''}><i>${i + 1}</i></span><span class="tzc-t"><b>${esc(cap(g.q))}</b>${g.tr ? `<small>${esc(fmtTr(g.tr))}+</small>` : ''}</span></button>`; }).join('')}</div>`;
+  const tc = el.querySelector('.tz-c'); if (x0) tc.scrollLeft = x0;
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return; metrica('tend_strip');
-    if (b.dataset.g != null) { const g = G[+b.dataset.g], l = notasTrend(g); if (l.length) abrirLector(l[0], l, 0); } else irTab('p-social'); };
-  marcarDesliza(el.querySelector('.tz-c'));
+    if (b.dataset.g == null) { irTab('p-social'); return; }
+    const card = $(`#pqCar .pq[data-g="${b.dataset.g}"]`);
+    if (card && !$('#nPorQue').hidden) { tendVer(card); return; }
+    const g = G[+b.dataset.g], l = notasTrend(g); if (l.length) abrirLector(l[0], l, 0); };
+  marcarDesliza(tc);
   pintarPorQue();
+}
+// Lleva el carrusel a la tarjeta de esa búsqueda (sin mover la página) y la hace destellar.
+function tendVer(card) {
+  const car = card.parentElement, x = car.scrollLeft + card.getBoundingClientRect().left - car.getBoundingClientRect().left - 18;
+  car.scrollTo({ left: Math.max(0, x), behavior: 'smooth' });
+  card.classList.remove('pq-ve'); void card.offsetWidth; card.classList.add('pq-ve');
+  const r = card.getBoundingClientRect(), sr = scroller.getBoundingClientRect();
+  if (r.bottom > sr.bottom - 10 || r.top < sr.top) scroller.scrollTo({ top: scroller.scrollTop + r.top - sr.top - sr.height / 2 + r.height / 2, behavior: 'smooth' });
+}
+// El chip de la tarjeta que se ve queda marcado; la fila de chips solo se mueve si ese chip quedó fuera de vista.
+function tendMarca() {
+  const car = $('#pqCar'), tc = $('#nTend .tz-c'); if (!car || !tc) return;
+  const cl = car.getBoundingClientRect().left; let mejor = null, d = 1e9;
+  car.querySelectorAll('.pq').forEach(c => { const x = Math.abs(c.getBoundingClientRect().left - cl - 18); if (x < d) { d = x; mejor = c; } });
+  const g = mejor ? mejor.dataset.g : null;
+  tc.querySelectorAll('.tzc').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+  const on = tc.querySelector('.tzc.on'); if (!on || !car._toco) return;
+  const tr = tc.getBoundingClientRect(), br = on.getBoundingClientRect();
+  if (br.left < tr.left + 6 || br.right > tr.right - 6) tc.scrollTo({ left: tc.scrollLeft + br.left - tr.left - 24, behavior: 'smooth' });
 }
 // ---------- por qué es tendencia: cada búsqueda con su foto y el titular que la explica ----------
 const PROMO = /promo|bonus|bono|apuesta|betting|odds|cuotas|pron[oó]stico|prediction|how to watch|live stream|d[oó]nde ver|en vivo y gratis/i;
@@ -1974,11 +2024,14 @@ function pintarPorQue() {
   if (L.length < 3) { el.hidden = true; return; }
   el.hidden = false;
   const car = el.querySelector('.so-car'), x0 = car ? car.scrollLeft : 0;
-  el.innerHTML = `<div class="pq-h"><h3>Por qué es tendencia</h3><span>lo más buscado hoy en Colombia</span></div>
-    <div class="so-car pq-car" id="pqCar">${L.map((t, i) => `<button class="pq" data-i="${i}" style="background-image:${cssUrl(t.img)}">
-      <span class="pq-n">${i + 1}${t.g.tr ? ` · ${esc(fmtTr(t.g.tr))}+ búsquedas` : ''}</span>
-      <span class="pq-t"><b>${esc(cap(t.g.q))}</b><small>${esc(recorta(t.por, 120))}</small><em>${esc(t.src || '')}</em></span></button>`).join('')}</div>`;
+  const G = social && social.google || [];
+  el.innerHTML = `<div class="so-car pq-car" id="pqCar">${L.map((t, i) => { const gi = G.indexOf(t.g); return `<button class="pq" data-i="${i}" data-g="${gi}" style="background-image:${cssUrl(t.img)}">
+      <span class="pq-n">${gi + 1}${t.g.tr ? ` · ${esc(fmtTr(t.g.tr))}+ búsquedas` : ''}</span>
+      <span class="pq-t"><b>${esc(cap(t.g.q))}</b><small><i>Por qué:</i> ${esc(recorta(t.por, 120))}</small><em>${esc(t.src || '')}</em></span></button>`; }).join('')}</div>`;
   const nc = el.querySelector('.so-car'); if (x0) nc.scrollLeft = x0; marcarDesliza(nc);
+  let rafT = 0; nc.addEventListener('scroll', () => { if (!rafT) rafT = requestAnimationFrame(() => { rafT = 0; tendMarca(); }); }, { passive: true });
+  ['pointerdown', 'touchstart', 'wheel'].forEach(t => nc.addEventListener(t, () => { nc._toco = 1; }, { passive: true }));
+  tendMarca();
   // Si una foto no carga (o llega diminuta), esa tarjeta sale del carrusel: nunca se muestra una tarjeta sin foto.
   L.forEach(t => { const im = new Image(), mala = () => { if (pqMala.has(t.img)) return; pqMala.add(t.img); pintarPorQue(); };
     im.onerror = mala; im.onload = () => { if (im.naturalWidth < 60) mala(); }; im.src = t.img; });
@@ -2178,6 +2231,226 @@ function marcarDesliza(el) {
 }
 new MutationObserver(() => $$('.cats').forEach(marcarDesliza)).observe($('#bloques'), { childList: true, subtree: true });
 $$('.cats').forEach(marcarDesliza);
+
+/* =========================================================
+   v32 · PORTADA: RECORRIDO "PARA TI"
+   Lo fijo llega hasta Tendencias. De ahí hacia abajo va un feed que mezcla al azar bloques de todas las
+   secciones (noticias por tema, dólar, fútbol, Netflix, juegos, un día como hoy, virales, música, dato curioso…)
+   y sigue cargando al bajar, como una red social. Nunca pone dos bloques iguales seguidos y cada visita sale
+   distinta. Todo sale de datos que la app ya guarda en el teléfono, así que también funciona sin señal.
+   ========================================================= */
+const feedPortada = (() => {
+  const raiz = $('#nFeed'); if (!raiz) return { datos() {}, reiniciar() {} };
+  const lista = raiz.querySelector('.fd-lista'), cola = raiz.querySelector('.fd-fin');
+  const MAX = 80, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let hist, usados, cur, acc, unicos, terminado;
+  function empezar() { hist = []; usados = new Set(); cur = { nf: 0, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0 }; acc = []; unicos = new Set(); terminado = false; }
+  empezar();
+  const act = fn => { acc.push(fn); return acc.length - 1; };
+  const btnVer = (txt, fn) => `<button class="fd-ver" data-fa="${act(fn)}">${txt} <span aria-hidden="true">›</span></button>`;
+  const cab = (titulo, extra, color) => `<div class="fd-h"><span class="fd-k"${color ? ` style="--c:${color}"` : ''}><i></i>${titulo}</span>${extra || ''}</div>`;
+  const fondo = (img, c) => `background-image:${img ? cssUrl(img) + ',' : ''}linear-gradient(135deg,${c || 'var(--a3)'},color-mix(in srgb,${c || 'var(--a3)'} 30%,var(--bg)))`;
+  const irSeccion = (id, sub) => () => { metrica('feed_ir:' + id); irTab(id, sub); };
+
+  /* ---------- noticias por tema ---------- */
+  const temas = () => CATS.filter(c => c.f && !c.oculta).map(c => c.id);
+  function notasDe(id) {   // sin repetir nada que ya salió en el feed; primero lo que aún no has visto
+    const l = itemsCat(id).filter(x => !usados.has(x.link));
+    return l.filter(x => !vistas[x.link]).concat(l.filter(x => vistas[x.link]));
+  }
+  function bTema() {
+    const recientes = hist.filter(h => h.c).slice(-4).map(h => h.c);
+    for (const id of shuffle(temas()).filter(c => !recientes.includes(c))) {
+      const L = notasDe(id), conImg = L.filter(x => x.image), col = COLCAT[id] || 'var(--a3)';
+      if (L.length < 3) continue;
+      const ver = btnVer('Ver todo', () => { metrica('feed_tema:' + id); elegirCat(id); scroller.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }); });
+      if (conImg.length >= 4 && Math.random() < 0.4) {   // carrusel de fotos
+        const l = conImg.slice(0, 6); l.forEach(x => usados.add(x.link));
+        const a = act((b, i) => abrirLector(l[i], l, i));
+        return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}<div class="so-car fd-car">${l.map((x, i) => `<button class="fd-ct" data-fa="${a}" data-i="${i}" style="${fondo(x.image, col)}"><span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
+      }
+      const g = conImg[0] || L[0], resto = L.filter(x => x !== g).slice(0, 3), l = [g, ...resto];
+      l.forEach(x => usados.add(x.link));
+      const a = act((b, i) => abrirLector(l[i], l, i));
+      return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}
+        <button class="fd-gran" data-fa="${a}" data-i="0" style="${fondo(g.image, col)}"><span><small>${esc(g.src)}${g.date ? ' · ' + hace(g.date) : ''}</small><b>${esc(recorta(g.title, 130))}</b>${g.summary ? `<em>${esc(recorta(limpiaTxt(g.summary), 140))}</em>` : ''}</span></button>
+        ${resto.map((x, i) => `<button class="fd-fila" data-fa="${a}" data-i="${i + 1}">${x.image ? `<span class="fd-mini" style="${fondo(x.image, col)}"></span>` : ''}<span class="fd-ft"><b>${esc(recorta(x.title, 110))}</b><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small></span></button>`).join('')}` };
+    }
+    return null;
+  }
+
+  /* ---------- ventanas a las otras secciones ---------- */
+  function bContado() {   // "Lo que todos están contando": plegado; se cierra solo cuando lo dejas atrás
+    if (!grupos.length || !masContado().length) return null;
+    return { html: '<div class="cardx mas-c" id="nMas" hidden></div>', luego: () => pintarMasContado() };
+  }
+  function bDolar() {
+    const t = trmHoy(); if (!t || !trm || trm.length < 3) return null;
+    const v = trm.slice(0, 30).map(r => r.v).reverse(), mn = Math.min(...v), mx = Math.max(...v), W = 300, H = 64;
+    const pts = v.map((y, i) => [i / (v.length - 1) * W, H - 6 - (mx === mn ? .5 : (y - mn) / (mx - mn)) * (H - 12)]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const sube = t.p > 0.005, baja = t.p < -0.005;
+    return { html: `<button class="cardx fd-dol" data-fa="${act(irSeccion('p-finanzas'))}">
+      <span class="fd-dl"><small>Dólar hoy · TRM oficial</small><b class="mono">$${nf(t.v)}</b><em class="${sube ? 'neg' : baja ? 'pos' : 'muted'}">${sube ? '▲' : baja ? '▼' : '='} ${nf(Math.abs(t.p))} % frente a ayer</em></span>
+      <svg class="fd-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fdG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--a3)" stop-opacity=".35"/><stop offset="1" stop-color="var(--a3)" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#fdG)"/><path d="${d}" fill="none" stroke="var(--a3)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
+      <span class="fd-pie">Últimos ${v.length} días · Convierte dólares, euros y pesos <i>›</i></span></button>` };
+  }
+  function bFutbol() {
+    if (!depDatos) return null;
+    const ahora = Date.now(), prio = id => { const c = COMPS.find(x => x.id === id) || {}; return id === 'seleccion' ? 0 : c.g === 'Colombia' ? 1 : c.chip ? 2 : 3; };
+    const todos = []; for (const l in depDatos.ligas) for (const p of depDatos.ligas[l]) {
+      const t = new Date(p.f).getTime();
+      if (p.st === 'in' || (p.st === 'pre' && t > ahora - 3 * 36e5 && t < ahora + 36 * 36e5) || (p.st === 'post' && ahora - t < 14 * 36e5)) todos.push({ p, l });
+    }
+    if (!todos.length) return null;
+    const est = p => p.st === 'in' ? 0 : p.st === 'pre' ? 1 : 2;
+    const L = todos.sort((a, b) => est(a.p) - est(b.p) || prio(a.l) - prio(b.l) || a.p.f.localeCompare(b.p.f)).slice(0, 4);
+    const vivos = todos.filter(x => x.p.st === 'in').length, ir = act(irSeccion('p-deportes'));
+    let mio = '';
+    if (miEq) { const i = infoEquipo(); if (i && (i.vivo || i.prox)) mio = `<div class="fd-mio">${miEq.logo ? `<img src="${esc(miEq.logo)}" alt="">` : '⚽'}<span>${i.vivo ? `<b>${esc(miEq.c || miEq.n)}</b> está jugando ahora` : `<b>${esc(miEq.c || miEq.n)}</b> ${esc(textoProx(i.prox))}`}</span></div>`; }
+    return { html: `${cab(vivos ? `Fútbol · ${vivos} en vivo` : 'Fútbol', btnVer('Todos los partidos', irSeccion('p-deportes')), '#ff4757')}
+      <div class="cardx fd-fut" data-fa="${ir}">${mio}${L.map(x => `<div class="fd-pt">${x.p.st === 'pre' && etiquetaDia(x.p.f) !== 'Hoy' ? `<small>${esc(etiquetaDia(x.p.f))}</small>` : ''}${filaPartido(x.p, x.l === 'seleccion' ? '' : x.l)}</div>`).join('')}</div>` };
+  }
+  function bNetflix() {
+    const nf = nfDatos(social); if (!nf) return null;
+    const hoy = nfParaHoy(nf), resto = shuffle(Object.keys(nf.pool).filter(k => !hoy.includes(k)));
+    const ks = hoy.concat(resto).filter(k => nf.pool[k] && nf.pool[k].bg && !usados.has('nf:' + k));
+    const k = ks[0]; if (!k) return null; usados.add('nf:' + k);
+    const n = nf.pool[k], a = act(() => { metrica('feed_netflix'); abrirHoja(n.t, (c, s) => nfFicha(c, s, n, () => nfAlAzar(nf))); });
+    return { html: `${cab('Para ver hoy', btnVer('Más en Social', irSeccion('p-social')), '#e50914')}
+      <button class="fd-nf" data-fa="${a}" style="${fondo(n.bg, '#e50914')}"><span><em>Netflix · ${esc(n.tipo)}</em><b>${esc(n.t)}</b><small>${esc([nfMeta(n), nfNota(n)].filter(Boolean).join(' · '))}</small>${n.sin ? `<i>${esc(recorta(n.sin, 130))}</i>` : ''}</span></button>` };
+  }
+  const JG = () => { const n = nJuego(), f = ymd(hoy0()), h = k => (store.get(k, {})[f] || {}).ok;
+    return [
+      { a: 'sudoku', t: `Sudoku del día #${n}`, d: 'Uno nuevo cada día, nivel medio.', ic: '🧩', ok: h('sudHist'), c: '#4cc3ff' },
+      { a: 'palabra', t: `Palabra del día #${n}`, d: 'Cinco letras, seis intentos. La misma para todos.', ic: '🔤', ok: h('palHist'), c: '#34e0b4' },
+      { a: 'acueducto', t: `Acueducto del día #${n}`, d: 'Gira los tubos y lleva el agua a todas las casas.', ic: '🚰', ok: h('acuHist'), c: '#22d3ee' },
+      { a: 'fruteria', t: `Frutería del día #${n}`, d: 'Ordena las frutas por vaso y prepara los jugos.', ic: '🍓', ok: h('frHist'), c: '#ff7eb6' },
+      { a: 'bloques', t: 'Bloques', d: store.get('rec:bloques', 0) ? `Tu récord: ${nf(store.get('rec:bloques', 0), 0)}. ¿Lo superas?` : 'Encaja piezas, completa líneas y encadena combos.', ic: '🟩', c: '#7be495' },
+      { a: 'c4', t: 'Conecta 4', d: 'Una partida rápida contra la máquina.', ic: '🔴', c: '#ff4757' },
+    ]; };
+  function abrirJuego(a) {
+    metrica('feed_juego:' + a); irTab('p-juegos');
+    cargarJuegos().then(() => setTimeout(() => { const jx = $('#jx'); if (!jx) return; const b = document.createElement('button'); b.hidden = true; b.dataset.a = a; jx.appendChild(b); b.click(); b.remove(); }, 80)).catch(() => {});
+  }
+  function bJuego() {
+    const L = JG(), pend = L.filter(j => !j.ok && !usados.has('jg:' + j.a)), j = pend[0] && Math.random() < 0.7 ? pend[0] : shuffle(L.filter(x => !usados.has('jg:' + x.a)))[0];
+    if (!j) return null; usados.add('jg:' + j.a);
+    return { html: `<button class="fd-jg" data-fa="${act(() => abrirJuego(j.a))}" style="--c:${j.c}"><span class="fd-jg-ic" aria-hidden="true">${j.ic}</span><span class="fd-jg-t"><small>${j.ok ? 'Ya lo jugaste hoy ✓' : 'Juego del día'}</small><b>${esc(j.t)}</b><em>${esc(j.d)}</em></span><span class="fd-jg-b">${j.ok ? 'Ver' : 'Jugar'}</span></button>` };
+  }
+  function bEfe() {
+    const E = (destacado && destacado.efes || []).filter(e => e.t && !usados.has('efe:' + e.t));
+    const e = E.find(x => x.th) || E[0]; if (!e) return null; usados.add('efe:' + e.t);
+    const anios = new Date().getFullYear() - e.y;
+    return { html: `${cab('Un día como hoy', btnVer('Ver más', irSeccion('p-hoy', 'p-hoy2')), '#e6a94c')}
+      <a class="cardx fd-efe" href="${esc(e.u || '/un-dia-como-hoy/')}" target="_blank" rel="noopener">${e.th ? `<span class="fd-efe-im" style="${fondo(e.th, '#e6a94c')}"></span>` : ''}<span><small>${e.y} · hace ${plural(anios, 'año')}</small><b>${esc(recorta(cap(e.t), 220))}</b></span></a>` };
+  }
+  function bVirales() {
+    const V = virales().filter(x => !usados.has(x.link)).slice(0, 6); if (V.length < 3) return null;
+    V.forEach(x => usados.add(x.link));
+    const a = act((b, i) => abrirLector(V[i], V, i));
+    return { html: `${cab('Virales y redes', btnVer('Más en Social', irSeccion('p-social')), '#ff7eb6')}<div class="so-car fd-car">${V.map((x, i) => `<button class="fd-ct fd-v" data-fa="${a}" data-i="${i}" style="${fondo(x.image, '#ff7eb6')}"><span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
+  }
+  function bMusica() {
+    const M = (social && social.musica || []).slice(0, 5); if (M.length < 3) return null;
+    return { unico: 1, html: `${cab('Lo que suena en Colombia', btnVer('Más música', irSeccion('p-social')), '#1db954')}
+      <div class="cardx fd-mus">${M.map(m => `<a href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="fd-mus-n">${m.p}</span><span class="fd-mus-im"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}></span><span class="fd-ft"><b>${esc(m.t)}</b><small>${esc(m.a)}</small></span></a>`).join('')}</div>` };
+  }
+  function bYoutube() {
+    const Y = (social && social.yt || []).slice(0, 6); if (Y.length < 3) return null;
+    return { unico: 1, html: `${cab('En YouTube Colombia', '', '#ff0033')}<div class="so-car fd-car">${Y.map(v => `<a class="fd-yt" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
+  }
+  function bX() {
+    const X = (social && social.x || []).filter(x => x.t && x.t.length < 40).slice(0, 10); if (X.length < 4) return null;
+    return { unico: 1, html: `${cab('De qué se habla en X', '', '#9aa8ff')}<div class="fd-x">${X.map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener">${esc(x.t)}${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` };
+  }
+  function bTuDia() {
+    const filas = [];
+    if (climaUlt && ciudad) filas.push(`<span class="fd-td-ic">${ICO[climaUlt.ic] || ''}</span><span><b>${climaUlt.t}°</b> en ${esc(ciudad.nombre)} · ${esc(climaUlt.desc.toLowerCase())}</span>`);
+    try { const f = proximosFestivos(hoy0(), 1)[0], d = diaN(f.d) - diaN(hoy0()); filas.push(`<span class="fd-td-ic">◆</span><span>${d === 0 ? 'Hoy es festivo' : `Festivo ${d === 1 ? 'mañana' : `en ${d} días`}`}: <b>${esc(f.n)}</b> <small>${esc(fCorta(f.d))}</small></span>`); } catch {}
+    if (!filas.length) return null;
+    return { unico: 1, html: `<button class="cardx fd-td" data-fa="${act(irSeccion('p-hoy'))}"><small class="fd-td-k">Tu día</small>${filas.map(f => `<span class="fd-td-f">${f}</span>`).join('')}<span class="fd-pie">Reloj, alarmas, clima y festivos <i>›</i></span></button>` };
+  }
+  function bDato() {
+    if (!DATOS.length) return null;
+    const pinta = () => esc(DATOS[cur.dato % DATOS.length]);
+    const a = act(b => { cur.dato++; const p = b.closest('.fd-dato').querySelector('p'); p.classList.remove('fd-entra'); void p.offsetWidth; p.innerHTML = pinta(); p.classList.add('fd-entra'); metrica('feed_dato'); });
+    const html = `<div class="cardx fd-dato"><small>¿Sabías que…?</small><p>${pinta()}</p><button class="btn" data-fa="${a}">Otro dato ↻</button></div>`;
+    cur.dato++; return { html };
+  }
+  function bFoto() {
+    const i = destacado && destacado.img; if (!i) return null;
+    return { unico: 1, html: `${cab('Foto del día', '', '#5cc8ff')}<a class="fd-foto" href="${esc(i.url || '#')}" target="_blank" rel="noopener" style="${fondo(i.th, '#5cc8ff')}"><span><b>${esc(recorta(i.desc || 'Foto del día en Wikimedia Commons', 160))}</b><small>${esc(i.autor)}${i.lic ? ' · ' + esc(i.lic) : ''}</small></span></a>` };
+  }
+  function bVersiculo() { const h = htmlVersiculo(); return h ? { unico: 1, html: h } : null; }
+
+  // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
+  const TIPOS = {
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], futbol: [2, 99, bFutbol, 1], netflix: [2, 7, bNetflix],
+    juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
+    x: [1, 99, bX, 1], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
+  };
+  function siguiente() {
+    const n = hist.length, prev = n ? hist[n - 1].t : '', prev2 = n > 1 ? hist[n - 2].t : '';
+    const fuera = new Set();
+    for (let intento = 0; intento < 20; intento++) {
+      const cand = [];
+      for (const t in TIPOS) {
+        const [peso, sep, , uno] = TIPOS[t];
+        if (fuera.has(t) || t === prev || (uno && unicos.has(t))) continue;
+        const ultVez = hist.map(h => h.t).lastIndexOf(t); if (ultVez >= 0 && n - ultVez <= sep) continue;
+        let w = peso;
+        if (t === 'tema') w = prev2 === 'tema' ? peso * 2 : peso * 4;       // más o menos un bloque de noticias de cada dos
+        if (t === 'contado' && n < 3) w = n === 2 ? 999 : 4;                // "lo que todos están contando" sale entre los primeros
+        cand.push([t, w]);
+      }
+      if (!cand.length) return null;
+      let r = Math.random() * cand.reduce((s, x) => s + x[1], 0), t = cand[0][0];
+      for (const [k, w] of cand) { if ((r -= w) <= 0) { t = k; break; } }
+      let b = null; try { b = TIPOS[t][2](); } catch { b = null; }
+      if (!b) { fuera.add(t); continue; }
+      if (TIPOS[t][3]) unicos.add(t);
+      return { t, ...b };
+    }
+    return null;
+  }
+  const verEntrar = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('fd-in'); verEntrar.unobserve(x.target); } }), { root: scroller, rootMargin: '0px 0px -8% 0px' });
+  function cargarMas(k) {
+    if (terminado || !noti) return;
+    for (let i = 0; i < k; i++) {
+      if (hist.length >= MAX) { terminar(); return; }
+      const b = siguiente(); if (!b) { terminar(); return; }
+      hist.push({ t: b.t, c: b.c });
+      const sec = document.createElement('section'); sec.className = 'fd-b' + (quieto ? ' fd-in' : ''); sec.dataset.t = b.t; sec.innerHTML = b.html;
+      lista.appendChild(sec);
+      if (b.luego) try { b.luego(); } catch {}
+      $$('.so-car', sec).forEach(c => marcarDesliza(c));
+      if (!quieto) verEntrar.observe(sec);
+    }
+  }
+  function terminar() {
+    if (terminado) return; terminado = true; cola.hidden = true;
+    const ir = id => act(irSeccion(id));
+    const fin = document.createElement('section'); fin.className = 'fd-b fd-in fd-final';
+    fin.innerHTML = `<b>Estás al día.</b><span>Vuelve en un rato: esto se mezcla distinto cada vez que entras.</span>
+      <div class="fd-atajos"><button data-fa="${ir('p-finanzas')}">Finanzas</button><button data-fa="${ir('p-deportes')}">Deportes</button><button data-fa="${ir('p-social')}">Social</button><button data-fa="${ir('p-hoy')}">Tu día</button><button data-fa="${ir('p-juegos')}">Juegos</button></div>
+      <button class="btn pri" data-fa="${act(() => scroller.scrollTo({ top: 0, behavior: quieto ? 'auto' : 'smooth' }))}">Volver arriba</button>`;
+    lista.appendChild(fin);
+  }
+  // Carga más cuando el final se acerca; si después de cargar sigue cerca (pantalla alta), carga otra tanda.
+  function cerca() { if (terminado || !raiz.offsetParent) return false; const r = cola.getBoundingClientRect(), sr = scroller.getBoundingClientRect(); return r.top < sr.bottom + 1400; }
+  function alimentar() { let v = 0; while (cerca() && v++ < 4) cargarMas(3); }
+  new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) alimentar(); }, { root: scroller, rootMargin: '0px 0px 1400px 0px' }).observe(cola);
+  document.addEventListener('tab', e => { if (e.detail === 'p-noticias') requestAnimationFrame(alimentar); });
+  raiz.addEventListener('click', e => {
+    const b = e.target.closest('[data-fa]'); if (!b || !raiz.contains(b)) return;
+    const f = acc[+b.dataset.fa]; if (f) f(b, +(b.dataset.i || 0));
+  });
+  return {
+    datos() { if (terminado && hist.length < MAX) { terminado = false; cola.hidden = false; const f = lista.querySelector('.fd-final'); if (f) f.remove(); } if (!hist.length) cargarMas(3); requestAnimationFrame(alimentar); },
+    reiniciar() { if (scroller.scrollTop > 200) return; empezar(); lista.innerHTML = ''; cola.hidden = false; cargarMas(3); requestAnimationFrame(alimentar); },
+  };
+})();
 
 { const cn = store.get('cacheNoti', null); if (cn && Date.now() - cn.t < 7 * 864e5) { RED.notiT = cn.t; try { aplicarNoti(deFeeds(cn.f)); } catch {} } }
 /* ---------- sin señal ---------- */
