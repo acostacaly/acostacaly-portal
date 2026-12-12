@@ -453,7 +453,7 @@ function normaliza(feed, x) {
   const fecha = x.date ? new Date(x.date) : null;
   return { title: x.title, link: x.link, image: /^https?:/.test(x.image || '') ? x.image : '', summary: x.summary || '', date: fecha && !isNaN(fecha) ? fecha : null, src: FEEDS[feed].n, feed, cat: catDeFeed[feed] };
 }
-const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; return x; };
+const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; x.pais = c.includes('deporte') ? null : paisDe(x); return x; };
 const deFeeds = feeds => { const out = {}; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))); return out; };
 function guardarCacheNoti(feeds) {
   // Copia local para abrir al instante y para no quedar en blanco si el servidor no responde. Si no cabe, se achica.
@@ -612,6 +612,142 @@ function clasificar(feed, x) {
   return [...cats];
 }
 
+/* ---------- País de la noticia (v36) ----------
+   En notas internacionales cuyo título no dice de dónde son, se muestra el país (bandera + nombre).
+   Se deduce del texto (nombres de país, ciudades, regiones, gentilicios, algunos líderes e instituciones),
+   de la sección del enlace en medios que la traen (Infobae, El País, El Mundo, Europa Press) y del
+   encabezado de agencia "Ciudad (País), 12 dic (EFE)". Si hay duda, no se pone nada:
+   · nada si la nota tiene que ver con Colombia,
+   · nada si el título ya nombra ese país,
+   · nada si dos países pesan parecido.
+   Pesos: país/ciudad/región 2, gentilicio/persona/institución 1, el doble en el título; sección del enlace 3; agencia 4. */
+const PAIS_LISTA = [
+  // código, nombre, [nombres del país], [gentilicios], [ciudades y regiones], [personas e instituciones]
+  ['CO', 'Colombia', ['colombia'], ['colombian*'], ['bogota', 'medellin', 'cali', 'barranquilla', 'cartagena', 'bucaramanga', 'cucuta', 'pereira', 'manizales', 'santa marta', 'ibague', 'villavicencio', 'monteria', 'neiva', 'sincelejo', 'valledupar', 'popayan', 'tunja', 'riohacha', 'quibdo', 'yopal', 'caucasia', 'antioquia', 'cundinamarca', 'valle del cauca', 'narino', 'boyaca', 'la guajira', 'caqueta', 'putumayo', 'huila', 'tolima', 'quindio', 'risaralda', 'caldas', 'eje cafetero', 'catatumbo'], ['petro', 'de la espriella', 'francia marquez', 'registraduria', 'ecopetrol', 'eln', 'farc', 'clan del golfo', 'casa de narino', 'transmilenio', 'jep', 'invima', 'mindefensa', 'minminas', 'claudia lopez', 'barranquillero', 'barranquillera', 'paisa', 'paisas', 'caleno', 'calena']],
+  ['VE', 'Venezuela', ['venezuela'], ['venezolan*'], ['caracas', 'maracaibo', 'barquisimeto', 'zulia', 'tachira'], ['maduro', 'delcy rodriguez', 'maria corina machado', 'edmundo gonzalez', 'chavismo', 'chavista', 'chavistas', 'pdvsa']],
+  ['EC', 'Ecuador', ['ecuador'], ['ecuatorian*'], ['quito', 'guayaquil'], ['noboa']],
+  ['PE', 'Perú', ['peru'], ['peruan*'], ['lima', 'arequipa', 'cusco', 'cuzco', 'callao'], []],
+  ['BR', 'Brasil', ['brasil'], ['brasilen*'], ['sao paulo', 'rio de janeiro', 'brasilia'], ['lula', 'bolsonaro']],
+  ['AR', 'Argentina', ['argentina'], ['argentin*'], ['buenos aires', 'mar del plata'], ['milei', 'kicillof', 'kirchner', 'casa rosada']],
+  ['CL', 'Chile', ['chile'], ['chilen*'], ['valparaiso', 'antofagasta'], []],
+  ['BO', 'Bolivia', ['bolivia'], ['bolivian*'], [], []],
+  ['UY', 'Uruguay', ['uruguay'], ['uruguay*'], ['montevideo'], []],
+  ['PY', 'Paraguay', ['paraguay'], ['paraguay*'], [], []],
+  ['MX', 'México', ['mexico'], ['mexican*'], ['cdmx', 'ciudad de mexico', 'valle de mexico', 'monterrey', 'tijuana', 'cancun', 'acapulco', 'jalisco', 'sinaloa', 'nuevo leon', 'oaxaca', 'chiapas', 'michoacan', 'tamaulipas', 'veracruz', 'baja california', 'quintana roo', 'culiacan'], ['sheinbaum', 'lopez obrador', 'amlo', 'pemex']],
+  ['US', 'Estados Unidos', ['estados unidos', 'ee. uu.', 'ee.uu.', 'eeuu', 'ee uu'], ['estadounidense', 'estadounidenses', 'norteamerican*'], ['washington', 'nueva york', 'new york', 'miami', 'los angeles', 'california', 'texas', 'florida', 'chicago', 'las vegas', 'nueva jersey', 'boston', 'filadelfia', 'atlanta', 'houston', 'arizona', 'luisiana', 'ohio', 'michigan', 'wall street', 'silicon valley'], ['trump', 'casa blanca', 'pentagono', 'fbi']],
+  ['CA', 'Canadá', ['canada'], ['canadiense', 'canadienses'], ['toronto', 'ottawa', 'montreal', 'vancouver', 'quebec'], []],
+  ['CU', 'Cuba', ['cuba'], ['cuban*'], ['la habana'], []],
+  ['DO', 'República Dominicana', ['republica dominicana'], ['dominican*'], ['santo domingo', 'punta cana'], []],
+  ['PR', 'Puerto Rico', ['puerto rico'], ['puertorriquen*'], [], []],
+  ['PA', 'Panamá', ['panama'], ['panamen*'], [], []],
+  ['CR', 'Costa Rica', ['costa rica'], ['costarricense', 'costarricenses'], [], []],
+  ['NI', 'Nicaragua', ['nicaragua'], ['nicaraguense', 'nicaraguenses'], ['managua'], []],
+  ['SV', 'El Salvador', ['el salvador'], ['salvadoren*'], ['san salvador'], ['bukele']],
+  ['HN', 'Honduras', ['honduras'], ['honduren*'], ['tegucigalpa', 'san pedro sula'], []],
+  ['GT', 'Guatemala', ['guatemala'], ['guatemaltec*'], [], []],
+  ['HT', 'Haití', ['haiti'], ['haitian*'], ['puerto principe'], []],
+  ['ES', 'España', ['espana'], ['espanola', 'espanolas', 'espanoles'], ['madrid', 'barcelona', 'sevilla', 'malaga', 'bilbao', 'zaragoza', 'alicante', 'valladolid', 'cadiz', 'murcia', 'cataluna', 'catalunya', 'andalucia', 'galicia', 'pais vasco', 'euskadi', 'extremadura', 'asturias', 'cantabria', 'navarra', 'aragon', 'canarias', 'tenerife', 'gran canaria', 'baleares', 'mallorca', 'ibiza', 'castilla y leon', 'castilla-la mancha', 'comunidad valenciana', 'comunitat valenciana', 'ceuta', 'melilla'], ['catalana', 'catalanes', 'catalanas', 'puigdemont', 'feijoo', 'pedro sanchez', 'psoe', 'pp', 'vox', 'abascal', 'ayuso', 'moncloa', 'generalitat', 'parlament', 'govern', 'congreso de los diputados', 'junta electoral central', 'guardia civil', 'mossos', 'felipe vi']],
+  ['PT', 'Portugal', ['portugal'], ['portuguesa', 'portuguesas', 'portugueses'], ['lisboa', 'oporto'], []],
+  ['FR', 'Francia', ['francia'], ['francesa', 'francesas', 'franceses'], ['paris', 'marsella', 'lyon', 'niza', 'burdeos', 'toulouse'], ['macron']],
+  ['DE', 'Alemania', ['alemania'], ['alemana', 'alemanas', 'alemanes'], ['berlin', 'munich', 'hamburgo', 'frankfurt', 'francfort'], ['merz', 'bundestag']],
+  ['IT', 'Italia', ['italia'], ['italiana', 'italianas', 'italianos'], ['roma', 'milan', 'napoles', 'venecia', 'turin', 'sicilia'], ['meloni']],
+  ['GB', 'Reino Unido', ['reino unido', 'gran bretana', 'inglaterra', 'escocia', 'gales', 'irlanda del norte'], ['britanic*', 'ingleses', 'escoces', 'escocesa', 'escoceses'], ['londres', 'manchester', 'birmingham', 'edimburgo'], ['starmer', 'downing street']],
+  ['IE', 'Irlanda', ['irlanda'], ['irlandesa', 'irlandeses'], ['dublin'], []],
+  ['NL', 'Países Bajos', ['paises bajos', 'holanda'], ['neerlandesa', 'neerlandeses', 'holandesa', 'holandeses'], ['amsterdam', 'rotterdam'], []],
+  ['BE', 'Bélgica', ['belgica'], ['belga', 'belgas'], ['amberes'], []],
+  ['CH', 'Suiza', ['suiza'], ['suizo', 'suizos', 'suizas'], ['ginebra', 'zurich', 'berna', 'davos'], []],
+  ['AT', 'Austria', ['austria'], ['austriac*'], ['viena'], []],
+  ['SE', 'Suecia', ['suecia'], ['suec*'], ['estocolmo'], []],
+  ['NO', 'Noruega', ['noruega'], ['noruego', 'noruegos', 'noruegas'], ['oslo'], []],
+  ['DK', 'Dinamarca', ['dinamarca'], ['danesa', 'daneses'], ['copenhague'], []],
+  ['FI', 'Finlandia', ['finlandia'], ['finlandesa', 'finlandeses'], ['helsinki'], []],
+  ['PL', 'Polonia', ['polonia'], ['polac*'], ['varsovia', 'cracovia'], []],
+  ['UA', 'Ucrania', ['ucrania'], ['ucranian*'], ['kiev', 'kyiv', 'jarkov', 'odesa', 'zaporiyia', 'donbas', 'donetsk', 'lugansk', 'leopolis'], ['zelenski', 'zelensky']],
+  ['RU', 'Rusia', ['rusia'], ['rus*'], ['moscu', 'san petersburgo', 'siberia'], ['putin', 'kremlin', 'lavrov']],
+  ['BY', 'Bielorrusia', ['bielorrusia'], ['bielorrus*'], ['minsk'], ['lukashenko']],
+  ['GR', 'Grecia', ['grecia'], ['grieg*'], ['atenas'], []],
+  ['TR', 'Turquía', ['turquia'], ['turc*'], ['estambul', 'ankara'], ['erdogan']],
+  ['RS', 'Serbia', ['serbia'], ['serbi*'], ['belgrado'], []],
+  ['HU', 'Hungría', ['hungria'], ['hungar*'], ['budapest'], ['orban']],
+  ['RO', 'Rumania', ['rumania'], ['rumana', 'rumanos', 'rumanas'], ['bucarest'], []],
+  ['CZ', 'Chequia', ['chequia', 'republica checa'], [], ['praga'], []],
+  ['IL', 'Israel', ['israel'], ['israeli', 'israelies'], ['tel aviv', 'haifa'], ['netanyahu']],
+  ['PS', 'Palestina', ['palestina'], ['palestin*'], ['gaza', 'franja de gaza', 'cisjordania', 'ramala'], []],
+  ['LB', 'Líbano', ['libano'], ['libanesa', 'libaneses'], ['beirut'], ['hezbola']],
+  ['SY', 'Siria', ['siria'], ['siri*'], ['damasco', 'alepo'], []],
+  ['IQ', 'Irak', ['irak'], ['iraqui', 'iraquies'], ['bagdad'], []],
+  ['IR', 'Irán', ['iran'], ['irani', 'iranies'], ['teheran'], ['jamenei']],
+  ['SA', 'Arabia Saudita', ['arabia saudita', 'arabia saudi'], ['saudi', 'saudies'], ['riad', 'la meca'], ['bin salman']],
+  ['AE', 'Emiratos Árabes', ['emiratos arabes unidos', 'emiratos arabes', 'emiratos'], ['emirati', 'emiraties'], ['dubai', 'abu dabi'], []],
+  ['QA', 'Catar', ['catar', 'qatar'], ['catari', 'cataries'], ['doha'], []],
+  ['YE', 'Yemen', ['yemen'], ['yemeni', 'yemenies'], [], ['huties']],
+  ['EG', 'Egipto', ['egipto'], ['egipci*'], ['el cairo'], []],
+  ['AF', 'Afganistán', ['afganistan'], ['afgan*'], ['kabul'], ['talibanes']],
+  ['PK', 'Pakistán', ['pakistan'], ['pakistani', 'paquistani', 'pakistanies', 'paquistanies'], ['islamabad', 'karachi'], []],
+  ['IN', 'India', ['india'], [], ['nueva delhi', 'bombay', 'mumbai', 'bangalore'], ['modi']],
+  ['CN', 'China', ['china'], ['chinos', 'chinas', 'chino'], ['pekin', 'beijing', 'shanghai', 'shenzhen', 'hong kong', 'wuhan'], ['xi jinping']],
+  ['TW', 'Taiwán', ['taiwan'], ['taiwanesa', 'taiwaneses'], ['taipei'], []],
+  ['JP', 'Japón', ['japon'], ['japones', 'japonesa', 'japoneses', 'japonesas'], ['tokio', 'osaka', 'kioto', 'hiroshima'], []],
+  ['KR', 'Corea del Sur', ['corea del sur'], ['surcorean*'], ['seul'], []],
+  ['KP', 'Corea del Norte', ['corea del norte'], ['norcorean*'], ['pionyang'], ['kim jong un', 'kim jong-un']],
+  ['VN', 'Vietnam', ['vietnam'], ['vietnamita', 'vietnamitas'], ['hanoi'], []],
+  ['TH', 'Tailandia', ['tailandia'], ['tailandesa', 'tailandeses'], ['bangkok'], []],
+  ['PH', 'Filipinas', ['filipinas'], ['filipin*'], ['manila'], []],
+  ['ID', 'Indonesia', ['indonesia'], ['indonesi*'], ['yakarta', 'bali'], []],
+  ['AU', 'Australia', ['australia'], ['australian*'], ['melbourne', 'canberra'], []],
+  ['NZ', 'Nueva Zelanda', ['nueva zelanda'], ['neozelandesa', 'neozelandeses'], [], []],
+  ['ZA', 'Sudáfrica', ['sudafrica'], ['sudafrican*'], ['johannesburgo', 'ciudad del cabo', 'pretoria'], []],
+  ['NG', 'Nigeria', ['nigeria'], ['nigerian*'], [], []],
+  ['KE', 'Kenia', ['kenia'], ['kenian*'], ['nairobi'], []],
+  ['MA', 'Marruecos', ['marruecos'], ['marroqui', 'marroquies'], ['rabat', 'casablanca'], []],
+  ['DZ', 'Argelia', ['argelia'], ['argelin*'], ['argel'], []],
+  ['ET', 'Etiopía', ['etiopia'], ['etiope', 'etiopes'], ['adis abeba'], []],
+  ['SS', 'Sudán del Sur', ['sudan del sur'], [], ['juba'], []],
+  ['SD', 'Sudán', ['sudan'], [], ['jartum'], []],
+  ['VA', 'Vaticano', ['vaticano', 'ciudad del vaticano'], [], [], ['papa leon', 'santa sede']],
+];
+// Secciones del enlace que dicen el país (medios con ediciones por país)
+const PAIS_URL = [
+  [/\/\/(www\.)?infobae\.com\/(america\/)?colombia\//, 'CO'], [/\/\/(www\.)?infobae\.com\/(america\/)?mexico\//, 'MX'], [/\/\/(www\.)?infobae\.com\/(america\/)?peru\//, 'PE'],
+  [/\/\/(www\.)?infobae\.com\/(america\/)?venezuela\//, 'VE'], [/\/\/(www\.)?infobae\.com\/estados-unidos\//, 'US'], [/\/\/(www\.)?infobae\.com\/espana\//, 'ES'],
+  [/\/\/(www\.)?infobae\.com\/(politica|sociedad|economia|teleshow)\//, 'AR'],
+  [/\/\/elpais\.com\/espana\//, 'ES'], [/\/\/elpais\.com\/mexico\//, 'MX'], [/\/\/elpais\.com\/argentina\//, 'AR'], [/\/\/elpais\.com\/chile\//, 'CL'], [/\/\/elpais\.com\/(america-)?colombia\//, 'CO'],
+  [/\/\/(www\.)?elmundo\.es\/(espana|madrid|cataluna|andalucia|comunidad-valenciana|baleares|castilla-leon|pais-vasco|galicia)\//, 'ES'],
+  [/\/\/(www\.)?europapress\.es\/(nacional|catalunya|andalucia|madrid|comunitat-valenciana|galicia|euskadi|aragon|asturias|cantabria|castilla-lamancha|castilla-y-leon|extremadura|islas-canarias|illes-balears|murcia|navarra|la-rioja|ceuta|melilla)\//, 'ES'],
+];
+const PAIS_INFO = {}, PAIS_TERM = {};
+(() => {
+  const forms = t => t.endsWith('*') ? ['o', 'a', 'os', 'as'].map(s => t.slice(0, -1) + s) : [t];
+  for (const [c, n, nm, dm, lu, pe] of PAIS_LISTA) {
+    PAIS_INFO[c] = n;
+    // [país, peso, ¿nombra el país?] — si el término ya existe (por ejemplo, "china" como país), gana el primero
+    const pon = (l, w, nombra) => l.flatMap(forms).forEach(t => { const k = _norm(t); if (!PAIS_TERM[k]) PAIS_TERM[k] = [c, w, nombra]; });
+    pon(nm, 2, 1); pon(dm, 1, 1); pon(lu, 2, 0); pon(pe, 1, 0);
+  }
+})();
+const PAIS_RE = new RegExp('(^|[^a-z0-9])(' + Object.keys(PAIS_TERM).sort((a, b) => b.length - a.length).map(_esc).join('|') + ')(?=$|[^a-z0-9])', 'g');
+const PAIS_AGENCIA = /\(([a-z .-]{3,30})\),? \d{1,2} (ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic)[a-z.]* \((efe|afp|ap|europa press|reuters|xinhua|dpa|ansa|sputnik|prensa latina|anadolu)\)/;
+// Banderas con emoji; Windows no las dibuja (salen dos letras), allá va solo el nombre
+const PAIS_BANDERA = !/Windows/.test(navigator.userAgent);
+const banderaDe = c => String.fromCodePoint(...[...c].map(l => 0x1F1E6 + l.charCodeAt(0) - 65));
+function paisDe(x) {
+  const t = _norm(x.title), s = _norm(x.summary), sc = {};
+  const suma = (c, w) => { sc[c] = (sc[c] || 0) + w; };
+  const enTitulo = new Set();   // países que el título ya nombra (por nombre o gentilicio)
+  for (const m of t.matchAll(PAIS_RE)) { const [c, w, nombra] = PAIS_TERM[m[2]]; suma(c, w * 2); if (nombra) enTitulo.add(c); }
+  for (const m of s.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w); }
+  const ag = PAIS_AGENCIA.exec(s); if (ag) { const e = PAIS_TERM[ag[1].trim()]; if (e && e[2]) suma(e[0], 4); }
+  for (const [re, c] of PAIS_URL) if (re.test(x.link || '')) { suma(c, 3); break; }
+  if ((sc.CO || 0) >= 2) return null;   // tiene que ver con Colombia: no hace falta
+  const orden = Object.entries(sc).sort((a, b) => b[1] - a[1]);
+  if (!orden.length || orden[0][1] < 2 || (orden[1] && orden[1][1] * 2 > orden[0][1])) return null;
+  return enTitulo.has(orden[0][0]) ? null : orden[0][0];   // si el título ya lo dice, no se repite
+}
+const paisHtml = (x, sep) => {
+  const c = x.pais; if (!c || !PAIS_INFO[c]) return '';
+  return `<span class="pais" title="País de la noticia">${PAIS_BANDERA ? `<i aria-hidden="true">${banderaDe(c)}</i>` : ''}${esc(PAIS_INFO[c])}</span>${sep || ''}`;
+};
+
 /* ---------- Mazo de tarjetas reutilizable (inicio y deportes) ----------
    Deslizar a la izquierda → siguiente noticia. Deslizar a la derecha → la anterior. */
 // Fotos que no cargan: algunos medios bloquean que sus imágenes se vean en otros sitios. Se respeta: esas notas no van en tarjetas.
@@ -636,7 +772,7 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
     const tag = x._tag ? `<span class="tarj-tag${x._tag === 'Lo último' ? ' ult' : ''}">${esc(x._tag)}</span>` : '';
     const img = fotoOk(x.image) ? `<div class="tarj-img"><img class="tarj-foto" src="${esc(x.image)}" alt="" decoding="async" fetchpriority="${k === 0 ? 'high' : 'low'}" onerror="this.parentNode.classList.add('sin');this.remove();fotoFalla('${esc(x.image).replace(/'/g, '%27')}')"><span class="tarj-cat">${esc(nomCat(x.cat))}</span>${tag}</div>`
       : `<div class="tarj-img sin"><span class="tarj-cat">${esc(nomCat(x.cat))}</span><span>${esc(x.src.charAt(0))}</span></div>`;
-    return `<article class="tarj" data-k="${k}">${img}<div class="tarj-txt"><div class="tarj-meta">${esc(x.src)}${x.date ? ` · <span class="hace">${esc(hace(x.date))}</span>` : ''}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
+    return `<article class="tarj" data-k="${k}">${img}<div class="tarj-txt"><div class="tarj-meta">${paisHtml(x, ' · ')}${esc(x.src)}${x.date ? ` · <span class="hace">${esc(hace(x.date))}</span>` : ''}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
       <span class="sello s-ant">‹ ANTERIOR</span><span class="sello s-sig">SIGUIENTE ›</span></article>`;
   };
   const marcaGuar = () => {
@@ -811,7 +947,7 @@ function imgNota(x, clase) {
   if (!x.image) return `<div class="${clase} sin">${ph}</div>`;
   return `<div class="${clase}">${ph}<img loading="lazy" decoding="async" alt="" src="${esc(x.image)}" onload="this.classList.add('ok')" onerror="this.remove()"></div>`;
 }
-const metaNota = (x, nuevo) => `<span class="fuente"><img alt="" src="${esc(favUrl(x.link))}" onerror="this.remove()">${esc(x.src)}</span>${x.date ? `<span>·</span><span class="hace">${esc(hace(x.date))}</span>` : ''}${nuevo ? '<i class="nuevo">Nuevo</i>' : ''}`;
+const metaNota = (x, nuevo) => `${paisHtml(x, '<span>·</span>')}<span class="fuente"><img alt="" src="${esc(favUrl(x.link))}" onerror="this.remove()">${esc(x.src)}</span>${x.date ? `<span>·</span><span class="hace">${esc(hace(x.date))}</span>` : ''}${nuevo ? '<i class="nuevo">Nuevo</i>' : ''}`;
 
 function otrosMedios(x) {
   const g = grupoDe.get(x.link); if (!g) return '';
@@ -1279,7 +1415,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 35;
+const VER = 36;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2292,14 +2428,14 @@ const feedPortada = (() => {
       if (conImg.length >= 4 && Math.random() < 0.4) {   // carrusel de fotos
         const l = conImg.slice(0, 6); l.forEach(x => usados.add(x.link));
         const a = act((b, i) => abrirLector(l[i], l, i));
-        return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}<div class="so-car fd-car">${l.map((x, i) => `<button class="fd-ct" data-fa="${a}" data-i="${i}">${capa(x, col)}<span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
+        return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}<div class="so-car fd-car">${l.map((x, i) => `<button class="fd-ct" data-fa="${a}" data-i="${i}">${capa(x, col)}<span><small>${paisHtml(x, ' · ')}${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
       }
       const g = conImg[0] || L[0], resto = L.filter(x => x !== g).slice(0, 3), l = [g, ...resto];
       l.forEach(x => usados.add(x.link));
       const a = act((b, i) => abrirLector(l[i], l, i));
       return { c: id, html: `${cab(esc(nomCat(id)), ver, col)}
-        <button class="fd-gran" data-fa="${a}" data-i="0">${capa(g, col)}<span><small>${esc(g.src)}${g.date ? ' · ' + hace(g.date) : ''}</small><b>${esc(recorta(g.title, 130))}</b>${g.summary ? `<em>${esc(recorta(limpiaTxt(g.summary), 140))}</em>` : ''}</span></button>
-        ${resto.map((x, i) => `<button class="fd-fila" data-fa="${a}" data-i="${i + 1}"><span class="fd-mini">${capa(x, col, 1)}</span><span class="fd-ft"><b>${esc(recorta(x.title, 110))}</b><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small></span></button>`).join('')}` };
+        <button class="fd-gran" data-fa="${a}" data-i="0">${capa(g, col)}<span><small>${paisHtml(g, ' · ')}${esc(g.src)}${g.date ? ' · ' + hace(g.date) : ''}</small><b>${esc(recorta(g.title, 130))}</b>${g.summary ? `<em>${esc(recorta(limpiaTxt(g.summary), 140))}</em>` : ''}</span></button>
+        ${resto.map((x, i) => `<button class="fd-fila" data-fa="${a}" data-i="${i + 1}"><span class="fd-mini">${capa(x, col, 1)}</span><span class="fd-ft"><b>${esc(recorta(x.title, 110))}</b><small>${paisHtml(x, ' · ')}${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small></span></button>`).join('')}` };
     }
     return null;
   }
