@@ -45,3 +45,8 @@ Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitem
 - Los datos (noticias, TRM, clima, partidos, social) los guarda la app en `localStorage` cada vez que llegan; sin señal se muestran esos y arriba sale el aviso "Sin conexión" con la hora de lo guardado. Al volver la señal se actualiza todo solo.
 - Sin señal, una foto que no carga no se marca como mala.
 - `__reparar` (en `index.html`) solo borra la copia guardada si el servidor responde (`probe.php`); sin señal muestra "Sin conexión" y no borra nada.
+
+## Netflix (sección Social)
+`social.php` arma desde TMDB (región Colombia, disponible en Netflix) varias listas: lo más visto, estrenos de los últimos 4 meses, en español, para reír, suspenso, acción, en familia, terror, documentales y joyas (mejor calificadas). Todo va en un solo `pool` (`nf` en la respuesta) y se renueva cada 6 horas en `cache/netflix3.json`; si TMDB falla, queda la copia anterior. `netflix` sigue saliendo como lista simple de lo más visto para versiones viejas de la app.
+
+En la app, "Para hoy" arma cada día una selección nueva con una tarjeta grande arriba y no repite lo de los 4 días anteriores (se guarda en `portal:nfDias`). Los filtros mezclan su lista en cada visita, menos "Lo más visto", que va en orden y numerado. "Ver otras" trae otra tanda y "Sorpréndeme" propone un título al azar, con "Otra sugerencia" dentro de la ficha.
