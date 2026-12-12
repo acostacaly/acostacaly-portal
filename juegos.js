@@ -11,12 +11,11 @@ const semillaJ = () => +ymd(hoy0()).replace(/-/g, '');
 const fmtT = s => `${Math.floor(s / 60)}:${pad(s % 60)}`;
 function rachaDe(clave) { const h = store.get(clave, {}); let d = hoy0(), c = 0; if (!h[ymd(d)]) d = addD(d, -1); while (h[ymd(d)] && h[ymd(d)].ok) { c++; d = addD(d, -1); } return c; }
 
-/* ---------- Sonido, música y vibración (v30): con cuerpo, pero cortos y livianos; todo se puede apagar ---------- */
-let _ac = null, _bus = null, _eco = null, _ruido = null;
+/* ---------- Sonido y vibración (v31): cada juego suena distinto y solo en los momentos que importan; se apaga con 🔊 ---------- */
+let _ac = null, _bus = null, _eco = null, _ruido = null, temaJ = '';
 const conSonido = () => store.get('jSonido', true);
-const conMusica = () => store.get('jMusica', true);
 const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
-const VIBRA = { tic: 6, pon: 10, ok: 14, mal: 45, combo: [15, 30, 15], gana: [20, 40, 20, 40, 60], jugo: [12, 24, 30], agua: 12, sube: [20, 30, 20, 30, 80], pierde: [60, 40, 90], alerta: [30, 60, 30], latido: [25, 90, 35] };
+const VIBRA = { tic: 6, pon: 10, ok: 14, mal: 45, combo: [15, 30, 15], gana: [20, 40, 20, 40, 60], jugo: [12, 24, 30], agua: 12, sube: [20, 30, 20, 30, 80], pierde: [60, 40, 90], alerta: [30, 60, 30], latido: [25, 90, 35], inicio: [10, 40, 14] };
 // Un solo motor de audio: compresor (para que nada reviente) y un eco corto que da cuerpo.
 function audio() {
   if (!_ac) {
@@ -33,6 +32,7 @@ function audio() {
   return _ac;
 }
 const st = s => Math.pow(2, s / 12);
+const azar = (a = 1) => 1 + (Math.random() - .5) * .06 * a;   // pequeña variación para que nada suene a disco rayado
 // Voz: oscilador con envolvente, filtro opcional, segunda voz desafinada (más gorda) y envío al eco.
 function voz(T, at, f, d, { tipo = 'triangle', v = .08, f2, filtro, filtro2, q = 1, det = 0, eco = .3, ataque = .006, dest } = {}) {
   const ac = _ac, t0 = T + at, g = ac.createGain(); let sal = g;
@@ -51,16 +51,92 @@ function ruido(T, at, d, { v = .05, tipo = 'bandpass', f = 1200, f2, q = 1, eco 
   s.start(t0, Math.random() * .5); s.stop(t0 + d + .05);
 }
 const golpe = (T, at, v = .2, f = 150) => voz(T, at, f, .16, { tipo: 'sine', v, f2: 45, eco: 0, ataque: .002 });   // bombo corto
-function sonar(t, k = 0) {
+// Instrumentos de base para las paletas.
+const tok = (T, at, f, v = .12) => { voz(T, at, f, .07, { tipo: 'sine', v, f2: f * .8, eco: .15, ataque: .002 }); ruido(T, at, .025, { v: v * .5, f: f * 3, q: 5, eco: 0 }); };          // madera
+const campana = (T, at, f, v = .07, d = .7) => { voz(T, at, f, d, { tipo: 'sine', v, eco: .5, ataque: .003 }); voz(T, at, f * 2.76, d * .4, { tipo: 'sine', v: v * .3, eco: .5, ataque: .002 }); voz(T, at, f * 5.4, d * .15, { tipo: 'sine', v: v * .12, eco: .3 }); };
+const marimba = (T, at, f, v = .09) => { voz(T, at, f, .3, { tipo: 'sine', v, eco: .3, ataque: .003 }); voz(T, at, f * 4, .06, { tipo: 'sine', v: v * .25, eco: 0 }); };
+const burbuja = (T, at, f = 500, v = .08) => voz(T, at, f, .09, { tipo: 'sine', v, f2: f * 2.4, eco: .35, ataque: .004 });
+const clac = (T, at, f = 1, v = .1) => { ruido(T, at, .03, { v, f: 2600 * f, q: 3, eco: .1 }); voz(T, at, 950 * f, .05, { tipo: 'triangle', v: v * .7, f2: 620 * f, eco: .1, ataque: .002 }); golpe(T, at, v * .9, 180); };   // ficha plástica
+const tecla = (T, at, v = .06) => { ruido(T, at, .022, { v, tipo: 'highpass', f: 3200 * azar(3), eco: 0 }); voz(T, at, 170 * azar(4), .035, { tipo: 'square', v: v * .45, filtro: 1100, eco: 0, ataque: .002 }); };
+// Fanfarria de victoria: la misma idea en todos, pero con el timbre y la tonalidad de cada juego.
+function fanfarria(T, { raiz = 261.6, tipo = 'sawtooth', brillo = campana } = {}) {
+  [0, .13, .26].forEach(at => { golpe(T, at, .2); [0, 4, 7].forEach(n => voz(T, at, raiz * st(n + 12), .12, { tipo, v: .04, filtro: 3000, det: 10, eco: .2 })); });
+  golpe(T, .42, .26); [0, 4, 7, 12, 16].forEach(n => voz(T, .42, raiz * st(n + 12), 1.3, { tipo, v: .035, filtro: 900, filtro2: 4200, det: 12, ataque: .05, eco: .5 }));
+  voz(T, .42, raiz / 2, 1.1, { tipo: 'triangle', v: .12, eco: .2 });
+  ruido(T, .42, 1.2, { v: .06, tipo: 'highpass', f: 5000, ataque: .01, eco: .6 });
+  [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => brillo(T, .5 + i * .06, raiz * st(n + 24), .035));
+}
+/* Paletas: cada juego reemplaza los sonidos que le son propios; lo que no defina suena con el genérico. */
+const PALETAJ = {
+  bloques: {   // madera y bloques que encajan
+    inicio: T => { [0, 4, 7].forEach((n, i) => tok(T, i * .09, 660 * st(n))); ruido(T, .27, .2, { v: .05, f: 900, f2: 3500, q: 1.4 }); },
+    tic: T => tok(T, 0, 1200 * azar(), .05),
+    pon: (T, s) => { tok(T, 0, 760 * st(s) * azar(), .13); golpe(T, 0, .12, 140); },
+    ok: T => { ruido(T, 0, .28, { v: .07, f: 700, f2: 4200, q: 1.2, eco: .3 }); [0, 4, 7].forEach((n, i) => marimba(T, .04 + i * .06, 523 * st(n))); },
+    combo: (T, s) => { golpe(T, 0, .22); ruido(T, 0, .36, { v: .08 + s * .006, f: 600, f2: 5200, q: 1.3, eco: .3 }); const n = [0, 4, 7, 12, 16, 19].slice(0, 3 + Math.min(3, s));
+      n.forEach((x, i) => marimba(T, .04 + i * .055, 440 * st(s + x), .1)); if (s >= 3) ruido(T, .3, .6, { v: .035, tipo: 'highpass', f: 6000, eco: .6 }); },
+    mal: T => { golpe(T, 0, .2, 100); tok(T, 0, 220, .1); },
+    pierde: T => { [0, .12, .22, .34, .5].forEach((at, i) => tok(T, at, 600 * st(-i * 3) * azar(4), .12 - i * .01)); golpe(T, .62, .26, 80); ruido(T, .62, .4, { v: .05, tipo: 'lowpass', f: 600, eco: .3 }); },
+    gana: T => fanfarria(T, { raiz: 293.7, tipo: 'square', brillo: marimba }),
+  },
+  sudoku: {   // lápiz y campanitas de vidrio
+    inicio: T => { campana(T, 0, 784); campana(T, .14, 1175); },
+    tic: T => { ruido(T, 0, .05, { v: .03, tipo: 'highpass', f: 4200, eco: 0 }); ruido(T, .06, .04, { v: .025, tipo: 'highpass', f: 5200, eco: 0 }); },
+    pon: (T, s) => campana(T, 0, 659 * st([0, 2, 4, 7, 9][s % 5]), .08, .6),
+    ok: T => { campana(T, 0, 880); campana(T, .1, 1319, .05); },
+    combo: (T, s) => { const n = [0, 2, 4, 7, 9, 12, 14].slice(0, 4 + Math.min(3, s)); n.forEach((x, i) => campana(T, i * .07, 784 * st(x), .06, .9)); },
+    mal: T => { voz(T, 0, 196, .25, { tipo: 'sine', v: .14, f2: 150, eco: .1 }); ruido(T, 0, .08, { v: .03, tipo: 'lowpass', f: 500, eco: 0 }); },
+    pierde: T => [7, 3, 2, 0].forEach((n, i) => campana(T, i * .3, 523 * st(n - 12), .08, i === 3 ? 1.4 : .6)),
+    gana: T => fanfarria(T, { raiz: 329.6, tipo: 'triangle', brillo: campana }),
+  },
+  acueducto: {   // tubos de metal y agua que corre
+    inicio: T => { ruido(T, 0, .5, { v: .06, tipo: 'lowpass', f: 300, f2: 1600, eco: .3 }); burbuja(T, .25, 420); burbuja(T, .36, 620); },
+    pon: T => { const f = 300 * azar(4); ruido(T, 0, .05, { v: .08, f: 1900, q: 9, eco: .2 }); voz(T, 0, f, .14, { tipo: 'square', v: .03, filtro: 1500, eco: .25 }); voz(T, 0, f * 2.31, .1, { tipo: 'sine', v: .04, eco: .3 }); },
+    tic: T => { ruido(T, 0, .02, { v: .06, tipo: 'highpass', f: 4000, eco: 0 }); voz(T, .01, 1250, .04, { tipo: 'square', v: .02, filtro: 3000, eco: 0 }); },
+    gota: (T, s) => burbuja(T, 0, 380 * st(s * 1.5) * azar(2), .07),
+    agua: T => { [0, .07, .15].forEach((at, i) => burbuja(T, at, (320 + i * 140) * azar(3), .1)); ruido(T, 0, .35, { v: .04, f: 1500, f2: 600, q: 3, eco: .4 }); },
+    combo: T => { ruido(T, 0, 1, { v: .07, tipo: 'lowpass', f: 300, f2: 2400, eco: .4 }); for (let i = 0; i < 8; i++) burbuja(T, .1 + i * .08, (350 + Math.random() * 600), .07); [0, 4, 7, 12].forEach((n, i) => campana(T, .5 + i * .08, 698 * st(n), .05)); },
+    mal: T => { voz(T, 0, 140, .2, { tipo: 'square', v: .04, filtro: 600, eco: .1 }); ruido(T, 0, .06, { v: .06, f: 900, q: 6, eco: 0 }); },
+    gana: T => { fanfarria(T, { raiz: 349.2, tipo: 'triangle', brillo: (T2, at, f, v) => burbuja(T2, at, f / 2, v * 2) }); },
+  },
+  fruteria: {   // frutas que saltan, caen al vaso y se licúan
+    inicio: T => [0, 4, 7].forEach((n, i) => voz(T, i * .09, 330 * st(n), .09, { tipo: 'sine', v: .11, f2: 700 * st(n), eco: .3 })),
+    tic: T => voz(T, 0, 300 * azar(2), .07, { tipo: 'sine', v: .1, f2: 720, eco: .2 }),
+    pon: (T, s) => { voz(T, 0, 560 * st(s * 2) * azar(), .12, { tipo: 'sine', v: .13, f2: 190, eco: .2, ataque: .003 }); golpe(T, 0, .08, 120); },
+    mal: T => { voz(T, 0, 520, .12, { tipo: 'sine', v: .09, f2: 260, eco: .1 }); voz(T, .1, 260, .12, { tipo: 'sine', v: .07, f2: 480, eco: .1 }); },
+    combo: T => { [0, 4, 7, 12, 16].forEach((n, i) => { marimba(T, i * .08, 440 * st(n)); voz(T, i * .08, 300, .07, { tipo: 'sine', v: .07, f2: 800, eco: .2 }); }); },
+    gana: T => fanfarria(T, { raiz: 392, tipo: 'triangle', brillo: marimba }),
+  },
+  c4: {   // fichas de plástico cayendo en el tablero
+    inicio: T => { for (let i = 0; i < 6; i++) clac(T, i * .05 + Math.random() * .02, .8 + Math.random() * .5, .06); },
+    pon: (T, s) => { const f = s ? 1.12 : .88; clac(T, 0, f, .12); clac(T, .155, f * 1.05, .04); },
+    piensa: T => { voz(T, 0, 620, .05, { tipo: 'sine', v: .03, eco: .2 }); voz(T, .22, 520, .05, { tipo: 'sine', v: .03, eco: .2 }); },
+    mal: T => { golpe(T, 0, .18, 110); clac(T, 0, .6, .06); },
+    gana: T => fanfarria(T, { raiz: 261.6 }),
+  },
+  palabra: {   // máquina de escribir y fichas que se voltean
+    inicio: T => { [0, .06, .11, .19, .24].forEach(at => tecla(T, at, .05)); campana(T, .34, 1568, .05, .5); },
+    tic: T => tecla(T, 0),
+    borra: T => ruido(T, 0, .06, { v: .03, f: 3000, f2: 1200, q: 2, eco: 0 }),
+    envia: T => { ruido(T, 0, .18, { v: .04, f: 800, f2: 2600, q: 1.5, eco: .1 }); campana(T, .12, 1568, .04, .4); },
+    voltea: (T, s, x) => { ruido(T, 0, .035, { v: .04, f: 2500, eco: 0 });
+      if (x === 'v') campana(T, .01, 784 * st([0, 2, 4, 7, 9][s]), .07, .55);
+      else if (x === 'a') marimba(T, .01, 523 * st([0, 2, 4, 7, 9][s]), .08);
+      else tok(T, .01, 240, .07); },
+    mal: T => voz(T, 0, 150, .18, { tipo: 'square', v: .04, filtro: 700, eco: 0 }),
+    gana: T => fanfarria(T, { raiz: 349.2, tipo: 'triangle', brillo: campana }),
+  },
+};
+function sonar(t, k = 0, x) {
   if (VIBRA[t]) vibrar(VIBRA[t]);
   if (!conSonido()) return;
   try {
     const ac = audio(); if (!ac) return; const T = ac.currentTime + .01, s = Math.min(k, 8);
+    const propio = PALETAJ[temaJ] && PALETAJ[temaJ][t]; if (propio) return propio(T, s, x);
     if (t === 'tic') { voz(T, 0, 1900, .035, { tipo: 'sine', v: .05, f2: 1200, eco: .1 }); ruido(T, 0, .02, { v: .03, tipo: 'highpass', f: 5000, eco: 0 }); }
     else if (t === 'pon') { golpe(T, 0, .16, 170); voz(T, 0, 520 * st(s), .16, { v: .1, f2: 400 * st(s) }); voz(T, 0, 1040 * st(s), .08, { tipo: 'sine', v: .03 }); }
     else if (t === 'ok') { golpe(T, 0, .12); [0, 7, 12].forEach((n, i) => voz(T, i * .055, 784 * st(n), .3, { v: .07, eco: .45 })); ruido(T, .1, .25, { v: .025, tipo: 'highpass', f: 7000, eco: .5 }); }
     else if (t === 'combo') {
-      // Entre más largo el combo, más alto, más notas y más golpe.
       const base = 392 * st(s * 2), n = [0, 4, 7, 12, 16, 19].slice(0, 4 + Math.min(2, s));
       golpe(T, 0, .22); if (s >= 2) golpe(T, .2, .18);
       ruido(T, 0, .35, { v: .05 + s * .006, f: 600, f2: 5000, q: 1.5, eco: .3 });
@@ -68,14 +144,7 @@ function sonar(t, k = 0) {
       if (s >= 3) ruido(T, .25, .6, { v: .035, tipo: 'highpass', f: 6000, eco: .6 });
     }
     else if (t === 'mal') { golpe(T, 0, .2, 110); voz(T, 0, 180, .22, { tipo: 'sawtooth', v: .06, f2: 95, filtro: 900, filtro2: 300, det: 14, eco: .1 }); ruido(T, 0, .1, { v: .04, f: 400, eco: 0 }); }
-    else if (t === 'gana') {
-      // Fanfarria: tres golpes de bronce, acorde largo que se abre, platillo y chispitas arriba.
-      const C = 261.6; [[0, 0], [.13, 0], [.26, 0]].forEach(([at]) => { golpe(T, at, .2); [0, 4, 7].forEach(n => voz(T, at, C * st(n + 12), .12, { tipo: 'sawtooth', v: .04, filtro: 3000, det: 10, eco: .2 })); });
-      golpe(T, .42, .26); [0, 4, 7, 12, 16].forEach(n => voz(T, .42, C * st(n + 12), 1.3, { tipo: 'sawtooth', v: .035, filtro: 900, filtro2: 4200, det: 12, ataque: .05, eco: .5 }));
-      voz(T, .42, C / 2, 1.1, { tipo: 'triangle', v: .12, eco: .2 });
-      ruido(T, .42, 1.2, { v: .06, tipo: 'highpass', f: 5000, ataque: .01, eco: .6 });
-      [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => voz(T, .5 + i * .06, C * st(n + 24), .25, { tipo: 'sine', v: .03, eco: .6 }));
-    }
+    else if (t === 'gana') fanfarria(T);
     else if (t === 'pierde') { [0, -1, -2, -4].forEach((n, i) => voz(T, i * .28, 392 * st(n), i === 3 ? .8 : .26, { tipo: 'sawtooth', v: .05, filtro: 500, filtro2: i === 3 ? 250 : 1400, det: 8, ataque: .03, eco: .3 })); golpe(T, .84, .2, 90); }
     else if (t === 'sube') { ruido(T, 0, .5, { v: .05, f: 300, f2: 6000, q: 2, eco: .3 }); [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => voz(T, .05 + i * .05, 392 * st(n), .3, { tipo: 'square', v: .025, filtro: 3500, eco: .5 })); golpe(T, .42, .24); [12, 16, 19, 24].forEach(n => voz(T, .42, 392 * st(n), 1, { v: .04, eco: .6 })); }
     else if (t === 'agua') { voz(T, 0, 280, .12, { tipo: 'sine', v: .12, f2: 1100, eco: .3 }); voz(T, .09, 420, .1, { tipo: 'sine', v: .09, f2: 1500, eco: .3 }); ruido(T, .02, .3, { v: .04, f: 1800, f2: 700, q: 3, eco: .4 }); }
@@ -83,48 +152,27 @@ function sonar(t, k = 0) {
     else if (t === 'voltea') { ruido(T, 0, .04, { v: .05, f: 3000, eco: 0 }); voz(T, .01, 523 * st(s * 2), .12, { v: .07, f2: 660 * st(s * 2), eco: .3 }); }
     else if (t === 'vuela') ruido(T, 0, .22, { v: .05, f: 500, f2: 2600, q: 2, eco: .2 });
     else if (t === 'alerta') { [0, .16].forEach(at => voz(T, at, 880, .12, { tipo: 'square', v: .03, filtro: 2500, eco: .2 })); golpe(T, 0, .18, 120); }
-    else if (t === 'latido') { golpe(T, 0, .28, 90); golpe(T, .18, .2, 80); }
-    else voz(T, 0, 440, .05);
+    else if (t === 'latido') { golpe(T, 0, .3, 90); golpe(T, .18, .22, 80); }
+    else if (t === 'inicio') { golpe(T, 0, .15); [0, 7].forEach((n, i) => voz(T, i * .1, 523 * st(n), .2, { v: .06, eco: .4 })); }
   } catch {}
 }
-
-/* Música de fondo opcional: un ritmo tropical suave que se acelera cuando la partida se pone tensa. */
-const musica = (() => {
-  let quiere = false, iv = null, g = null, paso = 0, prox = 0, tension = 0, lat = 0;
-  const ACORDES = [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], C = 261.6;   // Do, Sol, La menor, Fa
-  const MARIMBA = [0, -1, 1, 2, -1, 1, 2, 1], BAJO = [1, 0, 0, 1, 0, 0, 1, 0];
-  const nota = (T, f, d, o) => voz(T, 0, f, d, { ...o, dest: g, eco: 0 });
-  const programar = (T, p) => {
-    const ac = ACORDES[Math.floor(p / 8) % 4], i = p % 8, x = tension;
-    if (BAJO[i]) nota(T, C / 4 * st(ac[i === 6 ? 2 : 0]), .3, { tipo: 'triangle', v: .22 });
-    if (MARIMBA[i] >= 0) { const f = C * st(ac[MARIMBA[i]] + (p % 32 >= 16 && i === 6 ? 12 : 0)); nota(T, f, .22, { tipo: 'sine', v: .09 }); nota(T, f * 4, .05, { tipo: 'sine', v: .02 }); }
-    if (i % 2) ruido(T, 0, .05, { v: .025 + x * .02, tipo: 'highpass', f: 7000, dest: g });
-    if (x > .3 && i % 2 === 0) voz(T, 0, 140, .14, { tipo: 'sine', v: .2 * x, f2: 45, dest: g, ataque: .002 });
-    if (x > .6) ruido(T + 60 / tempo() / 4, 0, .03, { v: .02, tipo: 'highpass', f: 9000, dest: g });
-    if (x > .85 && i === 0 && ++lat % 2) sonar('latido');
-  };
-  const tempo = () => 100 + tension * 34;
-  const tick = () => { if (!_ac || !g) return; while (prox < _ac.currentTime + .2) { programar(prox, paso++); prox += 60 / tempo() / 2; } };
-  const iniciar = () => {
-    if (iv || !conSonido() || !conMusica() || document.hidden) return;
-    try { const ac = audio(); if (!ac) return; g = ac.createGain(); g.gain.setValueAtTime(.0001, ac.currentTime); g.gain.exponentialRampToValueAtTime(.32, ac.currentTime + 1.5); g.connect(_bus);
-      paso = 0; prox = ac.currentTime + .1; iv = setInterval(tick, 50); } catch {}
-  };
-  const apagar = () => { clearInterval(iv); iv = null; if (g && _ac) { const v = g; try { v.gain.cancelScheduledValues(_ac.currentTime); v.gain.setValueAtTime(Math.max(v.gain.value, .0001), _ac.currentTime); v.gain.exponentialRampToValueAtTime(.0001, _ac.currentTime + .4); } catch {} setTimeout(() => { try { v.disconnect(); } catch {} }, 600); } g = null; };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) apagar(); else if (quiere) iniciar(); });
+/* Tensión: nada de música de fondo. Un aviso cuando la partida se complica y un latido corto en el momento crítico, que se va solo. */
+const tensoJ = (() => {
+  let nivel = 0, avisado = false, latiendo = false, tms = [];
+  const callar = () => { tms.forEach(clearTimeout); tms = []; };
   return {
-    iniciar() { quiere = true; tension = 0; iniciar(); },
-    parar() { quiere = false; tension = 0; apagar(); },
-    refrescar() { if (quiere && conSonido() && conMusica()) iniciar(); else apagar(); },
-    tension(x) { const antes = tension; tension = Math.max(0, Math.min(1, x)); if (tension > .6 && antes <= .6) sonar('alerta'); },
+    fijar(x) { x = Math.max(0, Math.min(1, x || 0));
+      if (x > .85 && !latiendo) { latiendo = avisado = true; callar(); for (let i = 0; i < 4; i++) tms.push(setTimeout(() => sonar('latido'), 380 + i * 760)); }
+      else if (x > .6 && !avisado && nivel <= .6) { avisado = true; sonar('alerta'); }
+      if (x < .7) { latiendo = false; callar(); } if (x < .4) avisado = false;
+      nivel = x; },
+    calma() { nivel = 0; avisado = latiendo = false; callar(); },
   };
 })();
 
 /* Estilos de la capa de diversión: van con este archivo para que la portada no cambie. */
 (() => { if (document.getElementById('jFun')) return; const st = document.createElement('style'); st.id = 'jFun'; st.textContent = `.j-fx{position:fixed;inset:0;pointer-events:none;z-index:310;overflow:hidden}
 .j-cab-d{display:flex;gap:8px}
-.j-mus{opacity:.45;filter:grayscale(1);transition:opacity .2s,filter .2s}
-.j-mus.on{opacity:1;filter:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--a1) 55%,transparent)}
 .j-fx i{position:absolute;border-radius:50%;will-change:transform,opacity}
 .j-flota{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:900;font-size:20px;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:.5px rgba(0,0,0,.25);text-shadow:0 2px 0 rgba(0,0,0,.25),0 4px 16px rgba(0,0,0,.45);animation:jFlota 1.25s cubic-bezier(.2,.9,.3,1) forwards}
 .j-flota.grande{font-size:30px;background:linear-gradient(135deg,#ffe066,#ffb020 45%,#ff7ac6);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25)) drop-shadow(0 6px 14px rgba(0,0,0,.35))}
@@ -334,20 +382,17 @@ function ayuda(id, alCerrar) {
   ov.querySelector('.j-ay-ok').onclick = () => { ov.remove(); sonar('tic'); alCerrar && alCerrar(); };
 }
 function cabecera(id, extra = '') {
-  return `<div class="j-cab"><button class="j-ic" data-ay="${id}" aria-label="Cómo se juega">?</button>${extra}<span class="j-cab-d"><button class="j-ic j-mus${conMusica() && conSonido() ? ' on' : ''}" data-mus aria-label="Música">🎵</button><button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></span></div>`;
+  return `<div class="j-cab"><button class="j-ic" data-ay="${id}" aria-label="Cómo se juega">?</button>${extra}<span class="j-cab-d"><button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></span></div>`;
 }
 function conectarCabecera(id) {
   J.querySelectorAll('[data-ay]').forEach(b => b.onclick = () => ayuda(id));
-  const marcaMus = () => J.querySelectorAll('[data-mus]').forEach(b => b.classList.toggle('on', conMusica() && conSonido()));
-  J.querySelectorAll('[data-son]').forEach(b => b.onclick = () => { store.set('jSonido', !conSonido()); b.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); musica.refrescar(); marcaMus(); });
-  J.querySelectorAll('[data-mus]').forEach(b => b.onclick = () => { if (!conSonido()) { store.set('jSonido', true); J.querySelectorAll('[data-son]').forEach(x => x.textContent = '🔊'); store.set('jMusica', true); } else store.set('jMusica', !conMusica());
-    musica.refrescar(); marcaMus(); toast(conMusica() ? 'Música encendida' : 'Música apagada'); });
+  J.querySelectorAll('[data-son]').forEach(b => b.onclick = () => { store.set('jSonido', !conSonido()); b.textContent = conSonido() ? '🔊' : '🔈'; if (!conSonido()) tensoJ.calma(); sonar('tic'); });
 }
 const ARTE = { sudoku: '🧩', acueducto: '💧', fruteria: '<span>🍍</span><span>🍓</span><span>🥭</span>', c4: '<i></i><i></i><i></i><i></i>' };
 const arte = id => `<div class="j-arte j-arte-${id}" aria-hidden="true">${ARTE[id]}</div>`;
 const MEDALLA = { bronce: ['Bronce', '#d08a4c'], plata: ['Plata', '#c9d3e0'], oro: ['Oro', '#ffc94d'], diamante: ['Diamante', '#7fe8ff'] };
 function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones }) {
-  musica.tension(0);
+  tensoJ.calma();
   const ov = document.createElement('div'); ov.className = 'j-fin';
   const m = medalla && MEDALLA[medalla];
   ov.innerHTML = `<div class="j-fin-c">${m ? `<div class="med-w" style="--m:${m[1]}"><i class="rayos"></i><div class="medalla"><span>★</span></div></div><div class="med-n" style="color:${m[1]}">Medalla de ${m[0]}</div>` : ''}
@@ -368,8 +413,8 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones })
   if (store.get('mejorMedalla:' + id) !== 'oro' && m) { const orden = ['bronce', 'plata', 'oro', 'diamante'], prev = store.get('mejorMedalla:' + id, ''); if (orden.indexOf(medalla) > orden.indexOf(prev)) store.set('mejorMedalla:' + id, medalla); }
 }
 function hojaJuego(titulo, id, fn) {
-  abrirHoja(titulo, c => { c.innerHTML = '<div class="juego jg" id="juego"></div>'; J = c.querySelector('#juego'); pulsar(J); musica.iniciar(); fn(); if (!store.get('ayudaVista:' + id)) ayuda(id); },
-    () => { limpiar(); limpiar = () => {}; musica.parar(); pintarJuegos(); });
+  abrirHoja(titulo, c => { c.innerHTML = '<div class="juego jg" id="juego"></div>'; J = c.querySelector('#juego'); pulsar(J); temaJ = id; tensoJ.calma(); fn(); sonar('inicio'); if (!store.get('ayudaVista:' + id)) ayuda(id); },
+    () => { limpiar(); limpiar = () => {}; tensoJ.calma(); temaJ = ''; pintarJuegos(); });
 }
 
 /* ---------- Portada ---------- */
@@ -401,7 +446,7 @@ function pintarJuegos() {
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
   el.onclick = e => {
-    const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); musica.refrescar(); return; }
+    const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
     else if (a === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
@@ -460,7 +505,7 @@ function jBloques() {
   let nuevas = true;   // piezas recién repartidas: entran saltando a la bandeja
   const pinta = () => {
     celdas.forEach((el, i) => { el.className = S.g[i] ? 'c' + S.g[i] : ''; });
-    musica.tension((S.g.filter(Boolean).length / (N * N) - .35) / .4);
+    tensoJ.fijar((S.g.filter(Boolean).length / (N * N) - .35) / .4);
     $('#bqP').textContent = nf(S.pts, 0); $('#bqR').textContent = nf(Math.max(store.get('rec:bloques', 0), S.pts), 0); meta();
     band.innerHTML = S.p.map((p, k) => { if (!p) return '<div class="bq-pz vacio"></div>';
       const h = Math.max(...p.f.map(a => a[0])) + 1, w = Math.max(...p.f.map(a => a[1])) + 1, ok = algunLugar(p.f);
@@ -472,7 +517,7 @@ function jBloques() {
   const apagado = on => celdas.forEach((el, i) => { if (on && S.g[i]) anima(el, [{ filter: 'none' }, { filter: 'grayscale(1) brightness(.55)' }], { duration: 260, delay: Math.floor(i / N) * 45, fill: 'forwards', easing: 'ease-out' });
     if (!on && el.getAnimations) el.getAnimations().forEach(a => a.cancel()); });
   const fin = () => {
-    apagado(true); sonar('pierde'); musica.tension(0);
+    apagado(true); sonar('pierde'); tensoJ.calma();
     const rec = store.get('rec:bloques', 0), nuevoRec = S.pts > rec; if (nuevoRec) store.set('rec:bloques', S.pts); store.set('bqJuego', null);
     const medalla = S.pts >= 3000 ? 'oro' : S.pts >= 1500 ? 'plata' : S.pts >= 500 ? 'bronce' : null;
     evento('bloques_pts', { pts: S.pts }); const xp = sumarXP(10 + Math.floor(S.pts / 100) + (nuevoRec ? 20 : 0));
@@ -601,7 +646,7 @@ function jSudoku(diaria, nivel = 'medio') {
         : [['Otro sudoku', () => jSudokuMenu()], ['Ver tablero', ov => ov.remove()]] });
   };
   const sinVidas = () => {
-    sonar('pierde'); musica.tension(0);
+    sonar('pierde'); tensoJ.calma();
     const ov = document.createElement('div'); ov.className = 'j-fin';
     ov.innerHTML = `<div class="j-fin-c"><div class="score" style="font-size:44px">💔</div><small>Se acabaron las vidas</small><div class="k">Puedes seguir sin límite de errores, pero esta partida ya no da medalla.</div>
       <div class="acc2"><button class="btn pri" data-s>Seguir jugando</button><button class="btn" data-r>${diaria ? 'Salir' : 'Otro sudoku'}</button></div></div>`;
@@ -626,7 +671,7 @@ function jSudoku(diaria, nivel = 'medio') {
     else {
       if (S.val[sel] === S.sol[sel]) return;
       S.val[sel] = n; delete S.notas[sel];
-      if (n !== S.sol[sel]) { S.err++; sonar('mal'); if (!S.sinLimite && S.err === 2) musica.tension(.95); guardar(); pinta(); sacudir(celda(sel), 5); if (!S.sinLimite) anima($$('#sdV .vida')[3 - S.err], [{ scale: 1.9 }, { scale: 1 }], 420);
+      if (n !== S.sol[sel]) { S.err++; sonar('mal'); if (!S.sinLimite && S.err === 2) tensoJ.fijar(.95); guardar(); pinta(); sacudir(celda(sel), 5); if (!S.sinLimite) anima($$('#sdV .vida')[3 - S.err], [{ scale: 1.9 }, { scale: 1 }], 420);
         if (S.err >= 3 && !S.sinLimite) setTimeout(sinVidas, 450); return; }
       sonar('pon', n % 5); for (const k in S.notas) if (grupos(sel).flat().includes(+k)) S.notas[k] = S.notas[k].filter(x => x !== n);
       guardar(); pinta(); anima(celda(sel), [{ scale: 1.6, opacity: .2 }, { scale: 1, opacity: 1 }], 340); celebrar(sel);
@@ -743,11 +788,12 @@ function jAcueducto(diaria, nivel = 'medio') {
     $('#acM').innerHTML = `<span>Casas con agua: <b>${llenas} de ${CASAS.length}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${llenas / CASAS.length * 100}%"></i>`;
     $('#acP').textContent = `💡 Pista (${3 - S.pistas})`; $('#acP').disabled = S.pistas >= 3 || S.ok;
   };
-  const final = () => {
+  const final = (espera = 0) => {
     clearInterval(iv); S.ok = true; guardar(); pinta();
-    tab.classList.add('lleno'); sonar('combo', 1);
-    celdas.forEach((b, i) => brinco(b.firstChild, 1.18, 380, 150 + (Math.floor(i / n) + i % n) * 45));
-    CASAS.forEach((i, k) => setTimeout(() => chispasEn(celdas[i], ['#7fe8ff', '#4cc3ff', '#fff'], 8), 300 + k * 80));
+    // Espera a que el agua termine de llegar antes de celebrar.
+    setTimeout(() => { tab.classList.add('lleno'); sonar('combo', 1);
+      celdas.forEach((b, i) => brinco(b.firstChild, 1.18, 380, 150 + (Math.floor(i / n) + i % n) * 45));
+      CASAS.forEach((i, k) => setTimeout(() => chispasEn(celdas[i], ['#7fe8ff', '#4cc3ff', '#fff'], 8), 300 + k * 80)); }, espera);
     const medalla = medallaDe(), nuevo = diaria ? !(hist[f] && hist[f].ok) : true;
     if (diaria) { if (!(hist[f] && hist[f].ok)) { hist[f] = { ok: true, t: S.t, mov: S.mov }; store.set('acuHist', hist); } }
     else { store.set('acuLibres', store.get('acuLibres', 0) + 1); store.set('acuLibre', null); }
@@ -758,7 +804,7 @@ function jAcueducto(diaria, nivel = 'medio') {
     setTimeout(() => finJuego({ id: 'acueducto', titulo: diaria ? `Acueducto del día #${nJuego()}` : `Acueducto ${AC_NIV[S.niv][0]} · ${n}×${n}`, valor: fmtT(S.t),
       detalle: `${plural(S.mov, 'giro')} (ideal ${S.par}) · ${plural(S.pistas, 'pista')}${diaria && rachaDe('acuHist') > 1 ? ` · racha de ${rachaDe('acuHist')} días` : ''}`, medalla, record: record && rec > 0, xp,
       acciones: diaria ? [['Compartir', () => compartir(`Llevé el agua a todas las casas en el Acueducto del día #${nJuego()}: ${fmtT(S.t)} y ${plural(S.mov, 'giro')}${medalla ? ' · medalla de ' + MEDALLA[medalla][0] : ''} 💧\n${location.origin}/#juegos`)], ['Jugar uno libre', () => jAcueductoMenu()]]
-        : [['Otro acueducto', () => jAcueducto(false, S.niv)], ['Cambiar nivel', () => jAcueductoMenu()]] }), 1300);
+        : [['Otro acueducto', () => jAcueducto(false, S.niv)], ['Cambiar nivel', () => jAcueductoMenu()]] }), 1300 + espera);
   };
   const girar = i => {
     if (S.ok || S.fijas.includes(i)) { if (S.fijas.includes(i)) { sonar('mal'); sacudir(celdas[i], 4); } return; }
@@ -768,13 +814,14 @@ function jAcueducto(diaria, nivel = 'medio') {
     pinta(); guardar();
     const ahora = A.con.filter(Boolean).length;
     // El agua avanza a la vista: cada tubo que se llena late, y cada casa que recibe agua salta.
-    let casaNueva = 0; const r0 = Math.floor(i / n), c0 = i % n;
+    let casaNueva = 0, hasta = 0; const r0 = Math.floor(i / n), c0 = i % n, pasos = new Set();
+    sonar('pon');
     A.con.forEach((v, k) => { if (!v || conAntes[k]) return; const d = Math.abs(Math.floor(k / n) - r0) + Math.abs(k % n - c0);
-      brinco(celdas[k].firstChild, 1.14, 300, 120 + d * 40);
-      if (CASAS.includes(k)) { casaNueva++; setTimeout(() => { saltito(celdas[k].querySelector('.ac-o'), 8); chispasEn(celdas[k], ['#7fe8ff', '#4cc3ff', '#fff'], 9); }, 160 + d * 40); } });
-    if (casaNueva) { sonar('agua'); if (!A.listo) setTimeout(() => flotarEn(tab, casaNueva > 1 ? `¡${casaNueva} casas con agua!` : '💧 ¡Llegó el agua!'), 200); }
-    else sonar(ahora > antes + 2 ? 'ok' : 'pon', ahora > antes ? 2 : 0);
-    if (A.listo) final();
+      brinco(celdas[k].firstChild, 1.14, 300, 120 + d * 40); hasta = Math.max(hasta, 160 + d * 40);
+      if (!pasos.has(d) && pasos.size < 8) { pasos.add(d); const m = pasos.size; setTimeout(() => sonar('gota', m), 120 + d * 40); }
+      if (CASAS.includes(k)) { casaNueva++; setTimeout(() => { saltito(celdas[k].querySelector('.ac-o'), 8); chispasEn(celdas[k], ['#7fe8ff', '#4cc3ff', '#fff'], 9); if (!A.listo) sonar('agua'); }, 160 + d * 40); } });
+    if (casaNueva && !A.listo) setTimeout(() => flotarEn(tab, casaNueva > 1 ? `¡${casaNueva} casas con agua!` : '💧 ¡Llegó el agua!'), 200);
+    if (A.listo) final(hasta);
   };
   const fijar = i => { if (S.ok) return; const k = S.fijas.indexOf(i); if (k >= 0) S.fijas.splice(k, 1); else S.fijas.push(i); sonar('tic'); vibrar(12); pinta(); guardar(); brinco(celdas[i], k >= 0 ? .9 : 1.1, 260); };
   // Toque corto gira; presionar medio segundo fija o suelta la pieza.
@@ -954,13 +1001,16 @@ function jFruteria(diaria, nivel = 'medio') {
     llegan.forEach((el, k) => { const o = desde[k], r = el.getBoundingClientRect(); if (!o || !el.animate || QUIETO) return; el.classList.remove('cae');
       const dx = o.left - r.left, dy = o.top - r.top;
       anima(el, [{ translate: `${dx}px ${dy}px`, scale: 1.1 }, { translate: `${dx * .45}px ${Math.min(dy, 0) * .55 - 64}px`, scale: 1.15, offset: .45 }, { translate: '0 0', scale: 1 }], { duration: 400, delay: k * 55, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' }); });
-    if (llegan.length) sonar('vuela');
+    const vuelan = llegan.length && !QUIETO && !!llegan[0].animate, cae = k => vuelan ? 370 + k * 55 : k * 60;
+    if (vuelan) sonar('vuela');
+    const alto = (d === 'c' ? S.can : S.V[d]).length - llegan.length;
+    llegan.forEach((_, k) => setTimeout(() => sonar('pon', alto + k), cae(k)));
     setTimeout(() => {
       if (ahora > antes) {
         const b2 = vaso(d), fr = FR(S.V[d][0]); if (b2) b2.classList.add('licua');
         sonar('jugo'); chispasEn(b2, [fr[2], '#fff', fr[2]], 16, 1.3); flotarEn(b2, `¡Jugo de ${fr[0]}!`);
-      } else { sonar('pon', 2); if (llegan[0]) brinco(vaso(d), 1.05, 260); }
-    }, llegan.length ? 330 + (llegan.length - 1) * 55 : 0);
+      } else if (llegan[0]) brinco(vaso(d), 1.05, 260);
+    }, cae(Math.max(0, llegan.length - 1)) + (ahora > antes ? 90 : 0));
     if (S.V.every(v => !v.length || frLleno(v)) && !S.can.length) { final(); return; }
     if (!hayJugada()) toast('No quedan movidas: deshaz o empieza de nuevo');
   };
@@ -1028,14 +1078,14 @@ function jC4(niv) {
     const xp = sumarXP(res === 'g' ? { facil: 15, normal: 30, dificil: 50 }[niv] : 5);
     setTimeout(() => finJuego({ id: 'c4', titulo: res === 'g' ? '¡Ganaste!' : res === 'p' ? 'Ganó la máquina' : 'Empate', valor: `${st.g} – ${st.p}`, detalle: `Marcador total · nivel ${C4_NIV[niv][0]}`,
       medalla: res === 'g' ? C4_NIV[niv][2] : null, xp, acciones: [['Revancha', () => jC4(niv)], ['Cambiar nivel', () => jC4Menu()], ['Ver tablero', ov => ov.remove()]] }), 1300);
-    if (res === 'p') sonar('pierde'); musica.tension(0); };
-  const jugar = (c, p) => { const r = fila(g, c); if (r < 0) { sacudir(celdas[c], 4); sonar('mal'); return false; } g[r * C + c] = p; ult = r * C + c; pinta(); musica.tension(g.filter(Boolean).length / (C * 6) * 1.1);
-    setTimeout(() => { sonar('pon', p === 1 ? 3 : 0); vibrar(8); }, 200 + r * 25); return true; };
+    if (res === 'p') sonar('pierde'); tensoJ.calma(); };
+  const jugar = (c, p) => { const r = fila(g, c); if (r < 0) { sacudir(celdas[c], 4); sonar('mal'); return false; } g[r * C + c] = p; ult = r * C + c; pinta(); tensoJ.fijar(g.filter(Boolean).length / (C * 6) * 1.1);
+    setTimeout(() => { sonar('pon', p === 1 ? 1 : 0); vibrar(8); }, QUIETO ? 0 : 335); return true; };
   $('#c4T').onclick = e => {
     const b = e.target.closest('[data-c]'); if (!b || fin || turno !== 1) return;
     if (!jugar(+b.dataset.c, 1)) return;
     let L = gana(g, 1); if (L) return terminar('g', L); if (!g.includes(0)) return terminar('e');
-    turno = 2; $('#c4M').textContent = 'Piensa la máquina…'; $('#c4M').classList.add('piensa');
+    turno = 2; $('#c4M').textContent = 'Piensa la máquina…'; $('#c4M').classList.add('piensa'); setTimeout(() => !fin && sonar('piensa'), 380);
     setTimeout(() => { if (!$('#c4T')) return; const [c] = minimax(g.slice(), prof, -Infinity, Infinity, true); jugar(c, 2); turno = 1; $('#c4M').textContent = 'Tu turno'; $('#c4M').classList.remove('piensa');
       L = gana(g, 2); if (L) return terminar('p', L); if (!g.includes(0)) terminar('e'); }, 650);
   };
@@ -1073,7 +1123,7 @@ function jPalabra(diaria) {
       : `<div class="pl-t">${TEC.map(r => `<div>${[...r].map(l => `<button data-l="${l}" class="${l === '⏎' || l === '⌫' ? 'esp' : ''} ${est[l] ? 'e-' + est[l] : ''}">${l === '⏎' ? 'Enviar' : l}</button>`).join('')}</div>`).join('')}</div>`}</div>`;
     conectarCabecera('palabra'); sacude = false;
     const F = J.querySelectorAll('.pl-f');
-    if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j); }, j * 130 + 250)); }
+    if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j, e[j]); }, j * 130 + 250)); }
     if (letra && F[filas.length]) brinco(F[filas.length].children[act.length - 1], 1.2, 220); letra = false;
     if (primera) { primera = false; entrada(J.querySelector('.pl-g')); cascada([...J.querySelectorAll('.pl-c')], 5, 30); }
     if (fin) {
@@ -1083,10 +1133,10 @@ function jPalabra(diaria) {
   };
   const tecla = l => {
     if (fin) return;
-    if (l === '⌫') act = act.slice(0, -1);
+    if (l === '⌫') { if (act) sonar('borra'); act = act.slice(0, -1); }
     else if (l === '⏎') {
       if (act.length < 5) { sacude = true; sonar('mal'); toast('Faltan letras'); pinta(); return; }
-      filas.push(act); act = ''; girar = filas.length - 1;
+      filas.push(act); act = ''; girar = filas.length - 1; sonar('envia');
       const gano = filas[filas.length - 1] === sol;
       if (gano || filas.length === 6) {
         pinta(); girar = -1;
@@ -1098,11 +1148,11 @@ function jPalabra(diaria) {
           const medalla = gano ? (filas.length <= 2 ? 'oro' : filas.length <= 4 ? 'plata' : 'bronce') : null;
           const xp = sumarXP(gano ? (diaria ? 30 : 10) + (7 - filas.length) * 5 : 3);
           if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : 'Palabra libre', valor: sol, detalle: `En ${plural(filas.length, 'intento')}`, medalla, xp, acciones: [['Ver resultado', ov => ov.remove()]] });
-          else { sonar('pierde'); musica.tension(0); }
+          else { sonar('pierde'); tensoJ.calma(); }
         }, 5 * 130 + (gano ? 1250 : 500));
         return;
       }
-      sonar('tic'); musica.tension(filas.length >= 5 ? .95 : filas.length * .15);
+      setTimeout(() => tensoJ.fijar(filas.length >= 5 ? .95 : filas.length * .15), 5 * 130 + 300);
       if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas });
     } else if (act.length < 5) { act += l; letra = true; sonar('tic'); }
     pinta(); girar = -1;
