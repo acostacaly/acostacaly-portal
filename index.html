@@ -1670,6 +1670,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 @keyframes menuIcono{0%,100%{filter:none;transform:none}45%{color:var(--bc);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--bc) 70%,transparent));transform:translateY(-1px) scale(1.06)}}
 @keyframes menuTexto{45%{color:var(--text)}}
 @media (prefers-reduced-motion:reduce){.menu button.brilla::after,.menu button.brilla svg,.menu button.brilla span{animation:none}}
+.fd-ct>.fd-capa,.fd-gran>.fd-capa,.fd-mini>.fd-capa{position:absolute;inset:0;z-index:0;display:block;padding:0;gap:0}
 </style>
 </head>
 <body>
@@ -1852,7 +1853,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=34" defer onerror="__reparar()"></script>
+<script src="app.js?v=35" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

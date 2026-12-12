@@ -1,8 +1,8 @@
 // Hoy. · service worker: la app abre y se puede usar sin señal.
 // Cambia V, la versión de app.js y juegos.js (aquí, en index.html y VER en src/app_src.js) en cada publicación.
-const V = 'hoy-v34';
+const V = 'hoy-v35';
 const FUENTES = 'hoy-fuentes';   // letras de Google Fonts: se guardan una vez y no se borran al cambiar de versión
-const SHELL = ['/', '/app.js?v=34', '/juegos.js?v=34', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+const SHELL = ['/', '/app.js?v=35', '/juegos.js?v=35', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 // Páginas propias que conviene tener guardadas para leer sin señal (si alguna falla, las demás se guardan igual).
 const PAGINAS = ['/festivos/2027/', '/dolar-hoy/', '/un-dia-como-hoy/'];
 const ESPERA_RED = 3500;   // con señal débil, a los 3,5 s se muestra la copia guardada y la red sigue actualizándola por detrás
