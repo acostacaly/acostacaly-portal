@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 61;
+const VER = 62;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2024,7 +2024,14 @@ function irDeporte(id) {
   aplicarDep();
   if (id === 'futbol') pintarDeportes(); else { pintarOtro(); cargarOtros(); }
   if (cambio) mazoDep.cargar();
+  // si la barra iba fija más abajo, se vuelve al inicio del deporte elegido
+  try { const b = $('#dDep'), t = b.previousElementSibling; if (cambio && b.classList.contains('fijo')) scroller.scrollTo({ top: scroller.scrollTop + t.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + 8, behavior: 'smooth' }); } catch {}
 }
+// La barra de deportes queda fija arriba; se marca 'fijo' cuando el título ya salió de la vista
+try {
+  const b = $('#dDep'), t = b.previousElementSibling;
+  new IntersectionObserver(([e]) => b.classList.toggle('fijo', !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top), { root: scroller, threshold: 0 }).observe(t);
+} catch {}
 $('#dDep').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (b && b.dataset.d !== depDep) { irDeporte(b.dataset.d); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } });
 aplicarDep(); if (depDep !== 'futbol') pintarOtro();
 
