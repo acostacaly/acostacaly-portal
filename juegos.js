@@ -303,6 +303,15 @@ const tensoJ = (() => {
 .pl-c{transition:border-color .12s}
 /* Palabra viva (v68): fila activa, cursor, volteo con perspectiva, botón Enviar grande */
 .juego:has(>.pl){padding-top:4px}
+/* Bloques: el tablero se encoge en pantallas bajas para que la bandeja de fichas quede lejos del borde inferior (zona de gestos del sistema) */
+.juego:has(>.bq){padding-top:4px;justify-content:flex-start}
+.hoja-c:has(.bq){padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));overscroll-behavior:none}
+.bq .bq-tab,.bq .bq-meta,.bq .bq-bandeja{width:min(100%,400px,max(250px,100dvh - 420px))}
+.bq .bq-bandeja{height:112px;margin-top:12px;padding:0 6px}
+.bq .bq-nuevo{margin-top:10px}
+/* mientras se arrastra una ficha, la página no se mueve ni toma el gesto */
+.hoja-c.bq-quieta{overflow:hidden;touch-action:none}
+body.bq-quieta{overscroll-behavior:none;touch-action:none}
 .pl{gap:12px}
 .pl .pl-c{width:min(13vw,54px,6.6dvh);height:min(13vw,54px,6.6dvh);font-size:min(7vw,27px,3.5dvh);font-weight:800}
 .pl .pl-f.act .pl-c{border-color:color-mix(in srgb,var(--a1) 28%,var(--line))}
@@ -828,7 +837,9 @@ function jBloques() {
   const mover = e => { if (!arr) return; e.preventDefault();
     arr.g.style.transform = `translate(${e.clientX - arr.dx}px, ${e.clientY - arr.dy}px)`;
     const [r, c] = posTab(), p = S.p[arr.k]; arr.r = r; arr.c = c; arr.ok = cabe(p.f, r, c); prev(r, c, p.f, arr.ok); };
-  const soltar = () => { if (!arr) return; const a = arr; arr = null; prev(null);
+  const hc = J.closest('.hoja-c');
+  const quieta = on => { if (hc) hc.classList.toggle('bq-quieta', on); document.body.classList.toggle('bq-quieta', on); };
+  const soltar = () => { if (!arr) return; const a = arr; arr = null; prev(null); quieta(false);
     document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', soltar); document.removeEventListener('pointercancel', soltar);
     const listo = () => { a.g.remove(); a.src.classList.remove('arr'); };
     if (a.ok) { a.g.remove(); a.src.style.visibility = 'hidden'; colocar(a.k, a.r, a.c); return; }   // la pieza ya no vuelve a la bandeja
@@ -844,9 +855,16 @@ function jBloques() {
     arr = { k, g, src: pz, dx: w / 2, dy: h + (e.pointerType === 'mouse' ? -h / 2 : 46), ok: false };
     pz.classList.add('arr'); mover(e); anima(g, [{ scale: .55 }, { scale: 1.06 }], { duration: 200, fill: 'forwards' }); sonar('tic');
     document.addEventListener('pointermove', mover, { passive: false }); document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
+    quieta(true);
   });
+  // En el celular, el toque sobre la bandeja no debe desplazar la página ni activar gestos del sistema (atrás, inicio, recargar).
+  const sinGesto = e => { if (e.cancelable) e.preventDefault(); };
+  band.addEventListener('touchstart', e => { if (e.target.closest('.bq-pz[data-k]')) sinGesto(e); }, { passive: false });
+  band.addEventListener('touchmove', sinGesto, { passive: false });
+  const tocaMueve = e => { if (arr) sinGesto(e); };
+  document.addEventListener('touchmove', tocaMueve, { passive: false });
   $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); ligaRival(S.lg, J.querySelector('.bq')); guardar(); pinta(); };
-  limpiar = () => { if (arr) { arr.g.remove(); arr = null; } };
+  limpiar = () => { if (arr) { arr.g.remove(); arr = null; } quieta(false); document.removeEventListener('touchmove', tocaMueve); };
   pinta(); entrada(J.querySelector('.bq-tab')); cascada(celdas, N, 14);
   if (!S.p.some(p => p && algunLugar(p.f))) fin();
 }
