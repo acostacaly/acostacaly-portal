@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 59;
+const VER = 60;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2829,15 +2829,18 @@ const feedPortada = (() => {
       { a: 'fruteria', t: `Frutería del día #${n}`, d: 'Ordena las frutas por vaso y prepara los jugos.', ic: '🍓', ok: h('frHist'), c: '#ff7eb6' },
       { a: 'bloques', t: 'Bloques', d: store.get('rec:bloques', 0) ? `Tu récord: ${nf(store.get('rec:bloques', 0), 0)}. ¿Lo superas?` : 'Encaja piezas, completa líneas y encadena combos.', ic: '🟩', c: '#7be495' },
       { a: 'c4', t: 'Conecta 4', d: 'Una partida rápida contra la máquina.', ic: '🔴', c: '#ff4757' },
+      (() => { const s = store.get('ajStats', { j: 0 }), v = store.get('ajVivo', { j: 0 }), nuevo = !s.j && !v.j;
+        return { a: 'ajedrez', t: nuevo ? 'Ajedrez en vivo' : 'Ajedrez', d: nuevo ? 'Reta a un amigo en tiempo real o aprende contra la máquina, con ayudas.' : 'Una partida contra la máquina o en vivo contra otra persona.', ic: '♞', c: '#e8c48a', et: nuevo ? 'Nuevo en Juegos' : '', nuevo }; })(),
     ]; };
   function abrirJuego(a) {
     metrica('feed_juego:' + a); irTab('p-juegos');
     cargarJuegos().then(() => setTimeout(() => { const jx = $('#jx'); if (!jx) return; const b = document.createElement('button'); b.hidden = true; b.dataset.a = a; jx.appendChild(b); b.click(); b.remove(); }, 80)).catch(() => {});
   }
   function bJuego() {
-    const L = JG(), pend = L.filter(j => !j.ok && !usados.has('jg:' + j.a)), j = pend[0] && Math.random() < 0.7 ? pend[0] : shuffle(L.filter(x => !usados.has('jg:' + x.a)))[0];
+    const L = JG(), pend = L.filter(j => !j.ok && !usados.has('jg:' + j.a)), nuevo = L.find(x => x.nuevo && !usados.has('jg:' + x.a));
+    const j = nuevo || (pend[0] && Math.random() < 0.7 ? pend[0] : shuffle(L.filter(x => !usados.has('jg:' + x.a)))[0]);
     if (!j) return null; usados.add('jg:' + j.a);
-    return { html: `<button class="fd-jg" data-fa="${act(() => abrirJuego(j.a))}" style="--c:${j.c}"><span class="fd-jg-ic" aria-hidden="true">${j.ic}</span><span class="fd-jg-t"><small>${j.ok ? 'Ya lo jugaste hoy ✓' : 'Juego del día'}</small><b>${esc(j.t)}</b><em>${esc(j.d)}</em></span><span class="fd-jg-b">${j.ok ? 'Ver' : 'Jugar'}</span></button>` };
+    return { html: `<button class="fd-jg" data-fa="${act(() => abrirJuego(j.a))}" style="--c:${j.c}"><span class="fd-jg-ic" aria-hidden="true">${j.ic}</span><span class="fd-jg-t"><small>${j.ok ? 'Ya lo jugaste hoy ✓' : j.et || (j.a === 'ajedrez' || j.a === 'c4' || j.a === 'bloques' ? 'Juego' : 'Juego del día')}</small><b>${esc(j.t)}</b><em>${esc(j.d)}</em></span><span class="fd-jg-b">${j.ok ? 'Ver' : 'Jugar'}</span></button>` };
   }
   function bEfe() {
     const E = (destacado && destacado.efes || []).filter(e => e.t && !usados.has('efe:' + e.t));

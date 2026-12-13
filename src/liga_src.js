@@ -515,10 +515,11 @@ function ligaInvitar(c) {
 // El enlace se lee una sola vez y se quita de la barra de direcciones, para que recargar no lo vuelva a abrir.
 (() => {
   const q = new URLSearchParams(location.search), lee = k => (q.get(k) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
-  const c = lee('reto'), du = lee('duelo');
-  if (!c && !du) return;
-  q.delete('reto'); q.delete('duelo'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  const c = lee('reto'), du = lee('duelo'), aj = lee('ajedrez');
+  if (!c && !du && !aj) return;
+  q.delete('reto'); q.delete('duelo'); q.delete('ajedrez'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   if (c) setTimeout(() => ligaAbrirReto(c), 350);
+  else if (aj) setTimeout(() => abrirAjedrez(() => ajDuelo('unir', aj), 'Ajedrez en vivo'), 350);
   else setTimeout(() => hojaJuego('Conecta 4 en vivo', 'c4', () => ligaDuelo('unir', du)), 350);
 })();
 

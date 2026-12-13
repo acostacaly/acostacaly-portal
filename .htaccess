@@ -18,6 +18,7 @@ ErrorDocument 404 /404.html
   RewriteRule ^noticias/?$ / [R=301,L]
 </IfModule>
 AddType application/manifest+json .webmanifest
+AddType application/wasm .wasm
 ServerSignature Off
 
 # Archivos internos que nunca deben verse desde afuera
@@ -28,7 +29,7 @@ RedirectMatch 404 /\.git
 </FilesMatch>
 
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/plain text/javascript application/javascript application/x-javascript application/json application/manifest+json image/svg+xml
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/javascript application/javascript application/x-javascript application/json application/manifest+json image/svg+xml application/wasm
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
