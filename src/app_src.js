@@ -1228,13 +1228,14 @@ function calcEvaluar(ex) {
 // Unidades por cada dólar, con las tasas que ya tiene la app (también sin señal, de lo guardado). El oro va en gramos.
 function tasasCalc() {
   if (!fx || !fx.cop) return null;
-  const r = { cop: fx.cop, usd: 1 }; if (fx.eur) r.eur = fx.eur; if (oroD && oroD.v > 0) r.oro = OZ_GR / oroD.v;
+  const r = { cop: fx.cop, usd: 1 }; if (fx.eur) r.eur = fx.eur;
+  const o = oroHoy(); if (o && o.gr > 0) r.oro = fx.cop / o.gr;   // gramos por dólar, con el mismo precio en pesos del gramo que muestra Finanzas
   return r;
 }
 const CALC_MON = { cop: ['COP', 'Pesos', '$'], usd: ['USD', 'Dólares', 'US$'], eur: ['EUR', 'Euros', '€'], oro: ['ORO', 'Gramos de oro', ''] };
 function calcMonto(k, v) {   // cifra con su símbolo: $ 12.500 · US$ 3,20 · € 2,75 · 1,250 g
   if (!isFinite(v)) return '—';
-  const a = Math.abs(v), n = k === 'oro' ? nf(v, a >= 100 ? 1 : a >= 1 ? 2 : 3) : a && a < 0.01 ? nfAuto(v) : nf(v, k === 'cop' && a >= 100 ? 0 : 2);
+  const a = Math.abs(v), n = a && a < (k === 'oro' ? 0.001 : 0.01) ? nfAuto(v) : k === 'oro' ? nf(v, a >= 100 ? 1 : a >= 1 ? 2 : 3) : nf(v, k === 'cop' && a >= 100 ? 0 : 2);
   return k === 'oro' ? n + ' g' : CALC_MON[k][2] + ' ' + n;
 }
 function calcBonito(ex) {    // 1234567.5×3 → 1.234.567,5 × 3
@@ -1259,7 +1260,6 @@ function abrirCalculadora() {
         <div class="calc-pt"><span class="calc-chip"></span><button class="calc-cop" type="button" data-copiar aria-label="Copiar resultado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button></div>
         <div class="calc-exp" aria-live="polite"></div>
         <div class="calc-res" data-copiar></div>
-        <div class="calc-pre"></div>
       </div>
       <div class="calc-eqs"></div>
       <div class="calc-t">${[['C', 'fn'], ['⌫', 'fn'], ['%', 'fn'], ['÷', 'op'], ['7'], ['8'], ['9'], ['×', 'op'], ['4'], ['5'], ['6'], ['-', 'op'], ['1'], ['2'], ['3'], ['+', 'op'], ['000', 'mil'], ['0'], [','], ['=', 'ig']]
@@ -1277,8 +1277,6 @@ function abrirCalculadora() {
       const txt = v === null && !fin ? '…' : !isFinite(b) ? 'No se puede dividir entre 0' : (mon === 'oro' ? '' : CALC_MON[mon][2] + ' ') + fmt(b) + (mon === 'oro' ? ' g' : ''), r = $c('.calc-res');
       r.textContent = txt; r.style.setProperty('--fs', txt.length > 19 ? '22px' : txt.length > 15 ? '27px' : txt.length > 11 ? '33px' : '42px');
       if (salto) { r.classList.remove('salta'); void r.offsetWidth; r.classList.add('salta'); salto = false; }
-      const pre = !fin && /[+\-×÷%]/.test(ex.slice(1)) && v !== null && isFinite(v) ? '= ' + fmt(v) : '';
-      $c('.calc-pre').textContent = pre;
       c.querySelectorAll('.calc-t .op').forEach(x => x.classList.toggle('on', ex.endsWith(x.dataset.k)));
       // Equivalencias en vivo: un toque lleva la cifra a esa moneda
       const eq = $c('.calc-eqs');
@@ -1537,7 +1535,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 83;
+const VER = 84;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
