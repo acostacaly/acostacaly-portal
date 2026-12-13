@@ -201,7 +201,7 @@ const tensoJ = (() => {
 .j-fin-c.jf{position:relative;margin:auto 0;flex-shrink:0;overflow:hidden;overflow:clip;padding-top:20px;border-color:color-mix(in srgb,var(--t) 40%,var(--line));box-shadow:0 24px 60px -24px color-mix(in srgb,var(--t) 55%,#000)}
 .j-fin-c.jf::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 55% at 50% 0,color-mix(in srgb,var(--t) 28%,transparent),transparent 70%)}
 .jf>*{position:relative}
-.jf>.acc2{position:sticky;bottom:0;z-index:3;margin:14px -20px -22px;padding:14px 20px 20px;background:linear-gradient(to bottom,transparent,var(--card) 38%)}
+.jf>.acc2{position:sticky;bottom:0;z-index:3;margin:14px -20px -22px;padding:14px 20px 20px;background:linear-gradient(to bottom,transparent,var(--card) 42%),linear-gradient(to bottom,transparent,var(--bg) 42%)}
 @media (max-height:780px){.jf .med-w{height:96px;margin-top:-18px}.jf .med-w .medalla{scale:.82}.jf-ic{width:64px;height:64px;font-size:34px}.jf .score{font-size:50px}.jf-ver{font-size:26px}.jf-rec,.jf-st,.jf-esc,.jf-xp,.jf-reto{margin-top:9px}.jf-st>div{padding:7px 4px 5px}}
 .jf .med-w{margin-top:-14px}
 .jf-ic{width:76px;height:76px;margin:0 auto 8px;border-radius:24px;display:grid;place-items:center;font-size:40px;background:color-mix(in srgb,var(--t) 24%,var(--card2));box-shadow:0 6px 0 color-mix(in srgb,var(--t) 42%,#000),0 16px 30px -12px var(--t);animation:jfIc .7s cubic-bezier(.34,1.56,.64,1) .1s backwards}
