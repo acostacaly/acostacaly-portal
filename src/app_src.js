@@ -1129,6 +1129,14 @@ $('#fMas').onclick = () => abrirTitulares('finanzas');
    FINANZAS: TRM, EURO, CONVERSOR, GRÁFICO
    ========================================================= */
 let trm = null, eurusd = null;   // trm: [{v,de,a}] desc ; eurusd: [{d,v}] asc
+let oroD = null;                  // oro (oro.php): {v: US$ por onza troy, t, d, ant: {d, v}, h: [[fecha, US$], ...] asc}
+const OZ_GR = 31.1034768;         // gramos en una onza troy
+function oroHoy() {               // onza en US$ y en pesos (con la TRM), gramo en pesos y variación frente al cierre anterior
+  if (!oroD || !oroD.v) return null;
+  const t = trmEn(oroD.d) || (trm && trm[0].v), ta = oroD.ant ? trmEn(oroD.ant.d) || t : null;
+  return { usd: oroD.v, p: oroD.ant ? (oroD.v / oroD.ant.v - 1) * 100 : null, cop: t ? oroD.v * t : null, gr: t ? oroD.v * t / OZ_GR : null,
+    pCop: t && ta && oroD.ant ? (oroD.v * t / (oroD.ant.v * ta) - 1) * 100 : null };
+}
 function trmEn(fecha) { if (!trm) return null; const r = trm.find(x => x.de <= fecha && x.a >= fecha) || trm.find(x => x.de <= fecha); return r ? r.v : null; }
 function euEn(fecha) { if (!eurusd) return null; let v = null; for (const p of eurusd) { if (p.d <= fecha) v = p.v; else break; } return v; }
 async function cargarFinanzas() {
@@ -1136,9 +1144,11 @@ async function cargarFinanzas() {
   const pT = datos('trm1a', `https://www.datos.gov.co/resource/32sa-8pi3.json?$select=valor,vigenciadesde,vigenciahasta&$where=vigenciadesde%3E%27${desde}%27&$order=vigenciadesde%20DESC&$limit=420`, 60,
     j => j.map(r => ({ v: +r.valor, de: r.vigenciadesde.slice(0, 10), a: r.vigenciahasta.slice(0, 10) })));
   const pE = datos('eurusd1a', `https://api.frankfurter.dev/v1/${desde}..?from=EUR&to=USD`, 360, j => Object.entries(j.rates).map(([d, r]) => ({ d, v: r.USD })).sort((a, b) => a.d < b.d ? -1 : 1));
-  const [rT, rE] = await Promise.allSettled([pT, pE]);
+  const pO = datos('oro1', 'oro.php', 10, j => { if (!j || !(j.v > 0) || !Array.isArray(j.h)) throw new Error('oro'); return { v: j.v, t: j.t, d: j.d, ant: j.ant, h: j.h }; });
+  const [rT, rE, rO] = await Promise.allSettled([pT, pE, pO]);
   if (rT.status === 'fulfilled') trm = rT.value;
   if (rE.status === 'fulfilled') eurusd = rE.value;
+  if (rO.status === 'fulfilled') oroD = rO.value;
   pintarFinanzas(); pintarCinta();
 }
 let fx = null; // tasas por USD: {usd, eur, cop}
@@ -1157,11 +1167,26 @@ function pintarFinanzas() {
   $('#tasas').innerHTML = `
     <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div><a class="verif" href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Verificar ↗</a><a class="verif" href="/dolar-hoy/" style="margin-left:10px">Ver más ›</a></div>
     <div class="tasa"><div class="k">Euro · con TRM</div><div class="v">${eurCop ? '$' + nf(eurCop) : '—'}</div><div class="d">${eurCop && eurCopAnt ? vDiv(pct(eurCop, eurCopAnt), true) : ''}</div></div>
-    <div class="tasa"><div class="k">Euro / dólar</div><div class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</div><div class="d">${euHoy && euAnt ? vDiv(pct(euHoy.v, euAnt.v)) : ''}</div></div>`;
+    <div class="tasa"><div class="k">Euro / dólar</div><div class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</div><div class="d">${euHoy && euAnt ? vDiv(pct(euHoy.v, euAnt.v)) : ''}</div></div>
+    ${tasaOro()}`;
   $('#convNota').textContent = `TRM oficial: 1 USD = $${nf(act.v)}${eurCop ? ` · 1 EUR = $${nf(eurCop)}` : ''} COP. Escribe en cualquier moneda.`;
   { const v0 = store.get('convV', 1); if (v0 === null) $$('#conv .fm input').forEach(i => { i.value = ''; i.placeholder = '0'; }); else convDesde(store.get('convM', 'usd'), v0, true); }
   pintarGrafico();
 }
+// Fila del oro bajo las tasas: onza en dólares y en pesos, gramo en pesos. Toca para ver su gráfica.
+function tasaOro() {
+  const o = oroHoy(); if (!o) return '';
+  const vD = p => p == null ? '' : `<span class="${p > 0.005 ? 'pos' : p < -0.005 ? 'neg' : 'muted'}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`;
+  const hora = oroD.t ? new Date(oroD.t) : null, cuando = hora && Date.now() - hora < 20 * 36e5 ? `a las ${hora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}` : 'último cierre';
+  return `<button class="tasa oro" type="button" data-oro="1">
+    <span class="oro-c"><span class="k">Oro · onza troy</span><span class="v">US$${nf(o.usd)}</span><span class="d">${vD(o.p)} <span class="faint">${esc(cuando)}</span></span></span>
+    <span class="oro-c"><span class="k">En pesos (TRM)</span><span class="v">${o.cop ? '$' + nf(o.cop, 0) : '—'}</span><span class="d">${o.gr ? `gramo $${nf(o.gr, 0)}` : ''}</span></span></button>`;
+}
+$('#tasas').addEventListener('click', e => {
+  if (!e.target.closest('[data-oro]')) return;
+  gPar = 'oro'; $$('#gPar button').forEach(x => x.classList.toggle('on', x.dataset.p === 'oro')); pintarGrafico();
+  const g = $('#gSvg'); if (g) g.closest('.cardx, section, div').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 // --- Calculadora básica con conversión a las monedas del conversor (USD, EUR, COP) ---
 function calcEvaluar(ex) {
   // Analizador propio (sin eval): números, + − × ÷ y paréntesis implícitos por precedencia; % = dividir entre 100
@@ -1249,6 +1274,7 @@ let gPar = 'usd', gRango = 30;
 function serieGraf() {
   if (gPar === 'usd') return trm ? trm.slice().reverse().map(r => ({ d: r.de, v: r.v })) : [];
   if (gPar === 'eurusd') return eurusd || [];
+  if (gPar === 'oro') return oroD ? oroD.h.map(([d, v]) => ({ d, v })) : [];
   if (!eurusd || !trm) return [];
   return eurusd.map(p => { const t = trmEn(p.d); return t ? { d: p.d, v: t * p.v } : null; }).filter(Boolean);
 }
@@ -1260,7 +1286,7 @@ function pintarGrafico() {
   const W = 600, H = 200, vs = s.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), rg = (mx - mn) || 1;
   const X = i => i / (s.length - 1) * W, Y = v => H - 8 - (v - mn) / rg * (H - 20);
   const line = s.map((p, i) => `${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
-  const dec = gPar === 'eurusd' ? 4 : 2, pre = gPar === 'eurusd' ? '' : '$';
+  const dec = gPar === 'eurusd' ? 4 : 2, pre = gPar === 'eurusd' ? '' : gPar === 'oro' ? 'US$' : '$';
   const ch = (vs[vs.length - 1] / vs[0] - 1) * 100;
   const fd = d => { const [y, m, dd] = d.split('-'); return `${+dd} ${MES_C[m - 1]}${gRango > 200 ? ' ' + y.slice(2) : ''}`; };
   const info = (i, fijo) => { const p = s[i]; $('#gInfo').innerHTML = `<span class="v">${pre}${nf(p.v, dec)}</span>${fijo ? `<span class="c ${ch >= 0 ? 'pos' : 'neg'}">${ch >= 0 ? '+' : '−'}${nf(Math.abs(ch))} % en el periodo</span>` : ''}<span class="f">${fijo ? 'último · ' : ''}${fd(p.d)}</span>`; };
@@ -1297,6 +1323,7 @@ function pintarCinta() {
       it.push(`Dólar TRM <b>$${nf(a.v)}</b>${b ? ` <span class="${p > 0 ? 'up' : 'dn'}">${p > 0 ? '▲' : '▼'} ${nf(Math.abs(p))} %</span>` : ''}`);
       const eu = eurusd ? eurusd[eurusd.length - 1].v : null; if (eu) it.push(`Euro <b>$${nf(a.v * eu)}</b>`);
     }
+    { const o = oroHoy(); if (o) it.push(`Oro <b>US$${nf(o.usd)}</b> la onza${o.p != null ? ` <span class="${o.p > 0 ? 'up' : 'dn'}">${o.p > 0 ? '▲' : '▼'} ${nf(Math.abs(o.p))} %</span>` : ''}`); }
     if (climaUlt && ciudad) it.push(`${esc(ciudad.nombre)} <b>${climaUlt.t}°</b> ${climaUlt.desc.toLowerCase()}`);
     const hoy = hoy0(), f = proximosFestivos(hoy, 1)[0], fa = diaN(f.d) - diaN(hoy);
     it.push(`Próximo festivo: <b>${esc(f.n)}</b> · ${fCorta(f.d)} (${enDias(fa)})`);
@@ -1418,7 +1445,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 73;
+const VER = 74;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2952,6 +2979,18 @@ const feedPortada = (() => {
       <svg class="fd-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fdG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--a3)" stop-opacity=".35"/><stop offset="1" stop-color="var(--a3)" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#fdG)"/><path d="${d}" fill="none" stroke="var(--a3)" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
       <span class="fd-pie">Últimos ${v.length} días · Convierte dólares, euros y pesos <i>›</i></span></button>` };
   }
+  function bOro() {   // oro: onza en dólares y en pesos, gramo en pesos, gráfica de 30 días de mercado
+    const o = oroHoy(); if (!o || oroD.h.length < 3) return null;
+    const v = oroD.h.slice(-30).map(x => x[1]), mn = Math.min(...v), mx = Math.max(...v), W = 300, H = 64;
+    const pts = v.map((y, i) => [i / (v.length - 1) * W, H - 6 - (mx === mn ? .5 : (y - mn) / (mx - mn)) * (H - 12)]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const sube = o.p > 0.005, baja = o.p < -0.005;
+    return { html: `<button class="cardx fd-dol fd-oro" data-fa="${act(() => { irSeccion('p-finanzas')(); setTimeout(() => { const b = $('#gPar [data-p="oro"]'); if (b) b.click(); }, 60); })}">
+      <span class="fd-dl"><small>Oro hoy · onza troy</small><b class="mono">US$${nf(o.usd)}</b>${o.p != null ? `<em class="${sube ? 'pos' : baja ? 'neg' : 'muted'}">${sube ? '▲' : baja ? '▼' : '='} ${nf(Math.abs(o.p))} % frente al cierre anterior</em>` : ''}
+      ${o.cop ? `<span class="fd-oro-p">≈ $${nf(o.cop, 0)} la onza · <b>$${nf(o.gr, 0)}</b> el gramo</span>` : ''}</span>
+      <svg class="fd-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fdO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a526" stop-opacity=".35"/><stop offset="1" stop-color="#e0a526" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#fdO)"/><path d="${d}" fill="none" stroke="#e0a526" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
+      <span class="fd-pie">Últimos ${v.length} días de mercado · Pesos con la TRM oficial <i>›</i></span></button>` };
+  }
   function bFutbol() {
     if (!depDatos) return null;
     const ahora = Date.now(), prio = id => { const c = COMPS.find(x => x.id === id) || {}; return id === 'seleccion' ? 0 : c.g === 'Colombia' ? 1 : c.chip ? 2 : 3; };
@@ -3114,7 +3153,7 @@ const feedPortada = (() => {
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast],
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
     x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
   };
