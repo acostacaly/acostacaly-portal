@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 56;
+const VER = 57;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2468,6 +2468,7 @@ function pintarSocial() {
     ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
     ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
     <div id="sNf" class="nf-b"></div>
+    <div id="sPod" class="nf-b"></div>
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
     ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
   el.onclick = e => {
@@ -2476,9 +2477,10 @@ function pintarSocial() {
     const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_playlist'); const p = (S.playlists || []).find(x => x.id === pl.dataset.pl);
       abrirHoja(p ? p.t : 'Playlist', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
     if (clicNetflix(e, S)) return;
+    if (clicPodcast(e, S)) return;
     const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
-  pintarNetflix(S);
+  pintarNetflix(S); pintarPodcasts(S);
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
 }
 setInterval(cargarSocial, 20 * 60e3);
@@ -2574,6 +2576,62 @@ function clicNetflix(e, S) {
   return false;
 }
 
+/* ---------- Podcasts: lo que se escucha en Colombia, por categoría ----------
+   social.php manda un "pool" de programas y varias listas: lo más escuchado y en tendencia (Spotify Colombia)
+   y una por categoría (entrevistas, finanzas, comedia, deportes…), que mezcla Spotify con el ranking de Apple Podcasts.
+   Las dos primeras van en orden y numeradas; las demás se mezclan en cada visita y "Ver otros" trae otra tanda.
+   La ficha deja escuchar ahí mismo (reproductor de Spotify) o abrir el programa en Spotify, Apple Podcasts o YouTube. */
+const POD_MOS = 12, POD_C = '#a855f7';
+let podLista = 'top';
+const podOrden = {};
+function podDatos(S) { const p = S && S.pod; return p && p.pool && (p.listas || []).length ? p : null; }
+const podRank = id => id === 'top' || id === 'tend';
+function podClaves(p, id) {
+  if (podOrden[id] && podOrden[id].every(k => p.pool[k])) return podOrden[id];
+  const l = p.listas.find(x => x.id === id); if (!l) return [];
+  return (podOrden[id] = podRank(id) ? l.k.slice(0, 20) : shuffle(l.k).slice(0, 20));
+}
+function podOtros(p) {   // otra tanda: lo que no se acaba de mostrar va primero
+  const l = p.listas.find(x => x.id === podLista); if (!l) return;
+  const ahora = new Set(podClaves(p, podLista).slice(0, POD_MOS));
+  podOrden[podLista] = shuffle(l.k.filter(k => !ahora.has(k))).concat(shuffle([...ahora])).slice(0, 20);
+}
+const podCat = (p, n) => { const c = (n.c || [])[0], l = c && p.listas.find(x => x.id === c); return l ? l.n : 'Podcast'; };
+const podMv = n => n.mv === 'UP' ? '<span class="pod-mv up" title="Sube en el ranking">▲</span>' : n.mv === 'NEW' ? '<span class="pod-mv">Nuevo</span>' : '';
+const podTarjeta = (p, k, i, num) => { const n = p.pool[k];
+  return `<span class="spod-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}>${num ? `<i>${i + 1}</i>${podMv(n)}` : ''}${n.img ? '' : `<em>${esc(recorta(n.t, 40))}</em>`}</span><b>${esc(n.t)}</b><small>${esc(n.a || podCat(p, n))}</small>`; };
+function pintarPodcasts(S) {
+  const el = $('#sPod'); if (!el) return;
+  const p = podDatos(S); if (!p) { el.innerHTML = ''; return; }
+  if (!p.listas.some(l => l.id === podLista)) podLista = p.listas[0].id;
+  const act = p.listas.find(l => l.id === podLista), ks = podClaves(p, podLista), num = podRank(podLista);
+  const x0 = (el.querySelector('.pod-chips') || {}).scrollLeft || 0;
+  el.innerHTML = `<div class="so-h"><h3>Podcasts</h3><span>${esc(cap(act.d || act.n))}</span></div>
+    ${p.listas.length > 1 ? `<div class="cats pod-chips">${p.listas.map(c => `<button data-podl="${esc(c.id)}"${c.id === podLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>` : ''}
+    <div class="so-car so-pod">${ks.slice(0, POD_MOS).map((k, i) => `<button class="spod" data-podk="${esc(k)}">${podTarjeta(p, k, i, num)}</button>`).join('')}</div>
+    ${!num && act.k.length > POD_MOS ? '<div class="nf-acc"><button class="btn" data-podotros>Ver otros ↻</button></div>' : ''}
+    <p class="so-atr">Según los rankings públicos de Spotify y Apple Podcasts en Colombia. Se actualiza varias veces al día.</p>`;
+  const ch = el.querySelector('.pod-chips'); if (ch && x0) ch.scrollLeft = x0;
+  const car = el.querySelector('.so-car'); if (car) marcarDesliza(car);
+}
+function podFicha(c, s, n, p) {
+  const h2 = s && s.querySelector('.hoja-top h2'); if (h2) h2.textContent = n.t;
+  const q = encodeURIComponent(n.t);
+  const sp = n.sp ? `https://open.spotify.com/show/${encodeURIComponent(n.sp)}` : `https://open.spotify.com/search/${q}/podcasts`;
+  c.innerHTML = `<div class="nf-f">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<div><span class="cat" style="--c:${POD_C}">${esc(p ? podCat(p, n) : 'Podcast')}</span><h3>${esc(n.t)}</h3>${n.a ? `<small>${esc(n.a)}</small>` : ''}</div></div>${n.d ? `<p>${esc(n.d)}</p>` : ''}
+    ${n.sp ? `<iframe class="sp-emb pod-emb" src="https://open.spotify.com/embed/show/${encodeURIComponent(n.sp)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>` : ''}
+    <div class="pie"><a class="btn pri" href="${esc(sp)}" target="_blank" rel="noopener">${n.sp ? 'Abrir en Spotify' : 'Buscar en Spotify'} ↗</a>${n.ap ? `<a class="btn" href="https://podcasts.apple.com/co/podcast/id${encodeURIComponent(n.ap)}" target="_blank" rel="noopener">Apple Podcasts ↗</a>` : ''}<a class="btn" href="https://www.youtube.com/results?search_query=${encodeURIComponent(n.t + ' podcast')}" target="_blank" rel="noopener">Buscar en YouTube ↗</a></div>`;
+}
+function abrirPodcast(p, k, ev) { const n = p.pool[k]; if (!n) return; metrica(ev || 'social_podcast'); abrirHoja(n.t, (c, s) => podFicha(c, s, n, p)); }
+function clicPodcast(e, S) {
+  const p = podDatos(S); if (!p || !e.target.closest('#sPod')) return false;
+  const ch = e.target.closest('[data-podl]');
+  if (ch) { if (ch.dataset.podl !== podLista) { podLista = ch.dataset.podl; metrica('pod_lista:' + podLista); pintarPodcasts(S); const car = $('#sPod .so-car'); if (car) car.scrollLeft = 0; } return true; }
+  if (e.target.closest('[data-podotros]')) { metrica('pod_otros'); podOtros(p); pintarPodcasts(S); const car = $('#sPod .so-car'); if (car && car.scrollTo) car.scrollTo({ left: 0, behavior: 'smooth' }); return true; }
+  const b = e.target.closest('[data-podk]'); if (b) { abrirPodcast(p, b.dataset.podk); return true; }
+  return false;
+}
+
 
 /* ---------- Versículo del día (Reina-Valera 1960; se lee completo en YouVersion) ---------- */
 let versiculo = null;
@@ -2648,7 +2706,7 @@ $$('.cats').forEach(marcarDesliza);
 /* =========================================================
    v32 · PORTADA: RECORRIDO "PARA TI"
    Lo fijo llega hasta Tendencias. De ahí hacia abajo va un feed que mezcla al azar bloques de todas las
-   secciones (noticias por tema, dólar, fútbol, Netflix, juegos, un día como hoy, virales, música, dato curioso…)
+   secciones (noticias por tema, dólar, fútbol, Netflix, podcasts, juegos, un día como hoy, virales, música, dato curioso…)
    y sigue cargando al bajar, como una red social. Nunca pone dos bloques iguales seguidos y cada visita sale
    distinta. Todo sale de datos que la app ya guarda en el teléfono, así que también funciona sin señal.
    ========================================================= */
@@ -2657,10 +2715,10 @@ const feedPortada = (() => {
   const lista = raiz.querySelector('.fd-lista'), cola = raiz.querySelector('.fd-fin');
   const MAX = 80, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let hist, usados, cur, acc, unicos, terminado, ocio;
-  // Viernes, sábado, domingo y festivos (hora de Colombia): el scroll trae más series, música y videos.
+  // Viernes, sábado, domingo y festivos (hora de Colombia): el scroll trae más series, música, podcasts y videos.
   function modoOcio() { const d = hoyCO(), w = d.getDay(); let f = ''; try { f = festivoDe(d) || ''; } catch {} if (f) return { k: 'festivo', n: f }; if (w === 5 || w === 6 || w === 0) return { k: 'finde', n: ['domingo', '', '', '', '', 'viernes', 'sábado'][w] }; return null; }
-  function empezar() { hist = []; usados = new Set(); cur = { nf: 0, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0, mus: 0, yt: 0 }; acc = []; unicos = new Set(); terminado = false; ocio = modoOcio();
-    const sm = raiz.querySelector('.fd-sep small'); if (sm) sm.textContent = !ocio ? 'se mezcla distinto cada vez que entras' : ocio.k === 'festivo' ? 'hoy es festivo: más series, música y videos' : `es ${ocio.n}: más series, música y videos`;
+  function empezar() { hist = []; usados = new Set(); cur = { nf: 0, pod: 0, podL: null, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0, mus: 0, yt: 0 }; acc = []; unicos = new Set(); terminado = false; ocio = modoOcio();
+    const sm = raiz.querySelector('.fd-sep small'); if (sm) sm.textContent = !ocio ? 'se mezcla distinto cada vez que entras' : ocio.k === 'festivo' ? 'hoy es festivo: más series, música, podcasts y videos' : `es ${ocio.n}: más series, música, podcasts y videos`;
     raiz.classList.toggle('fd-ocio', !!ocio); }
   empezar();
   const act = fn => { acc.push(fn); return acc.length - 1; };
@@ -2744,6 +2802,23 @@ const feedPortada = (() => {
     const n = nf.pool[k], a = act(() => { metrica('feed_netflix'); abrirHoja(n.t, (c, s) => nfFicha(c, s, n, () => nfAlAzar(nf))); });
     return { html: `${cab('Para ver hoy', btnVer('Más en Social', irSeccion('p-social')), '#e50914')}
       <button class="fd-nf" data-fa="${a}" style="${fondo(n.bg, '#e50914')}"><span><em>Netflix · ${esc(n.tipo)}</em><b>${esc(n.t)}</b><small>${esc([nfMeta(n), nfNota(n)].filter(Boolean).join(' · '))}</small>${n.sin ? `<i>${esc(recorta(n.sin, 130))}</i>` : ''}</span></button>` };
+  }
+  function bPodcast() {   // una categoría distinta cada vez: primero lo más escuchado, luego las categorías mezcladas
+    const p = podDatos(social); if (!p) return null;
+    const ids = p.listas.map(l => l.id);
+    const orden = cur.podL || (cur.podL = ids.filter(id => id === 'top').concat(shuffle(ids.filter(id => !podRank(id))), ids.filter(id => id === 'tend')));
+    for (let v = 0; v < orden.length; v++) {
+      const id = orden[cur.pod++ % orden.length], l = p.listas.find(x => x.id === id); if (!l) continue;
+      const ks = (podRank(id) ? l.k : shuffle(l.k)).filter(k => p.pool[k] && p.pool[k].img && !usados.has('pod:' + k)).slice(0, 6);
+      if (ks.length < 4) continue;
+      ks.forEach(k => usados.add('pod:' + k));
+      const a = act((b, i) => abrirPodcast(p, ks[i], 'feed_podcast'));
+      const ver = btnVer('Más podcasts', () => { metrica('feed_ir:podcasts'); podLista = id; irTab('p-social');
+        setTimeout(() => { pintarPodcasts(social); const e = $('#sPod'); if (e) e.scrollIntoView({ block: 'start', behavior: quieto ? 'auto' : 'smooth' }); }, 150); });
+      const tit = id === 'top' ? 'Podcasts más escuchados' : id === 'tend' ? 'Podcasts en tendencia' : 'Podcasts · ' + esc(l.n);
+      return { html: `${cab(tit, ver, POD_C)}<div class="so-car fd-car">${ks.map((k, i) => `<button class="spod fd-pod" data-fa="${a}" data-i="${i}">${podTarjeta(p, k, l.k.indexOf(k), podRank(id))}</button>`).join('')}</div>` };
+    }
+    return null;
   }
   const JG = () => { const n = nJuego(), f = ymd(hoy0()), h = k => (store.get(k, {})[f] || {}).ok;
     return [
@@ -2854,12 +2929,12 @@ const feedPortada = (() => {
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix],
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
     x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
   };
   // modo ocio: [multiplicador o peso nuevo, separación mínima, ¿puede repetirse?]
-  const OCIO = { netflix: [3, 3, 1], musica: [4, 4, 1], youtube: [4, 4, 1], playlist: [0, 5, 1], virales: [1.5, 5, 1] };
+  const OCIO = { netflix: [3, 3, 1], podcast: [2.5, 4, 1], musica: [4, 4, 1], youtube: [4, 4, 1], playlist: [0, 5, 1], virales: [1.5, 5, 1] };
   function siguiente() {
     const n = hist.length, prev = n ? hist[n - 1].t : '', prev2 = n > 1 ? hist[n - 2].t : '';
     const fuera = new Set();

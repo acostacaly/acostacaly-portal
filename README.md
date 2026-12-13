@@ -70,3 +70,12 @@ En la app, "Para hoy" arma cada día una selección nueva con una tarjeta grande
 
 ## País en las noticias internacionales
 En las tarjetas (portada, Noticias, titulares y lector) las notas internacionales cuyo título no dice de dónde son muestran el país con su bandera (en Windows, solo el nombre). Lo deduce `paisDe()` en `src/app_src.js` con el título, el resumen, la sección del enlace (Infobae, El País, El Mundo, Europa Press) y el encabezado de agencia "Ciudad (País), 12 dic (EFE)". Para no equivocarse no pone nada si la nota tiene que ver con Colombia, si el título ya nombra ese país, si dos países pesan parecido o si es de deportes. Los términos están en `PAIS_LISTA`.
+
+## Podcasts (sección Social y scroll del inicio)
+`social.php` arma la lista de podcasts que se escuchan en Colombia, con fuentes públicas y gratis (sin cuenta ni clave):
+- Spotify (`podcastcharts.byspotify.com`): lo más escuchado y lo que va en tendencia en Colombia.
+- Apple Podcasts: el ranking general de Colombia y el de cada género (entrevistas, finanzas y negocios, comedia, deportes, bienestar, historias reales, noticias y fe).
+
+Lo de Spotify que Apple no ubica en una categoría se busca en el buscador público de Apple (máximo 20 consultas por vuelta; cada programa se guarda 30 días en `cache/podgen.json`). Todo va en un solo `pool` (`pod` en la respuesta) y se renueva cada 6 horas en `cache/podcasts1.json` (45 minutos si quedaron programas por ubicar); si las fuentes fallan, queda la copia anterior. Así, los visitantes nunca consultan las fuentes: todos leen la misma copia del servidor.
+
+En la app, "Lo más escuchado" y "En tendencia" van en orden y numerados; las categorías se mezclan en cada visita y "Ver otros" trae otra tanda. La ficha trae el reproductor de Spotify y enlaces a Spotify, Apple Podcasts y YouTube. En el scroll del inicio sale un bloque de podcasts con una categoría distinta cada vez (más seguido el fin de semana y los festivos).
