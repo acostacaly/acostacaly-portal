@@ -529,6 +529,7 @@ function pintarJuegos() {
     </div>`;
   el.onclick = e => {
     if (e.target.closest('[data-lg-ap]')) { ligaApodo().then(y => { if (y) pintarJuegos(); }); return; }
+    if (e.target.closest('[data-lg-rk]')) { ligaRanking(); return; }
     const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);

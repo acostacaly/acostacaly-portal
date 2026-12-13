@@ -1,6 +1,6 @@
 
 /* =========================================================
-   LIGA (v42): apodo, reto por enlace, rival del reto y ranking del día.
+   LIGA (v42+): apodo, reto por enlace, rival del reto y ranking del día.
    Habla con /liga.php. Sin registro: solo un apodo y, si la persona quiere, su ciudad.
    ========================================================= */
 const LIGA_URL = '/liga.php';
@@ -191,7 +191,9 @@ function ligaFin(card, o) {
     if (lg.m === 'dia') { const r = rs[0];
       h += `<div class="lg-pos"><span>🏆</span><div><b>Puesto ${r.pos} de ${r.total}</b> hoy en Colombia${r.posC ? `<br><small>${r.posC} de ${r.totalC} en ${esc(yo.ciudad)}</small>` : ''}${lg.j === 'bloques' && !r.nuevo && !r.mejoro ? '<br><small>En el ranking queda tu mejor partida de hoy.</small>' : ''}</div></div>`; }
     if (lg.r) h += ligaTablaReto(rs[rs.length - 1], yo);
+    if (lg.m === 'dia') h += `<button class="btn lg-verrk" data-rk>🏆 Ver el ranking de hoy</button>`;
     box.innerHTML = h + retar; conectar();
+    const rk = box.querySelector('[data-rk]'); if (rk) rk.onclick = () => ligaRanking(lg.j);
     if (lg.r) { const t = box.querySelector('.lg-tab .yo'); if (t) brinco(t, 1.06, 320); }
   }).catch(e => { if (box.isConnected) { box.innerHTML = `<p class="faint">No entró a la liga: ${esc(e.message)}</p>`; if (lg.tk) { box.innerHTML += retar; conectar(); } } });
 }
@@ -209,8 +211,79 @@ function ligaTablaReto(R, yo) {
 /* ---------- En la portada de juegos: tu apodo y cómo retar ---------- */
 function ligaPortada() {
   const y = ligaYo();
+  setTimeout(ligaPortadaCuenta, 0);
   return `<div class="cardx lg-port"><div class="lg-port-t"><span>⚔️</span><div><b>${y ? esc(y.apodo) : 'Juega contra tus amigos'}</b><small>${y ? (y.ciudad ? esc(y.ciudad) + ' · ' : '') + 'al terminar una partida, toca «Retar a un amigo»' : 'Elige un apodo, entra al ranking de hoy y reta a quien quieras por WhatsApp'}</small></div>
-    <button class="btn${y ? '' : ' pri'}" data-lg-ap>${y ? 'Cambiar' : 'Elegir apodo'}</button></div></div>`;
+    <button class="btn${y ? '' : ' pri'}" data-lg-ap>${y ? 'Cambiar' : 'Elegir apodo'}</button></div>
+    <button class="lg-port-rk" data-lg-rk><span>🏆</span><div><b>Ranking de hoy</b><small class="lg-port-n">Colombia${y && y.ciudad ? ' y ' + esc(y.ciudad) : ''}, juego por juego</small></div><i aria-hidden="true">›</i></button></div>`;
+}
+// Cuántas personas jugaron hoy (se pinta después, sin frenar la portada).
+let LG_RES = null;
+async function ligaPortadaCuenta() {
+  const el = document.querySelector('.lg-port-n'); if (!el) return;
+  try {
+    if (!LG_RES || Date.now() - LG_RES.t > 60000) LG_RES = { t: Date.now(), r: await ligaApi('resumen') };
+    const n = Object.values(LG_RES.r.jugaron || {}).reduce((a, b) => a + b, 0);
+    if (n && el.isConnected) el.textContent = `${plural(n, 'partida')} del día en Colombia hasta ahora`;
+  } catch {}
+}
+
+/* ---------- Ranking del día: por juego, en Colombia o en la ciudad de la persona ---------- */
+const LG_RK = ['sudoku', 'palabra', 'acueducto', 'fruteria', 'bloques'];
+function ligaMed(m) {
+  if (!m) return '';
+  return ['oro', 'plata', 'bronce'].filter(k => m[k]).map(k => `<i class="lg-md" title="${m[k]} ${k}">${{ oro: '🥇', plata: '🥈', bronce: '🥉' }[k]}${m[k] > 1 ? m[k] : ''}</i>`).join('');
+}
+function ligaJugarDia(j) {
+  const n = nJuego();
+  if (j === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
+  else if (j === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
+  else if (j === 'palabra') hojaJuego(`Palabra del día #${n}`, 'palabra', () => jPalabra(true));
+  else if (j === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
+  else if (j === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
+}
+function ligaRanking(j, ciudad) {
+  j = LG_RK.includes(j) ? j : store.get('ligaRkJ', 'sudoku');
+  const y = ligaYo(); ciudad = ciudad && y && y.ciudad ? y.ciudad : '';
+  const ov = document.createElement('div'); ov.className = 'lg-modal';
+  ov.innerHTML = `<div class="lg-modal-c lg-rk" role="dialog" aria-label="Ranking de hoy"><div class="lg-rk-h"><h3>🏆 Ranking de hoy</h3><button class="lg-x" data-no aria-label="Cerrar">✕</button></div>
+    <div class="lg-chips" data-js>${LG_RK.map(k => `<button data-j="${k}">${JEMO[k]} ${JNOM[k]}</button>`).join('')}</div>
+    <div class="lg-seg" data-al><button data-c="">Colombia</button><button data-c="1">${y && y.ciudad ? esc(y.ciudad) : 'Mi ciudad'}</button></div>
+    <div class="lg-rk-b"></div></div>`;
+  document.body.appendChild(ov);
+  const cuerpo = ov.querySelector('.lg-rk-b');
+  const cerrar = () => ov.remove();
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-no]')) cerrar(); });
+  let pide = 0;
+  const pinta = async () => {
+    ov.querySelectorAll('[data-js] button').forEach(b => b.classList.toggle('on', b.dataset.j === j));
+    const enCiudad = !!ciudad || ov.dataset.quiere === '1'; ov.querySelectorAll('[data-al] button').forEach(b => b.classList.toggle('on', !!b.dataset.c === enCiudad));
+    const yo = ligaYo();
+    if (ciudad === '' && ov.dataset.quiere === '1' && !(yo && yo.ciudad)) {
+      cuerpo.innerHTML = `<p class="lg-vacio">Elige tu ciudad para ver cómo vas frente a tus vecinos.</p><button class="btn pri" data-ci>Elegir mi ciudad</button>`;
+      cuerpo.querySelector('[data-ci]').onclick = async () => { const n = await ligaApodo('Elige tu ciudad para ver el ranking de tu ciudad.'); if (n && n.ciudad) { ov.dataset.quiere = ''; ciudad = n.ciudad; ov.querySelector('[data-al] [data-c="1"]').textContent = n.ciudad; pinta(); } };
+      return;
+    }
+    const k = ++pide; cuerpo.innerHTML = '<p class="faint lg-carga">Cargando…</p>';
+    let R; try { R = await ligaApi('ranking', { j, ciudad }); } catch (e) { if (k === pide) cuerpo.innerHTML = `<p class="lg-vacio">${esc(e.message)}</p>`; return; }
+    if (k !== pide || !ov.isConnected) return;
+    const lugar = ciudad ? `en ${esc(ciudad)}` : 'en Colombia';
+    const jugar = `<button class="btn pri" data-jugar>${JEMO[j]} Jugar ${JNOM[j]} de hoy</button>`;
+    if (!R.total) { cuerpo.innerHTML = `<p class="lg-vacio">Nadie ha jugado ${JNOM[j]} hoy ${lugar}. Puedes estrenar el ranking.</p>${jugar}`; }
+    else {
+      const top = R.top || [], miJ = yo && yo.id, i = top.findIndex(f => f.jid === miJ);
+      const fila = (f, n) => `<li class="${f.jid === miJ ? 'yo' : ''}${n <= 3 ? ' p' + n : ''}"><span>${n <= 3 ? ['🥇', '🥈', '🥉'][n - 1] : n}</span><b>${esc(f.apodo)}${ligaMed(f.med)}${!ciudad && f.ciudad ? `<small>${esc(f.ciudad)}</small>` : ''}</b><em>${ligaRes(j, f.info, f.valor)}</em></li>`;
+      let h = `<p class="lg-rk-t">${plural(R.total, 'persona')} ${R.total === 1 ? 'jugó' : 'jugaron'} hoy ${lugar}</p><ol class="lg-tab lg-rk-l">${top.map((f, n) => fila(f, n + 1)).join('')}`;
+      if (R.yo && i < 0) h += `<li class="lg-sep">…</li>` + fila({ jid: miJ, apodo: yo.apodo, ciudad: yo.ciudad, info: R.yo.info, valor: R.yo.valor }, R.yo.pos);
+      h += '</ol>';
+      if (R.yo) h += `<p class="lg-rk-yo">Vas de <b>${R.yo.pos}</b> de ${R.total} ${lugar}.</p>`;
+      else h += `<p class="lg-rk-yo">${yo ? 'Todavía no has jugado este hoy.' : 'Juega con un apodo para aparecer aquí.'}</p>${jugar}`;
+      cuerpo.innerHTML = h;
+    }
+    const b = cuerpo.querySelector('[data-jugar]'); if (b) b.onclick = () => { cerrar(); ligaJugarDia(j); };
+  };
+  ov.querySelector('[data-js]').onclick = e => { const b = e.target.closest('[data-j]'); if (!b) return; j = b.dataset.j; store.set('ligaRkJ', j); pinta(); };
+  ov.querySelector('[data-al]').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const yo = ligaYo(); if (b.dataset.c && !(yo && yo.ciudad)) { ciudad = ''; ov.dataset.quiere = '1'; } else { ov.dataset.quiere = ''; ciudad = b.dataset.c && yo ? yo.ciudad : ''; } pinta(); };
+  metrica('liga:ranking'); pinta();
 }
 
 /* ---------- Abrir un reto que llegó por enlace (/juegos/?reto=CODIGO) ---------- */
@@ -270,4 +343,21 @@ async function ligaAbrirReto(c) {
 .lg-modal-c input,.lg-modal-c select{font:inherit;font-size:16px;font-weight:400;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit;width:100%;box-sizing:border-box}
 .lg-err{color:#ff4d6d}.lg-priv{color:var(--faint,var(--muted));font-size:12px!important}
 .lg-modal-c .acc2{display:flex;gap:8px;flex-wrap:wrap}.lg-modal-c .acc2 .btn{flex:1}
+.lg-port-rk{all:unset;cursor:pointer;box-sizing:border-box;width:100%;margin-top:10px;padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,var(--card2,transparent));display:flex;gap:10px;align-items:center}
+.lg-port-rk>span{font-size:22px}.lg-port-rk>div{flex:1;min-width:0;display:grid;gap:1px}.lg-port-rk small{color:var(--muted);font-size:12.5px}.lg-port-rk>i{font-style:normal;font-size:22px;color:var(--muted)}
+.lg-port-rk:focus-visible{outline:2px solid var(--accent)}
+.lg-rk{max-width:440px;gap:10px;padding:18px 16px}.lg-rk-h{display:flex;align-items:center;justify-content:space-between}
+.lg-x{all:unset;cursor:pointer;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--card2,var(--bg));color:var(--muted)}
+.lg-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}.lg-chips::-webkit-scrollbar{display:none}
+.lg-chips button,.lg-seg button{all:unset;cursor:pointer;white-space:nowrap;font-size:13px;font-weight:600;padding:7px 11px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.lg-chips button.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.lg-seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;border-radius:12px;background:var(--card2,var(--bg))}
+.lg-seg button{border:0;border-radius:9px;text-align:center;overflow:hidden;text-overflow:ellipsis}.lg-seg button.on{background:var(--card);color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.lg-rk-b{display:grid;gap:10px;min-height:120px;align-content:start}.lg-rk-t{color:var(--muted);font-size:12.5px!important}
+.lg-rk-l li{grid-template-columns:28px 1fr auto}.lg-rk-l li b{display:flex;align-items:baseline;gap:6px;min-width:0}.lg-rk-l li b small{font-weight:400;color:var(--faint,var(--muted));font-size:11.5px;overflow:hidden;text-overflow:ellipsis}
+.lg-rk-l li.p1,.lg-rk-l li.p2,.lg-rk-l li.p3{background:color-mix(in srgb,var(--card2,var(--bg)) 70%,transparent)}.lg-rk-l li.yo{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.lg-rk-l li span{text-align:center}.lg-sep{display:block!important;text-align:center;color:var(--muted);padding:0!important}
+.lg-md{font-style:normal;font-size:11px;font-weight:700}
+.lg-vacio{color:var(--muted);text-align:center;padding:14px 4px}.lg-rk-yo{font-size:13.5px!important;text-align:center}
+.lg-verrk{justify-self:stretch}
 `; document.head.appendChild(st); })();
