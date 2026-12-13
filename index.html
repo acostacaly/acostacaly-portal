@@ -1689,6 +1689,11 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 @keyframes menuTexto{45%{color:var(--text)}}
 @media (prefers-reduced-motion:reduce){.menu button.brilla::after,.menu button.brilla svg,.menu button.brilla span{animation:none}}
 .fd-ct>.fd-capa,.fd-gran>.fd-capa,.fd-mini>.fd-capa{position:absolute;inset:0;z-index:0;display:block;padding:0;gap:0}
+.fd-capa .fd-sig{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.94);color:color-mix(in srgb,var(--c) 70%,#000);font:700 15px/1 var(--sans,system-ui);letter-spacing:.02em;box-shadow:0 6px 18px -6px rgba(0,0,0,.5)}
+.fd-capa .fd-marca .fd-sig img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;background:#fff;padding:5px;box-shadow:none;opacity:0;transition:opacity .25s}
+.fd-capa .fd-marca .fd-sig img.ok{opacity:1}
+.fd-capa.mini .fd-sig{width:30px;height:30px;border-radius:9px;font-size:11.5px}
+.fd-capa.mini .fd-marca .fd-sig img{padding:3px}
 </style>
 </head>
 <body>
@@ -1871,7 +1876,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=39" defer onerror="__reparar()"></script>
+<script src="app.js?v=40" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

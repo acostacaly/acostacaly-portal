@@ -751,12 +751,14 @@ const paisHtml = (x, sep) => {
 /* ---------- Mazo de tarjetas reutilizable (inicio y deportes) ----------
    Deslizar a la izquierda → siguiente noticia. Deslizar a la derecha → la anterior. */
 // Fotos que no cargan: algunos medios bloquean que sus imágenes se vean en otros sitios. Se respeta: esas notas no van en tarjetas.
-const FOTO_MAL = (() => { const d = store.get('fotoMal', {}), lim = Date.now() - 2 * 864e5; for (const h in d) if (d[h] < lim) delete d[h]; return d; })();
+const FOTO_MAL = (() => { const d = store.get('fotoMal2', {}), lim = Date.now() - 2 * 864e5; for (const h in d) if (d[h] < lim) delete d[h]; return d; })();
+const FOTO_ERR = {};
 const hostDe = u => { try { return new URL(u).host; } catch { return ''; } };
 const fotoOk = u => !!u && !FOTO_MAL[hostDe(u)];
 function fotoFalla(u) {
   const h = hostDe(u); if (!h || FOTO_MAL[h] || sinSenal()) return;
-  FOTO_MAL[h] = Date.now(); store.set('fotoMal', FOTO_MAL); metrica('foto_mal:' + h.replace(/^www\./, '').slice(0, 30));
+  const f = FOTO_ERR[h] || (FOTO_ERR[h] = new Set()); f.add(u); if (f.size < 2) return;   // un fallo suelto (señal débil) no marca al medio
+  FOTO_MAL[h] = Date.now(); store.set('fotoMal2', FOTO_MAL); metrica('foto_mal:' + h.replace(/^www\./, '').slice(0, 30));
   try { if (mazoIni.pos < 3) mazoIni.cargar(); } catch {}   // si la tarjeta visible quedó sin foto, se rearma el mazo
 }
 function probarFotos() {   // una foto de prueba por medio, apenas llegan las noticias
@@ -1415,7 +1417,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 39;
+const VER = 40;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2460,9 +2462,10 @@ const feedPortada = (() => {
   const fondo = (img, c) => `background-image:${img ? cssUrl(img) + ',' : ''}linear-gradient(135deg,${c || 'var(--a3)'},color-mix(in srgb,${c || 'var(--a3)'} 30%,var(--bg)))`;
   // Foto de una noticia con respaldo: si no hay foto o no carga, queda el logo y el nombre del medio sobre el color del tema.
   const conFoto = x => fotoOk(x.image);
+  const sigla = t => { const w = String(t || '').replace(/['’]s\b/gi, '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(p => p && !/^(en|de|del|y)$/i.test(p)); if (!w.length) return '·'; if (/^[\p{Lu}\p{N}]{2,4}$/u.test(w[0])) return w[0]; return (w[0][0] + (w[1] ? w[1][0] : w[0][1] || '')).toUpperCase(); };
   const capa = (x, c, mini) => {
-    const fav = favUrl(x.link), u = conFoto(x) ? x.image : '';
-    return `<span class="fd-capa${mini ? ' mini' : ''}" style="--c:${c}"><i class="fd-marca">${fav ? `<img src="${esc(fav)}" alt="" onerror="this.remove()">` : ''}${mini ? '' : `<em>${esc(x.src || '')}</em>`}</i>${u ? `<img class="fd-im" src="${esc(u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove();fotoFalla('${esc(u).replace(/'/g, '%27')}')">` : ''}</span>`;
+    const d = dominio(x.link), fav = d && d !== 'news.google.com' ? favUrl(x.link) : '', u = conFoto(x) ? x.image : '';
+    return `<span class="fd-capa${mini ? ' mini' : ''}" style="--c:${c}"><i class="fd-marca"><b class="fd-sig">${esc(sigla(x.src))}${fav ? `<img src="${esc(fav)}" alt="" referrerpolicy="no-referrer" onload="if(this.naturalWidth>16)this.classList.add('ok');else this.remove()" onerror="this.remove()">` : ''}</b>${mini ? '' : `<em>${esc(x.src || '')}</em>`}</i>${u ? `<img class="fd-im" src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="this.remove();fotoFalla('${esc(u).replace(/'/g, '%27')}')">` : ''}</span>`;
   };
   const irSeccion = (id, sub) => () => { metrica('feed_ir:' + id); irTab(id, sub); };
 
