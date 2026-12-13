@@ -217,12 +217,15 @@ const tensoJ = (() => {
 .jf-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .jf-st>div{background:var(--card2);border-radius:14px;padding:9px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:1px}
 .jf-st span{font-size:18px;line-height:1.2}.jf-st b{font-family:var(--mono);font-size:19px;letter-spacing:-.03em}.jf-st small{font-size:11px;color:var(--muted)}
-.jf-esc{display:flex;align-items:center;justify-content:center;margin:14px 0 6px}
+.jf-esc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 6px;position:relative}
+.jf-md{display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;padding:0 2px}
+.jf-md b{font-size:12px;font-weight:800;color:var(--muted);margin-top:4px}.jf-md small{font-size:11px;line-height:1.25;color:var(--faint)}
+.jf-md.si b{color:var(--m)}.jf-md.si small{color:var(--muted)}
+.jf-md.sig b{color:var(--m)}.jf-md.sig small{color:var(--text)}.jf-md.sig span{border-color:var(--m)}
 .jf-esc span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;color:var(--faint);background:var(--card2);border:2px dashed var(--line)}
 .jf-esc span.si{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),transparent 45%),var(--m);color:rgba(0,0,0,.5);border:0;box-shadow:0 3px 0 color-mix(in srgb,var(--m) 55%,#000)}
 .jf-esc span.esta{transform:scale(1.22);animation:jfEsta .6s cubic-bezier(.34,1.56,.64,1) 1.1s backwards}
 @keyframes jfEsta{from{transform:scale(.4)}}
-.jf-esc i{width:28px;height:3px;border-radius:2px;background:var(--line)}
 .jf-sig{font-size:13px;color:var(--muted)}
 .jf-xp{margin:14px 0 2px;text-align:left}
 .jf-xp-t{display:flex;align-items:baseline;gap:8px;font-size:12px;margin-bottom:6px}.jf-xp-t .faint{margin-left:auto}.jf-niv{font-weight:800}.jf .jf-xp .xp-g{margin:0}
@@ -448,8 +451,10 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, v
   // Escalera de medallas: cuáles tienes y qué te falta para la siguiente.
   const orden = ['bronce', 'plata', 'oro'], ya = orden.indexOf(medalla);
   const sig = escalera && escalera.find(([k]) => orden.indexOf(k) > ya);
-  const esc = escalera ? `<div class="jf-esc">${escalera.map(([k]) => `<span class="${orden.indexOf(k) <= ya ? 'si' : ''}${k === medalla ? ' esta' : ''}" style="--m:${MEDALLA[k][1]}" title="${MEDALLA[k][0]}">★</span>`).join('<i></i>')}</div>
-    <div class="jf-sig">${sig ? `Para <b style="color:${MEDALLA[sig[0]][1]}">${MEDALLA[sig[0]][0].toLowerCase()}</b>: ${sig[1]}` : '<b>Tienes la medalla más alta</b>'}</div>` : '';
+  const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const esc = escalera ? `<div class="jf-esc">${escalera.map(([k, meta]) => { const tiene = orden.indexOf(k) <= ya, es = sig && sig[0] === k;
+      return `<div class="jf-md${tiene ? ' si' : ''}${es ? ' sig' : ''}" style="--m:${MEDALLA[k][1]}"><span class="${tiene ? 'si' : ''}${k === medalla ? ' esta' : ''}">★</span><b>${MEDALLA[k][0]}</b><small>${tiene ? '✓ ' : ''}${mayus(meta)}</small></div>`; }).join('')}</div>
+    <div class="jf-sig">${sig ? `Siguiente: <b style="color:${MEDALLA[sig[0]][1]}">${MEDALLA[sig[0]][0].toLowerCase()}</b>` : '<b>Tienes la medalla más alta</b>'}</div>` : '';
   // Nivel de jugador: la barra sube con lo que ganaste en esta partida.
   const tot = store.get('jXP', 0), lvA = nivelDe(Math.max(0, tot - (xp || 0))), lvD = nivelDe(tot), subio = lvD.n > lvA.n;
   const pctA = subio ? 0 : (lvA.xp - lvA.desde) / (lvA.hasta - lvA.desde) * 100, pctD = (lvD.xp - lvD.desde) / (lvD.hasta - lvD.desde) * 100;
@@ -598,7 +603,7 @@ function jBloques() {
     const proximo = Math.max(rec, S.pts), reto = !rec || nuevoRec ? `Pasa de ${nf(Math.ceil(proximo * 1.15 / 50) * 50, 0)} puntos` : S.pts >= rec * .85 ? `Rompe tu récord: ${nf(rec + 1, 0)} puntos` : (S.mc || 0) < 3 ? 'Encadena un combo ×3' : `Llega a ${nf(Math.ceil(S.pts * 1.3 / 50) * 50, 0)} puntos`;
     setTimeout(() => finJuego({ id: 'bloques', titulo: 'No quedan jugadas', valor: nf(S.pts, 0), medalla, record: nuevoRec && rec > 0, xp,
       vsRec: { actual: S.pts, antes: rec, unidad: ' pts' }, stats: [['🧱', S.pz || 0, 'piezas'], ['✨', S.lin || 0, 'líneas'], ['🔥', '×' + (S.mc || 0), 'mejor combo']],
-      escalera: [['bronce', 'llega a 500 puntos'], ['plata', 'llega a 1.500 puntos'], ['oro', 'llega a 3.000 puntos']], reto,
+      escalera: [['bronce', '500 puntos'], ['plata', '1.500 puntos'], ['oro', '3.000 puntos']], reto,
       acciones: [['Otra partida', ov => { S = nuevo(); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
   };
   const colocar = (k, r, c) => {
