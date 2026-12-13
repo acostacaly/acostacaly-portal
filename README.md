@@ -86,3 +86,11 @@ En las tarjetas (portada, Noticias, titulares y lector) las notas internacionale
 Lo de Spotify que Apple no ubica en una categoría se busca en el buscador público de Apple (máximo 20 consultas por vuelta; cada programa se guarda 30 días en `cache/podgen.json`). Todo va en un solo `pool` (`pod` en la respuesta) y se renueva cada 6 horas en `cache/podcasts1.json` (45 minutos si quedaron programas por ubicar); si las fuentes fallan, queda la copia anterior. Así, los visitantes nunca consultan las fuentes: todos leen la misma copia del servidor.
 
 En la app, "Lo más escuchado" y "En tendencia" van en orden y numerados; las categorías se mezclan en cada visita y "Ver otros" trae otra tanda. La ficha trae el reproductor de Spotify y enlaces a Spotify, Apple Podcasts y YouTube. En el scroll del inicio sale un bloque de podcasts con una categoría distinta cada vez (más seguido el fin de semana y los festivos).
+
+## Oro (sección Finanzas y scroll del inicio)
+`oro.php` da el precio de la onza troy de oro en dólares y un año de cierres diarios. Lo arma el servidor y lo guarda en `cache/oro1.json` por 10 minutos, así los visitantes nunca consultan las fuentes:
+- Precio al momento: `api.gold-api.com/price/XAU` (gratis, sin clave).
+- Cierres diarios: currency-api de fawazahmed0 en jsDelivr (respaldo en `currency-api.pages.dev`), una consulta por fecha. Cada fecha queda guardada en `cache/oro-hist.json`; la primera vez se completa el año en unas pocas visitas (60 fechas por vuelta).
+- La variación es frente al cierre del día de mercado anterior (sábados y domingos no cuentan). Si una fuente falla, queda la copia anterior.
+
+En la app, la fila del oro sale bajo las tasas (onza en US$, onza y gramo en pesos con la TRM oficial); al tocarla se abre su gráfica (botón "Oro" del gráfico). También sale en la cinta y como bloque en el scroll del inicio (`bOro`). Son precios de referencia internacionales, no el precio de compra o venta de una joyería.
