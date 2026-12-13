@@ -41,6 +41,15 @@ Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitem
 ## URLs por sección
 `/finanzas/`, `/deportes/`, `/social/`, `/hoy/` y `/juegos/` las sirve `seccion.php` (regla en `.htaccess`): es la misma app de `index.html` con título, descripción, canonical y H1 propios, `<base href="/">` y `window.HOY_TAB` para abrir esa sección. Noticias es la portada (`/noticias/` redirige a `/`). Al cambiar de sección, la app actualiza la URL con `history.replaceState`. Las cinco están en `sitemap.xml` y en el pie.
 
+## Deportes: fútbol, ciclismo, tenis y más
+La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más deportes) que se recuerda en el teléfono (`depDep`). Fútbol sigue igual. Lo demás está en `src/app_src.js` (bloque "v54 · MÁS DEPORTES"):
+- Tenis: marcadores de ATP y WTA (individuales) de ESPN.
+- Más deportes: NBA, Fórmula 1 (sesiones, top 3 y próxima fecha) y Grandes Ligas de marzo a noviembre, también de ESPN. Atletismo, voleibol y el resto van en las noticias.
+- Ciclismo: no hay fuente gratuita y abierta con resultados en vivo, así que muestra el calendario 2027 (`CICLISMO`, hay que cargar el de 2028 a fin de 2027) y noticias de ciclismo.
+- Igual que el fútbol, cada celular pide los datos directo a ESPN (el servidor está bloqueado por ESPN) y los guarda en `depOtros1`: cada 5 minutos, o cada minuto si hay algo en vivo. Así no hay una cuota central que se agote con muchos usuarios.
+- El punto rojo del menú y los botones del selector cuentan también lo que esté en vivo en tenis, NBA, Fórmula 1 y Grandes Ligas.
+- El scroll del inicio tiene bloques de Tenis, Más deportes y Ciclismo (`bTenis`, `bMasDep`, `bCiclismo`); salen solo cuando hay algo que mostrar.
+
 ## Sin señal
 - `sw.js` guarda la app, los juegos, los íconos, las letras y las páginas de festivos, dólar hoy y un día como hoy. Pide primero a la red, pero si no responde en 3,5 s muestra la copia guardada (con señal débil la app ya no se queda en blanco). `app.js?v=N` y `juegos.js?v=N` salen directo de la copia.
 - Los datos (noticias, TRM, clima, partidos, social) los guarda la app en `localStorage` cada vez que llegan; sin señal se muestran esos y arriba sale el aviso "Sin conexión" con la hora de lo guardado. Al volver la señal se actualiza todo solo.
