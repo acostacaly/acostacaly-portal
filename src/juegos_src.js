@@ -618,7 +618,7 @@ function jBloques() {
       online: { lg: lgFin, info: { pts: S.pts, pz: S.pz || 0, lin: S.lin || 0, mc: S.mc || 0 } },
       vsRec: { actual: S.pts, antes: rec, unidad: ' pts' }, stats: [['🧱', S.pz || 0, 'piezas'], ['✨', S.lin || 0, 'líneas'], ['🔥', '×' + (S.mc || 0), 'mejor combo']],
       escalera: [['bronce', '500 puntos'], ['plata', '1.500 puntos'], ['oro', '3.000 puntos']], reto,
-      acciones: [['Otra partida', ov => { if (enReto) { enReto = false; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); } S = nuevo(); reloj(); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
+      acciones: [['Otra partida', ov => { enReto = false; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); S = nuevo(); reloj(); ligaRival(S.lg, J.querySelector('.bq')); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
   };
   const colocar = (k, r, c) => {
     const p = S.p[k]; p.f.forEach(([y, x], j) => { const i = (r + y) * N + c + x; S.g[i] = p.c; celdas[i].className = 'c' + p.c;
@@ -669,7 +669,7 @@ function jBloques() {
     pz.classList.add('arr'); mover(e); anima(g, [{ scale: .55 }, { scale: 1.06 }], { duration: 200, fill: 'forwards' }); sonar('tic');
     document.addEventListener('pointermove', mover, { passive: false }); document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
   });
-  $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; guardar(); pinta(); };
+  $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); ligaRival(S.lg, J.querySelector('.bq')); guardar(); pinta(); };
   limpiar = () => { if (arr) { arr.g.remove(); arr = null; } };
   pinta(); entrada(J.querySelector('.bq-tab')); cascada(celdas, N, 14);
   if (!S.p.some(p => p && algunLugar(p.f))) fin();
