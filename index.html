@@ -1295,26 +1295,68 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .comp-b{display:flex;flex-direction:column;align-items:flex-start;padding:15px 16px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-size:15.5px;font-weight:600;text-align:left}
 .comp-b small{font-size:12.5px;font-weight:400;color:var(--muted);margin-top:2px}
 .l-hist{display:block;margin-top:10px;font-size:13.5px}
-/* Calculadora */
-.calc-abrir{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px;font-weight:600;color:var(--text);flex:none}
+/* Calculadora (v82) */
+.calc-abrir{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--text);flex:none;text-align:left}
 .calc-abrir svg{width:20px;height:20px;color:var(--a1)}
-.calc{display:flex;flex-direction:column;gap:12px;max-width:420px;margin:0 auto}
-.calc-pan{background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;text-align:right;min-height:104px;display:flex;flex-direction:column;justify-content:flex-end}
-.calc-exp{font-family:var(--mono);font-size:15px;color:var(--muted);min-height:20px;word-break:break-all}
-.calc-res{font-family:var(--mono);font-size:40px;font-weight:600;letter-spacing:-.02em;word-break:break-all;line-height:1.15}
-.calc-mon{display:flex;gap:6px}.calc-mon button{flex:1;padding:9px;border-radius:12px;background:var(--card2);font-weight:700;font-size:14px;opacity:.7}
-.calc-mon button.on{opacity:1;background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 80%,#000),color-mix(in srgb,var(--a3) 70%,#000));color:#fff}
-.calc-t{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.calc-t button{height:58px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:22px;font-weight:500}
-.calc-t button.op{background:color-mix(in srgb,var(--a3) 18%,var(--card));color:var(--a3);font-weight:700}
-.calc-t button.fn{color:var(--muted);font-size:18px}
-.calc-t button.ig{background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;font-weight:700}
-.calc-t button.cero{grid-column:span 2}
-.calc-conv{width:100%;padding:13px;border-radius:16px;font-size:15px;font-weight:700;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--a2) 85%,#000),color-mix(in srgb,var(--a3) 70%,#000))}
-.calc-eq{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px}
-.calc-eq div{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
-.calc-eq div:last-of-type{border-bottom:0}.calc-eq b{font-family:var(--mono);font-size:18px}
-.calc-eq small{display:block;font-size:12px;color:var(--muted);padding:6px 0 4px}
+.calc-abrir .ca-ic{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;flex:none;background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;box-shadow:0 8px 18px -8px var(--a3)}
+.calc-abrir .ca-ic svg{width:22px;height:22px;color:inherit}
+.calc-abrir .ca-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.calc-abrir .ca-t b{font-size:15.5px;font-weight:700}
+.calc-abrir .ca-t small{font-size:12.5px;color:var(--muted);font-weight:500;line-height:1.35}
+.calc-abrir>i{font-style:normal;font-size:24px;line-height:1;color:var(--a3)}
+.calc-m-cop{--mc:#f2b705}.calc-m-usd{--mc:#22b36b}.calc-m-eur{--mc:#4c7dff}.calc-m-oro{--mc:#e0a526}
+.calc{--mc:var(--a3);display:flex;flex-direction:column;gap:12px;max-width:440px;margin:0 auto;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.calc-mon{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--card2);border:1px solid var(--line)}
+.calc-mon button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;border-radius:12px;color:var(--muted)}
+.calc-mon b{font-size:13.5px;font-weight:800;letter-spacing:.03em}
+.calc-mon small{font-size:10.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.calc-mon button.on{color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--mc) 82%,#000),color-mix(in srgb,var(--mc) 52%,#000));box-shadow:0 6px 16px -8px var(--mc)}
+.calc-mon .calc-m-cop.on,.calc-mon .calc-m-oro.on{color:#1d1400;background:linear-gradient(135deg,var(--mc),color-mix(in srgb,var(--mc) 78%,#000))}
+.calc-pan{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;padding:12px 16px 14px;text-align:right;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--mc) 20%,var(--bg)),var(--bg) 72%);border:1px solid color-mix(in srgb,var(--mc) 38%,var(--line));box-shadow:0 18px 40px -26px var(--mc);transition:border-color .4s,box-shadow .4s}
+.calc-pan::before{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-80px;top:-120px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--mc) 42%,transparent),transparent 70%);animation:calcAura 7s ease-in-out infinite alternate;pointer-events:none}
+@keyframes calcAura{to{transform:translate(-50px,34px) scale(1.25)}}
+.calc-pt{position:absolute;top:10px;left:12px;right:8px;display:flex;justify-content:space-between;align-items:center}
+.calc-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--text);padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--mc) 16%,transparent);border:1px solid color-mix(in srgb,var(--mc) 30%,transparent)}
+.calc-chip i{width:8px;height:8px;border-radius:50%;background:var(--mc);box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 28%,transparent)}
+.calc-cop{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:var(--muted)}.calc-cop svg{width:17px;height:17px}
+.calc-exp{font-family:var(--mono);font-size:15px;color:var(--muted);min-height:20px;word-break:break-all;margin-top:36px}
+.calc-res{font-family:var(--mono);font-size:var(--fs,42px);font-weight:600;letter-spacing:-.03em;line-height:1.12;word-break:break-all;cursor:copy;transform-origin:right center}
+.calc-res.salta{animation:calcSalta .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes calcSalta{0%{transform:scale(.84);opacity:.35}60%{transform:scale(1.04)}100%{transform:none}}
+.calc-pre{font-family:var(--mono);font-size:15px;font-weight:600;min-height:19px;color:color-mix(in srgb,var(--mc) 70%,var(--text))}
+.calc-eq-f{display:flex;gap:8px}
+.calc-eqv{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--mc);text-align:left;animation:rotaIn .3s ease both}
+.calc-eqv small{font-size:11px;color:var(--muted);font-weight:600}
+.calc-eqv b{font-family:var(--mono);font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.calc-nota{font-size:11.5px;color:var(--muted);margin:7px 2px 0;line-height:1.4}
+.calc-t{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.calc-t button{height:clamp(50px,7.2vh,62px);border-radius:18px;display:grid;place-items:center;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:23px;font-weight:500;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 0 rgba(0,0,0,.2);-webkit-tap-highlight-color:transparent}
+.calc-t button svg{width:24px;height:24px}
+.calc-t button:active{transform:translateY(1px) scale(.94);box-shadow:none}
+.calc-t button.toca{animation:calcToca .34s ease}
+@keyframes calcToca{0%{background:color-mix(in srgb,var(--mc) 34%,var(--card))}}
+.calc-t .fn{color:var(--muted);font-size:19px;font-weight:600}
+.calc-t .fn[data-k="C"]{color:var(--a2)}
+.calc-t .mil{font-size:17px;font-weight:600;color:color-mix(in srgb,var(--mc) 65%,var(--text))}
+.calc-t .op{background:color-mix(in srgb,var(--a3) 16%,var(--card));color:var(--a3);font-weight:700;font-size:26px}
+.calc-t .op.on{background:var(--a3);color:#04121a;border-color:transparent}
+.calc-t .ig{background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;font-weight:800;font-size:28px;border-color:transparent;box-shadow:0 10px 22px -10px var(--a3)}
+.calc-his-h{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:700;color:var(--muted);margin:4px 2px 0}
+.calc-his-h button{font-size:12.5px;color:var(--a3);font-weight:600;padding:4px 2px}
+.calc-hi{display:flex;justify-content:space-between;align-items:baseline;gap:12px;width:100%;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-top:6px;text-align:left;font-size:13.5px}
+.calc-hi span{color:var(--muted);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.calc-hi b{font-family:var(--mono);white-space:nowrap}
+.fd-calc{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.fd-calc:active{transform:scale(.985)}
+.fd-calc-ic{width:46px;height:46px;border-radius:14px;flex:none;display:grid;place-items:center;background:linear-gradient(135deg,var(--a1),var(--a3));color:#04121a;animation:fdFlota 4s ease-in-out infinite}
+.fd-calc-ic svg{width:24px;height:24px}
+.fd-calc-t{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.fd-calc-t small{font-size:12.5px;font-weight:600;color:var(--muted)}
+.fd-calc-t b{font-size:16px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.fd-calc-t em{font-style:normal;font-size:12.5px;color:var(--muted);line-height:1.45}
+.fd-calc>i{font-style:normal;font-size:22px;color:var(--a3)}
+@media (prefers-reduced-motion:reduce){.fd-calc-ic,.calc-pan::before,.calc-res.salta,.calc-eqv{animation:none}}
 /* Lector: cómo lo cuentan otros medios */
 .om{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
 .om .lbl{margin-bottom:4px;display:flex;justify-content:space-between;gap:10px}
@@ -1879,7 +1921,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
         <label class="fm" data-m="cop"><span class="sim">$</span><span class="cod"><b>COP</b><small>Peso colombiano</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Pesos colombianos"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
       </div>
       <div class="conv-pie"><div class="conv-nota" id="convNota">Escribe un monto en cualquier moneda.</div><button class="limpiar" id="convLimpiar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Limpiar</button></div>
-      <button class="calc-abrir" id="calcAbrir" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg>Abrir calculadora</button>
+      <button class="calc-abrir" id="calcAbrir" type="button"><span class="ca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg></span><span class="ca-t"><b>Calculadora</b><small>Haz cuentas y míralas al instante en pesos, dólares, euros y oro</small></span><i aria-hidden="true">›</i></button>
       <div class="fuente-of">Fuentes oficiales: TRM certificada por la <a href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Superintendencia Financiera</a> (verifícala también en el <a href="https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/1/tasa_cambio_peso_colombiano_trm_dolar_usd" target="_blank" rel="noopener">Banco de la República</a>) · EUR/USD de referencia del <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Banco Central Europeo</a>. Oro: precio internacional de referencia de la onza troy (<a href="https://gold-api.com/" target="_blank" rel="noopener">gold-api.com</a>), no el de compra o venta en una joyería.</div>
       <div class="graf">
         <div class="graf-top">
@@ -1978,7 +2020,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=81" defer onerror="__reparar()"></script>
+<script src="app.js?v=82" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
