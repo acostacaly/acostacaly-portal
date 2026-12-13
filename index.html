@@ -1770,6 +1770,21 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 .seg button:not(.on):hover,#dVista button:not(.on):hover{background:rgb(148 163 190 / .18)}
 .cats button:not(.on),.tit-cats button:not(.on){color:var(--text);background:rgb(148 163 190 / .12);box-shadow:inset 0 0 0 1px rgb(148 163 190 / .28)}
 [data-theme=light] .seg button:not(.on),[data-theme=light] #dVista button:not(.on),[data-theme=light] .cats button:not(.on),[data-theme=light] .tit-cats button:not(.on){background:rgb(255 255 255 / .75);box-shadow:inset 0 0 0 1px rgb(15 23 42 / .14)}
+/* v70: Próximos / Resultados en tenis, ciclismo y más deportes; filtros de Más deportes; podios de ciclismo */
+#dOtroV{display:flex;width:100%;padding:4px;gap:4px;border-radius:14px;background:var(--card2);border:1px solid var(--line)}
+#dOtroV button{flex:1;font-size:14px;font-weight:600;padding:10px 8px;border-radius:10px;color:var(--text);background:rgb(148 163 190 / .10);box-shadow:inset 0 0 0 1px rgb(148 163 190 / .26);transition:background .2s}
+#dOtroV button.on{background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 80%,#000),color-mix(in srgb,var(--a3) 70%,#000));color:#fff;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--a1) 60%,transparent)}
+[data-theme=light] #dOtroV button:not(.on){background:rgb(255 255 255 / .75);box-shadow:inset 0 0 0 1px rgb(15 23 42 / .14)}
+#dMasF{margin:0 -14px;padding:0 14px}
+#dMasF i.pv{display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff4757;margin-left:5px;vertical-align:1px;animation:latido 1.4s ease-in-out infinite}
+.mas-ver{display:block;margin:4px 0 6px auto;font-size:12.5px;font-weight:600;color:var(--a1);padding:6px 4px}
+.cic.res{align-items:start}
+.cic.res .cic-k{padding-top:2px}
+.cic-pod{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:4px;font-size:12.5px;color:var(--muted)}
+.cic-pod i{font-style:normal;white-space:nowrap}
+.cic-pod i.g{color:var(--text);font-weight:600;flex-basis:100%}
+.cic-fem{font-style:normal;font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#ff6b8b;margin-left:6px;vertical-align:1px}
+@media (prefers-reduced-motion:reduce){#dMasF i.pv{animation:none}}
 </style>
 </head>
 <body>
@@ -1823,11 +1838,11 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
     <!-- ========== DEPORTES ========== -->
     <section class="pag" id="p-deportes" data-menu="p-deportes">
       <div class="p-tit"><h2>Deportes</h2><span class="s" id="dAct">Fútbol</span></div>
-      <div class="seg dep-dep" id="dDep" role="tablist" aria-label="Deporte"><button data-d="futbol" class="on">Fútbol</button><button data-d="ciclismo">Ciclismo</button><button data-d="tenis">Tenis</button><button data-d="mas">Más deportes</button></div>
+      <div class="seg dep-dep" id="dDep" role="tablist" aria-label="Deporte"><button data-d="futbol" class="on">Fútbol</button><button data-d="tenis">Tenis</button><button data-d="ciclismo">Ciclismo</button><button data-d="mas">Más deportes</button></div>
       <div class="cardx mi-eq fut-solo" id="dMiEq"></div>
       <div class="dep-bus fut-solo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="dBus" type="search" placeholder="Busca un equipo: Nacional, Boca, Real Madrid…" autocomplete="off" enterkeyhint="search"><div class="dep-bus-r" id="dBusR" hidden></div></div>
       <div class="cats fut-solo" id="dLigas"></div>
-      <div class="cardx dep-panel" id="dOtro" hidden><div class="lg-h" id="dOtroT" hidden></div><div id="dOtroC" class="dep-cont"><span class="skel" style="height:180px"></span></div></div>
+      <div class="cardx dep-panel" id="dOtro" hidden><div class="lg-h" id="dOtroT" hidden></div><div class="cats" id="dMasF" hidden></div><div id="dOtroV" role="tablist" aria-label="Vista"><button data-v="prox" class="on">Próximos</button><button data-v="res">Resultados</button></div><div id="dOtroC" class="dep-cont"><span class="skel" style="height:180px"></span></div></div>
       <div class="dep-panel cardx fut-solo">
         <div class="dep-top"><div class="seg" id="dVista"><button data-v="prox">Próximos partidos</button><button data-v="res">Resultados recientes</button><button data-v="tabla">Tabla</button></div></div>
         <div id="dPartidos" class="dep-cont"><span class="skel" style="height:180px"></span></div>
@@ -1954,7 +1969,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=69" defer onerror="__reparar()"></script>
+<script src="app.js?v=70" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

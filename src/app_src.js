@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 69;
+const VER = 70;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1569,9 +1569,12 @@ const POR_ESPN = Object.fromEntries(COMPS.filter(c => c.espn).map(c => [c.espn, 
 const nomLiga = id => (COMPS.find(l => l.id === id) || {}).n || '';
 let depDatos = null, depLiga = 'hoy', depVista = 'prox', depTablas = {}, depNot = 'nac';
 // v54: deporte elegido (fútbol, ciclismo, tenis, más) y datos de los otros deportes
-const DEPS = [{ id: 'futbol', n: 'Fútbol' }, { id: 'ciclismo', n: 'Ciclismo' }, { id: 'tenis', n: 'Tenis' }, { id: 'mas', n: 'Más deportes' }];
+const DEPS = [{ id: 'futbol', n: 'Fútbol' }, { id: 'tenis', n: 'Tenis' }, { id: 'ciclismo', n: 'Ciclismo' }, { id: 'mas', n: 'Más deportes' }];   // v70: Tenis antes que Ciclismo
 let depDep = 'futbol';   // v63: Deportes siempre abre en Fútbol, su categoría principal
 const otros = store.get('depOtros1', { t: 0, tf1: 0, tenis: [], nba: [], mlb: [], f1: null });
+// v70: más ligas en Más deportes (NFL, NHL, UFC) y vista Próximos / Resultados en tenis, ciclismo y más deportes
+for (const k of ['tenis', 'nba', 'nfl', 'nhl', 'mlb', 'ufc']) if (!Array.isArray(otros[k])) otros[k] = [];
+let otroVista = 'prox', masF = 'todos';
 let otrosErr = false;
 if (!LIGAS_DEP.some(l => l.id === depLiga)) depLiga = 'hoy';
 
@@ -1886,6 +1889,68 @@ function ciclismoAhora() {
 const fechaCic = c => c.i === c.f ? fCorta(diaLocal(c.i)) : `${fCorta(diaLocal(c.i))} al ${fCorta(diaLocal(c.f))}`;
 const faltan = c => { const d = diaN(diaLocal(c.i)) - diaN(hoy0()); return d === 1 ? 'mañana' : `en ${d} días`; };
 
+// v70 · Resultados de ciclismo: podios finales de cada carrera desde Wikidata (abierta, gratis y con CORS).
+// No son en vivo: los voluntarios de Wikidata los suben cuando termina la carrera. Cada celular los pide
+// directo y los guarda 12 horas, así que no hay un servidor propio que se sature con muchos usuarios.
+const cicRes = store.get('cicRes1', { t: 0, l: [] });
+let cicCargando = null, cicErr = 0;
+const sinTildeC = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const RE_CIC_GRANDE = /tour de franc|giro de italia|giro d.italia|vuelta a espana|lombard|roubaix|flandes|flanders|san ?remo|lieja|liege|mundial|world championship|tour colombia|vuelta a colombia|strade bianche|paris-niza|paris-nice|tirreno|dauphine|auvergne|tour de suiza|tour de suisse|pais vasco|catalu|romandia|romandie|uae tour|amstel|flecha valona|fleche wallonne|san sebastian|gante|gent-wevelgem/;
+function nombreCic(s) {
+  s = String(s || '').replace(/^\d{4}\s+/, '').replace(/\s+\d{4}(?=$|[,\s(])/, '').trim();
+  const fem = /women|woman|femen|femmes|donne|dames|ladies/i.test(s);
+  s = s.replace(/\s*\((?:men|women)'?s?(?: race)?\)/ig, '').replace(/\s+women'?s?\b/ig, '').trim();
+  return { n: s, fem: fem && !/femen|femmes|donne|dames/i.test(s) };
+}
+function cargarCicRes(forzar) {
+  if (cicCargando) return cicCargando;
+  const t = Date.now();
+  if (!forzar && cicRes.l.length && t - cicRes.t < 12 * 36e5) return Promise.resolve();
+  if (t - cicErr < 10 * 60e3) return Promise.resolve();
+  const d0 = new Date(); d0.setMonth(d0.getMonth() - 12); const d1 = new Date(); d1.setDate(d1.getDate() + 1);
+  const q = `SELECT ?r ?rLabel ?wLabel ?d ?iso ?pos WHERE { VALUES (?res ?pos) { (wd:Q20882667 1) (wd:Q20882668 2) (wd:Q20882669 3) }
+ ?r wdt:P641 wd:Q3609; p:P1346 ?st. ?st ps:P1346 ?w; pq:P2501 ?res. ?w wdt:P31 wd:Q5. ?r wdt:P580|wdt:P585 ?d.
+ OPTIONAL { ?w wdt:P1532 ?c1. ?c1 wdt:P297 ?i1 } OPTIONAL { ?w wdt:P27 ?c2. ?c2 wdt:P297 ?i2 } BIND(COALESCE(?i1, ?i2) AS ?iso)
+ FILTER(?d >= "${ymd(d0)}"^^xsd:dateTime && ?d <= "${ymd(d1)}"^^xsd:dateTime)
+ SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". } } ORDER BY DESC(?d) LIMIT 900`;
+  cicCargando = getJSON('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(q), 25000).then(j => {
+    const carreras = new Map();
+    for (const b of ((j.results || {}).bindings || [])) {
+      const id = (b.r || {}).value || '', lab = (b.rLabel || {}).value || '', quien = (b.wLabel || {}).value || '', pos = +((b.pos || {}).value || 0);
+      if (!id || !pos || /^Q\d+$/.test(lab) || /^Q\d+$/.test(quien) || /etapa|stage|tappa|[ée]tape/i.test(lab)) continue;
+      let r = carreras.get(id);
+      if (!r) { const nm = nombreCic(lab); r = { id: id.split('/').pop(), n: nm.n, fem: nm.fem, f: ((b.d || {}).value || '').slice(0, 10), p: [] }; carreras.set(id, r); }
+      if (!r.p.some(x => x.pos === pos)) r.p.push({ pos, n: quien, iso: ((b.iso || {}).value || '').toUpperCase() });
+    }
+    const hoyS = ymd(new Date());
+    cicRes.l = [...carreras.values()].filter(r => r.f && r.f <= hoyS && r.p.some(x => x.pos === 1)).map(r => ({ ...r, p: r.p.sort((a, b) => a.pos - b.pos) }))
+      .sort((a, b) => b.f.localeCompare(a.f)).slice(0, 160);
+    cicRes.t = Date.now(); cicErr = 0;
+    try { store.set('cicRes1', cicRes); } catch {}
+  }).catch(() => { cicErr = Date.now(); }).finally(() => { cicCargando = null; if (depDep === 'ciclismo') pintarOtro(); });
+  return cicCargando;
+}
+const MEDALLA = ['🥇', '🥈', '🥉'];
+function filaCic(r) {
+  const band = x => x.iso && PAIS_BANDERA && /^[A-Z]{2}$/.test(x.iso) ? banderaDe(x.iso) + ' ' : '';
+  return `<div class="cic res"><span class="cic-k">${esc(fCorta(diaLocal(r.f)))}</span><span><b>${esc(r.n)}${r.fem ? ' <em class="cic-fem">Femenino</em>' : ''}</b>
+    <span class="cic-pod">${r.p.map(x => `<i class="${x.pos === 1 ? 'g' : ''}">${MEDALLA[x.pos - 1]} ${band(x)}${esc(x.n)}</i>`).join('')}</span></span></div>`;
+}
+function htmlCicRes() {
+  const L = cicRes.l;
+  if (!L.length) return cicErr && !cicCargando ? '<p class="err">No se pudieron cargar los resultados de ciclismo. Intenta más tarde.</p>' : '<span class="skel" style="height:180px"></span>';
+  const grandes = L.filter(r => RE_CIC_GRANDE.test(sinTildeC(r.n))).slice(0, 10), ids = new Set(grandes.map(r => r.id)), ult = L.filter(r => !ids.has(r.id)).slice(0, 8);
+  return (ult.length ? `<div class="pt-dia">Últimas carreras</div>${ult.map(filaCic).join('')}` : '')
+    + (grandes.length ? `<div class="pt-dia">Grandes carreras de la temporada</div>${grandes.map(filaCic).join('')}` : '')
+    + '<p class="dep-act">Podio final de cada carrera, tomado de Wikidata (base de datos abierta). No son resultados en vivo: aparecen cuando termina la carrera. Las etapas salen en las noticias de abajo.</p>';
+}
+function htmlCicCal() {
+  const { en, prox } = ciclismoAhora();
+  return (en.length ? `<div class="pt-dia">En carrera</div>${en.map(c => `<div class="cic on"><span class="cic-k">HOY</span><span><b>${esc(c.n)}</b><small>${esc(c.p)} · ${esc(fechaCic(c))}</small></span></div>`).join('')}` : '')
+    + `<div class="pt-dia">Próximas carreras 2027</div>${prox.slice(0, 8).map(c => `<div class="cic${c.gran ? ' gran' : ''}"><span class="cic-k">${esc(faltan(c))}</span><span><b>${esc(c.n)}</b><small>${esc(c.p)} · ${esc(fechaCic(c))}</small></span></div>`).join('') || '<p class="vacio">El calendario 2027 ya pasó. Pronto se carga el de 2028.</p>'}`
+    + '<p class="dep-act">Las etapas en curso salen en las noticias de abajo.</p>';
+}
+
 // ---------- tenis ----------
 const RONDA = [[/^final$/i, 'La final'], [/semi/i, 'Semifinal'], [/quarter/i, 'Cuartos de final'], [/round of 16|4th round|fourth/i, 'Octavos de final'], [/group/i, 'Fase de grupos'],
   [/(?:1st|first) round|round 1$/i, 'Primera ronda'], [/(?:2nd|second) round|round 2$/i, 'Segunda ronda'], [/(?:3rd|third) round|round 3$/i, 'Tercera ronda'], [/qualif/i, 'Clasificación']];
@@ -1900,13 +1965,13 @@ function compactaTenis(j, tour) {
       const ty = (c.status || {}).type || {}, ks = (c.competitors || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
       if (ks.length < 2 || !ks[0].athlete || !ks[1].athlete) continue;
       const t = new Date(c.date).getTime(), st = ty.state || 'pre';
-      if (st !== 'in' && (t < ahora - 3 * 864e5 || t > ahora + 3 * 864e5)) continue;   // solo lo de estos días
+      if (st !== 'in' && (t < ahora - (st === 'post' ? 14 : 3) * 864e5 || t > ahora + 3 * 864e5)) continue;   // v70: resultados de 2 semanas, próximos de 3 días
       const jug = k => ({ n: k.athlete.shortName || k.athlete.displayName, full: k.athlete.displayName || '', flag: (k.athlete.flag || {}).href || '', rk: (k.curatedRank || {}).current || 0, win: !!k.winner,
         sets: (k.linescores || []).map(s => [s.value, s.tiebreak === undefined ? null : s.tiebreak]) });
       out.push({ id: c.id, f: c.date, st, det: ty.shortDetail || '', torneo: torneoEs(ev.shortName || ev.name), tour, ronda: rondaEs((c.round || {}).displayName), a: jug(ks[0]), b: jug(ks[1]) });
     }
   }
-  return out.slice(-150);
+  return out.sort((a, b) => a.f.localeCompare(b.f)).slice(-200);
 }
 function filaTenis(m, conTorneo) {
   const set = (s, otro) => s.map(([v, tb], i) => { const o = (otro[i] || [])[0]; return `<i class="${v > o ? 'g' : ''}">${v === null || v === undefined ? '' : Math.round(v)}${tb !== null && tb !== undefined ? `<sup>${tb}</sup>` : ''}</i>`; }).join('');
@@ -1944,21 +2009,62 @@ function htmlF1(f) {
   return h;
 }
 
+// ---------- v70 · UFC ----------
+function compactaUFC(j) {
+  const out = [];
+  for (const ev of j.events || []) {
+    const peleas = (ev.competitions || []).map(c => {
+      const ty = (c.status || {}).type || {}, ks = (c.competitors || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+      if (ks.length < 2 || !ks[0].athlete || !ks[1].athlete) return null;
+      const pel = k => ({ n: k.athlete.shortName || k.athlete.displayName || '', full: k.athlete.displayName || '', flag: (k.athlete.flag || {}).href || '', rk: 0, win: !!k.winner, sets: [] });
+      return { id: c.id, f: c.date || ev.date, st: ty.state || 'pre', det: ty.shortDetail || '', a: pel(ks[0]), b: pel(ks[1]) };
+    }).filter(Boolean).reverse();   // ESPN deja la pelea estelar al final
+    if (peleas.length) out.push({ id: ev.id, n: ev.shortName || ev.name || 'UFC', f: ev.date, peleas: peleas.map((p, i) => ({ ...p, torneo: ev.shortName || ev.name || 'UFC', ronda: i === 0 ? 'Pelea estelar' : '' })) });
+  }
+  return out.slice(0, 4);
+}
+function htmlUFC(vista, max) {
+  const res = vista === 'res';
+  return otros.ufc.map(e => ({ e, P: e.peleas.filter(p => res ? p.st === 'post' : p.st !== 'post') })).filter(x => x.P.length)
+    .sort((a, b) => res ? b.e.f.localeCompare(a.e.f) : a.e.f.localeCompare(b.e.f)).slice(0, max < 9 ? 1 : 4)
+    .map(({ e, P }) => `<div class="lg-h">UFC · ${esc(e.n)}</div>${P.slice(0, max).map(p => filaTenis(p)).join('')}`).join('');
+}
+function sigF1(f) {
+  const ahora = Date.now();
+  return (f.cal || []).find(c => new Date(c.f) > ahora && (!f.f || new Date(c.i) > new Date(f.f)));
+}
+function resumenF1(vista) {
+  const f = otros.f1; if (!f) return '';
+  const car = (f.ses || []).find(s => s.carrera);
+  if (vista === 'res') return car && car.st === 'post' && car.top.length ? `<div class="lg-h">Fórmula 1 · ${esc(f.n)}</div><div class="pt f1"><div class="pt-est"><span class="fin">Final</span><small class="aviso">${esc(fechaCorta(car.f))}</small></div>
+    <div class="f1-s"><b>Carrera</b><ol>${car.top.map(p => `<li>${p.flag ? `<img src="${esc(p.flag)}" alt="" loading="lazy">` : ''}${esc(p.n)}</li>`).join('')}</ol></div></div>` : '';
+  if ((f.ses || []).some(s => s.st !== 'post')) return `<div class="lg-h">Fórmula 1</div>${htmlF1(f)}`;
+  const sig = sigF1(f);
+  return sig ? `<div class="lg-h">Fórmula 1</div><p class="dep-act">Próxima fecha: <b>${esc(sig.n)}</b>, ${esc(fechaCorta(sig.i))}</p>` : '';
+}
+
 // ---------- datos ----------
-const vivosOtros = () => Date.now() - otros.t > 10 * 60e3 ? 0 : otros.tenis.filter(m => m.st === 'in').length + otros.nba.filter(p => p.st === 'in').length + otros.mlb.filter(p => p.st === 'in').length + (otros.f1 && otros.f1.ses ? otros.f1.ses.filter(s => s.st === 'in').length : 0);
-const vivosDe = id => id === 'tenis' ? otros.tenis.filter(m => m.st === 'in').length : id === 'mas' ? vivosOtros() - otros.tenis.filter(m => m.st === 'in').length : 0;
+const vivosLiga = id => id === 'f1' ? (otros.f1 && otros.f1.ses ? otros.f1.ses.filter(s => s.st === 'in').length : 0) : id === 'ufc' ? otros.ufc.reduce((s, e) => s + e.peleas.filter(p => p.st === 'in').length, 0) : (otros[id] || []).filter(p => p.st === 'in').length;
+const vivosMas = () => ['nba', 'nfl', 'nhl', 'mlb', 'f1', 'ufc'].reduce((s, k) => s + vivosLiga(k), 0);
+const vivosOtros = () => Date.now() - otros.t > 10 * 60e3 ? 0 : otros.tenis.filter(m => m.st === 'in').length + vivosMas();
+const vivosDe = id => Date.now() - otros.t > 10 * 60e3 ? 0 : id === 'tenis' ? otros.tenis.filter(m => m.st === 'in').length : id === 'mas' ? vivosMas() : 0;
 let otrosCargando = null;
 async function cargarOtros(forzar) {
   if (otrosCargando) return otrosCargando;
   const t = Date.now(), vivo = vivosOtros() > 0;
   if (!forzar && t - otros.t < (vivo ? 55e3 : 5 * 60e3)) return;
   if (forzar && t - otros.t < 50e3) return;
+  try { cargarCicRes(); } catch {}
   otrosCargando = (async () => {
     const dias = [diaMas(-1), diaMas(0), diaMas(1)], mes = new Date().getMonth(), S = `${ESPN}/site/v2/sports`;
     const porDias = ruta => Promise.allSettled(dias.map(d => getJSON(`${S}/${ruta}/scoreboard?dates=${d}`, 15000))).then(r => { const ok = r.filter(x => x.status === 'fulfilled'); if (!ok.length) throw 0; return { events: ok.flatMap(x => x.value.events || []) }; });   // ESPN no acepta rangos de fechas aquí
     const f1Pronto = otros.f1 && otros.f1.ses && otros.f1.ses.some(s => Math.abs(new Date(s.f) - t) < 4 * 36e5);
     const pedir = { atp: getJSON(`${S}/tennis/atp/scoreboard`, 15000), wta: getJSON(`${S}/tennis/wta/scoreboard`, 15000), nba: porDias('basketball/nba') };
     if (mes >= 2 && mes <= 10) pedir.mlb = porDias('baseball/mlb');   // las Grandes Ligas juegan de marzo a noviembre
+    if (mes >= 8 || mes <= 1) pedir.nfl = getJSON(`${S}/football/nfl/scoreboard`, 15000);   // v70: NFL, de septiembre a febrero (una consulta: la semana)
+    if (mes >= 9 || mes <= 5) pedir.nhl = porDias('hockey/nhl');   // v70: NHL, de octubre a junio
+    const ufcPronto = otros.ufc.some(e => Math.abs(new Date(e.f) - t) < 12 * 36e5);
+    if (!otros.tufc || t - otros.tufc > (ufcPronto ? 55e3 : 30 * 60e3)) pedir.ufc = getJSON(`${S}/mma/ufc/scoreboard`, 15000);   // v70: UFC
     if (!otros.f1 || t - otros.tf1 > (f1Pronto ? 55e3 : 30 * 60e3)) pedir.f1 = getJSON(`${S}/racing/f1/scoreboard`, 15000);
     const k = Object.keys(pedir), r = await Promise.allSettled(Object.values(pedir)), v = {}; k.forEach((x, i) => { if (r[i].status === 'fulfilled') v[x] = r[i].value; });
     if (!Object.keys(v).length) { if (!otros.t) { otrosErr = true; if (depDep !== 'futbol') pintarOtro(); } return; }
@@ -1966,6 +2072,9 @@ async function cargarOtros(forzar) {
     if (v.atp || v.wta) otros.tenis = [...(v.atp ? compactaTenis(v.atp, 'ATP') : otros.tenis.filter(m => m.tour === 'ATP')), ...(v.wta ? compactaTenis(v.wta, 'WTA') : otros.tenis.filter(m => m.tour === 'WTA'))].sort((a, b) => a.f.localeCompare(b.f));
     const equipos = j => (j.events || []).map(compactaPartido).filter(Boolean).map(p => ({ ...p, min: '' })).map(sano);
     if (v.nba) otros.nba = equipos(v.nba);
+    if (v.nfl) otros.nfl = equipos(v.nfl); else if (mes > 1 && mes < 8) otros.nfl = [];
+    if (v.nhl) otros.nhl = equipos(v.nhl); else if (mes > 5 && mes < 9) otros.nhl = [];
+    if (v.ufc) { otros.ufc = compactaUFC(v.ufc); otros.tufc = Date.now(); }
     if (v.mlb) otros.mlb = equipos(v.mlb); else if (mes < 2 || mes > 10) otros.mlb = [];
     if (v.f1) { otros.f1 = compactaF1(v.f1); otros.tf1 = Date.now(); }
     otros.t = Date.now();
@@ -1981,38 +2090,80 @@ function pintarDeps() {
   el.innerHTML = DEPS.map(d => { const v = d.id === 'futbol' ? (depDatos ? Object.values(depDatos.ligas).flat().filter(p => p.st === 'in').length : 0) : vivosDe(d.id);
     return `<button data-d="${d.id}" class="${d.id === depDep ? 'on' : ''}">${d.n}${v ? ' <i class="pv" title="En vivo"></i>' : ''}</button>`; }).join('');
 }
-function bloqueEquipos(titulo, ps) {
+// v70: cada deporte tiene Próximos y Resultados, como el fútbol
+function bloqueEquipos(titulo, ps, vista, max = 12) {
   if (!ps.length) return '';
-  const vivo = ps.filter(p => p.st === 'in'), res = ps.filter(p => p.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, 8), prox = ps.filter(p => p.st === 'pre').slice(0, 8);
-  return `<div class="lg-h">${esc(titulo)}${vivo.length ? ` · ${vivo.length} en vivo` : ''}</div>${grupoPorDia([...vivo, ...prox].map(p => ({ p })))}${res.length ? `<div class="pt-dia">Resultados</div>${res.map(p => filaPartido(p)).join('')}` : ''}`;
+  if (vista === 'res') {
+    const res = ps.filter(p => p.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, max);
+    return res.length ? `<div class="lg-h">${esc(titulo)}</div>${res.map(p => filaPartido(p)).join('')}` : '';
+  }
+  const vivo = ps.filter(p => p.st === 'in'), prox = ps.filter(p => p.st === 'pre').sort((a, b) => a.f.localeCompare(b.f)).slice(0, max);
+  const lista = [...vivo, ...prox].slice(0, max < 9 ? Math.max(3, vivo.length) : 99);
+  return lista.length ? `<div class="lg-h">${esc(titulo)}${vivo.length ? ` · ${vivo.length} en vivo` : ''}</div>${grupoPorDia(lista.map(p => ({ p })))}` : '';
+}
+const LIGAS_MAS = [{ id: 'nba', n: 'NBA' }, { id: 'nfl', n: 'NFL' }, { id: 'nhl', n: 'NHL' }, { id: 'f1', n: 'Fórmula 1' }, { id: 'ufc', n: 'UFC' }, { id: 'mlb', n: 'MLB', t: 'Grandes Ligas (MLB)' }];
+const hayMas = id => id === 'f1' ? !!(otros.f1 && ((otros.f1.ses || []).length || (otros.f1.cal || []).length)) : (otros[id] || []).length > 0;
+// Orden en "Todos": lo que está en vivo, luego lo más pronto (Próximos) o lo más reciente (Resultados)
+function ordenLiga(id, res) {
+  const it = id === 'f1' ? ((otros.f1 || {}).ses || []) : id === 'ufc' ? otros.ufc.flatMap(e => e.peleas) : otros[id];
+  if (it.some(x => x.st === 'in')) return -1e15;
+  const ts = it.filter(x => res ? x.st === 'post' : x.st === 'pre').map(x => new Date(x.f).getTime());
+  return !ts.length ? 1e15 : res ? -Math.max(...ts) : Math.min(...ts);
+}
+function htmlLigaMas(l, vista, max) {
+  return l.id === 'f1' ? resumenF1(vista) : l.id === 'ufc' ? htmlUFC(vista, max) : bloqueEquipos(l.t || l.n, otros[l.id], vista, max);
+}
+function pintarMasF() {
+  const el = $('#dMasF'); if (!el) return;
+  const L = LIGAS_MAS.filter(l => hayMas(l.id)); if (masF !== 'todos' && !L.some(l => l.id === masF)) masF = 'todos';
+  el.innerHTML = [{ id: 'todos', n: 'Todos' }, ...L].map(l => `<button data-mf="${l.id}" class="${l.id === masF ? 'on' : ''}">${esc(l.n)}${l.id !== 'todos' && vivosLiga(l.id) ? ' <i class="pv"></i>' : ''}</button>`).join('');
+}
+function htmlMas(vista) {
+  const res = vista === 'res';
+  if (masF !== 'todos') {
+    const l = LIGAS_MAS.find(x => x.id === masF), h = htmlLigaMas(l, vista, 12);
+    return h || `<p class="vacio">${res ? 'No hay resultados recientes' : 'No hay nada programado estos días'} en ${esc(l.n)}.</p>`;
+  }
+  // Todos: cada deporte con pocas filas para que se vea variedad (antes el baloncesto llenaba la pantalla)
+  const bl = LIGAS_MAS.filter(l => hayMas(l.id)).map(l => ({ l, h: htmlLigaMas(l, vista, 2), o: ordenLiga(l.id, res) })).filter(x => x.h).sort((a, b) => a.o - b.o);
+  return (bl.length ? bl.map(x => x.h + (x.l.id !== 'f1' ? `<button class="mas-ver" data-mf="${x.l.id}">Ver todo ${esc(x.l.n)} ›</button>` : '')).join('')
+    : `<p class="vacio">${res ? 'No hay resultados recientes' : 'No hay partidos ni carreras programados estos días'}.</p>`)
+    + '<p class="dep-act">Atletismo, voleibol, boxeo y otros deportes salen en las noticias de abajo.</p>';
+}
+function vistaInicial(id) {
+  if (id === 'ciclismo') return ciclismoAhora().en.length ? 'prox' : 'res';
+  if (id === 'tenis') return !otros.tenis.length || otros.tenis.some(m => m.st !== 'post') ? 'prox' : 'res';
+  return LIGAS_MAS.some(l => hayMas(l.id) && ordenLiga(l.id, false) < 1e15) || !LIGAS_MAS.some(l => hayMas(l.id)) ? 'prox' : 'res';
 }
 function pintarOtro() {
   const box = $('#dOtroC'); if (!box) return;
-  const hay = otros.t > 0;
-  if (depDep === 'ciclismo') {
-    const { en, prox } = ciclismoAhora();
-    box.innerHTML = (en.length ? `<div class="pt-dia">En carrera</div>${en.map(c => `<div class="cic on"><span class="cic-k">HOY</span><span><b>${esc(c.n)}</b><small>${esc(c.p)} · ${esc(fechaCic(c))}</small></span></div>`).join('')}` : '')
-      + `<div class="pt-dia">Próximas carreras 2027</div>${prox.slice(0, 8).map(c => `<div class="cic${c.gran ? ' gran' : ''}"><span class="cic-k">${esc(faltan(c))}</span><span><b>${esc(c.n)}</b><small>${esc(c.p)} · ${esc(fechaCic(c))}</small></span></div>`).join('') || '<p class="vacio">El calendario 2027 ya pasó. Pronto se carga el de 2028.</p>'}`
-      + '<p class="dep-act">Por ahora no hay una fuente gratuita y abierta con resultados de ciclismo en vivo. Las etapas y clasificaciones salen en las noticias de abajo.</p>';
-    return;
-  }
-  if (!hay) { box.innerHTML = otrosErr ? '<p class="err">No se pudieron cargar los datos. Revisa tu conexión.</p>' : '<span class="skel" style="height:180px"></span>'; return; }
+  const v = otroVista, seg = $('#dOtroV');
+  if (seg) seg.querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.v === v); if (b.dataset.v === 'prox') b.textContent = depDep === 'ciclismo' ? 'Calendario' : 'Próximos'; });
+  const mf = $('#dMasF'); if (mf) { mf.hidden = depDep !== 'mas'; if (depDep === 'mas') pintarMasF(); }
+  if (depDep === 'ciclismo') { box.innerHTML = v === 'res' ? htmlCicRes() : htmlCicCal(); return; }
+  if (!otros.t) { box.innerHTML = otrosErr ? '<p class="err">No se pudieron cargar los datos. Revisa tu conexión.</p>' : '<span class="skel" style="height:180px"></span>'; return; }
   if (depDep === 'tenis') {
-    const T = otros.tenis, vivo = T.filter(m => m.st === 'in'), prox = T.filter(m => m.st === 'pre').slice(0, 12), res = T.filter(m => m.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, 12);
+    const T = otros.tenis;
+    if (!T.length) { box.innerHTML = '<p class="vacio">No hay torneos ATP ni WTA en juego estos días. La temporada 2027 arranca en enero.</p>'; return; }
     const porTorneo = L => [...new Set(L.map(m => m.torneo + ' · ' + m.tour))].map(k => `<div class="lg-h">${esc(k)}</div>${L.filter(m => m.torneo + ' · ' + m.tour === k).map(m => filaTenis(m)).join('')}`).join('');
-    box.innerHTML = T.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${porTorneo(vivo)}` : '') + (prox.length ? `<div class="pt-dia">Próximos</div>${porTorneo(prox)}` : '') + (res.length ? `<div class="pt-dia">Resultados</div>${porTorneo(res)}` : '')
-      : '<p class="vacio">No hay torneos ATP ni WTA en juego estos días. La temporada 2027 arranca en enero.</p>';
+    if (v === 'res') {
+      const res = T.filter(m => m.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, 24);
+      box.innerHTML = res.length ? porTorneo(res) : '<p class="vacio">Todavía no hay resultados en los torneos de esta semana.</p>';
+      return;
+    }
+    const vivo = T.filter(m => m.st === 'in'), prox = T.filter(m => m.st === 'pre').slice(0, 16);
+    box.innerHTML = vivo.length + prox.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${porTorneo(vivo)}` : '') + (prox.length ? `<div class="pt-dia">Próximos</div>${porTorneo(prox)}` : '')
+      : '<p class="vacio">No hay partidos programados en los próximos días. Toca Resultados para ver cómo terminaron los últimos.</p>';
     return;
   }
-  const h = bloqueEquipos('NBA', otros.nba) + htmlF1(otros.f1) + bloqueEquipos('Grandes Ligas (MLB)', otros.mlb);
-  box.innerHTML = (h || '<p class="vacio">No hay partidos de NBA ni carreras estos días.</p>') + '<p class="dep-act">Atletismo, voleibol, boxeo y otros deportes salen en las noticias de abajo.</p>';
+  box.innerHTML = htmlMas(v);
 }
 function aplicarDep() {
   const sec = $('#p-deportes'); if (!sec) return;
   const fut = depDep === 'futbol';
   sec.classList.toggle('otro-dep', !fut); $('#dOtro').hidden = fut;
   const d = DEPS.find(x => x.id === depDep);
-  if (!fut) $('#dAct').textContent = depDep === 'ciclismo' ? 'Calendario y noticias' : depDep === 'tenis' ? 'ATP y WTA · individuales' : 'NBA, Fórmula 1 y más';
+  if (!fut) $('#dAct').textContent = depDep === 'ciclismo' ? 'Resultados, calendario y noticias' : depDep === 'tenis' ? 'ATP y WTA · individuales' : 'NBA, NFL, NHL, Fórmula 1, UFC y más';
   $('#dOtroT').textContent = d.n;
   const ns = $('#dNotSeg'); ns.hidden = !fut; let hay = 0; if (!fut) try { hay = itemsCat('deporte').filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)).length; } catch {}
   ns.previousElementSibling.textContent = fut || hay < 2 ? 'Noticias deportivas' : `Noticias de ${d.id === 'mas' ? 'otros deportes' : d.n.toLowerCase()}`;
@@ -2021,8 +2172,9 @@ function aplicarDep() {
 function irDeporte(id) {
   if (!DEPS.some(d => d.id === id)) return;
   const cambio = id !== depDep; depDep = id; metrica('deporte:' + id);
+  if (cambio) { otroVista = vistaInicial(id); masF = 'todos'; }
   aplicarDep();
-  if (id === 'futbol') pintarDeportes(); else { pintarOtro(); cargarOtros(); }
+  if (id === 'futbol') pintarDeportes(); else { pintarOtro(); cargarOtros(); if (id === 'ciclismo') cargarCicRes(); }
   if (cambio) mazoDep.cargar();
   // si la barra iba fija más abajo, se vuelve al inicio del deporte elegido
   try { const b = $('#dDep'), t = b.previousElementSibling; if (cambio && b.classList.contains('fijo')) scroller.scrollTo({ top: scroller.scrollTop + t.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + 8, behavior: 'smooth' }); } catch {}
@@ -2033,6 +2185,13 @@ try {
   new IntersectionObserver(([e]) => b.classList.toggle('fijo', !e.isIntersecting && e.boundingClientRect.top < e.rootBounds.top), { root: scroller, threshold: 0 }).observe(t);
 } catch {}
 $('#dDep').addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (b && b.dataset.d !== depDep) { irDeporte(b.dataset.d); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } });
+$('#dOtroV').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b || b.dataset.v === otroVista) return; otroVista = b.dataset.v; metrica('dep_vista:' + depDep + ':' + otroVista); pintarOtro(); if (depDep === 'ciclismo' && otroVista === 'res') cargarCicRes(); });
+$('#dOtro').addEventListener('click', e => {
+  const b = e.target.closest('[data-mf]'); if (!b || b.dataset.mf === masF) return;
+  masF = b.dataset.mf; pintarOtro();
+  try { const c = $(`#dMasF button[data-mf="${masF}"]`); if (c) c.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch {}
+  if (b.classList.contains('mas-ver')) try { const r = $('#dOtro').getBoundingClientRect(), top = scroller.getBoundingClientRect().top; if (r.top < top) scroller.scrollTo({ top: scroller.scrollTop + r.top - top - 70, behavior: 'smooth' }); } catch {}
+});
 aplicarDep(); if (depDep !== 'futbol') pintarOtro();
 
 /* =========================================================
@@ -2907,8 +3066,9 @@ const feedPortada = (() => {
   function bTenis() {
     if (!otrosFrescos()) return null;
     const ahora = Date.now(), est = m => m.st === 'in' ? 0 : m.st === 'pre' ? 1 : 2;
-    const L = otros.tenis.filter(m => m.st === 'in' || (m.st === 'pre' && new Date(m.f) - ahora < 36 * 36e5) || (m.st === 'post' && ahora - new Date(m.f) < 30 * 36e5))
+    let L = otros.tenis.filter(m => m.st === 'in' || (m.st === 'pre' && new Date(m.f) - ahora < 36 * 36e5) || (m.st === 'post' && ahora - new Date(m.f) < 30 * 36e5))
       .sort((a, b) => est(a) - est(b) || (est(a) === 2 ? b.f.localeCompare(a.f) : a.f.localeCompare(b.f))).slice(0, 4);
+    if (!L.length) L = otros.tenis.filter(m => m.st === 'post' && ahora - new Date(m.f) < 4 * 864e5).sort((a, b) => b.f.localeCompare(a.f)).slice(0, 3);   // v70: si no hay nada hoy, los últimos resultados
     if (!L.length) return null;
     const vivos = otros.tenis.filter(m => m.st === 'in').length;
     return { html: `${cab(vivos ? `Tenis · ${vivos} en vivo` : 'Tenis', btnVer('Ver tenis', aDep('tenis')), '#b5e61d')}
@@ -2917,25 +3077,31 @@ const feedPortada = (() => {
   function bMasDep() {
     if (!otrosFrescos()) return null;
     const ahora = Date.now(), est = p => p.st === 'in' ? 0 : p.st === 'pre' ? 1 : 2, ventana = p => { const t = new Date(p.f).getTime(); return p.st === 'in' || (p.st === 'pre' && t - ahora < 30 * 36e5) || (p.st === 'post' && ahora - t < 16 * 36e5); };
-    const L = [...otros.nba.map(p => ({ p, l: 'NBA' })), ...otros.mlb.map(p => ({ p, l: 'MLB' }))].filter(x => ventana(x.p)).sort((a, b) => est(a.p) - est(b.p) || a.p.f.localeCompare(b.p.f)).slice(0, 3);
+    // v70: uno por liga (NBA, NFL, NHL, MLB) para que se vea variedad y no solo baloncesto
+    const L = [['nba', 'NBA'], ['nfl', 'NFL'], ['nhl', 'NHL'], ['mlb', 'MLB']].map(([k, l]) => { const p = (otros[k] || []).filter(ventana).sort((a, b) => est(a) - est(b) || (est(a) === 2 ? b.f.localeCompare(a.f) : a.f.localeCompare(b.f)))[0]; return p ? { p, l } : null; })
+      .filter(Boolean).sort((a, b) => est(a.p) - est(b.p) || a.p.f.localeCompare(b.p.f)).slice(0, 3);
     const f = otros.f1, car = f && f.ses ? f.ses.find(s => s.carrera) : null;
     let f1 = '';
     if (car && Math.abs(new Date(car.f) - ahora) < 4 * 864e5) {
       const vivoF1 = f.ses.find(s => s.st === 'in');
       f1 = `<div class="fd-f1"><small>Fórmula 1</small><b>${esc(f.n)}</b><span>${vivoF1 ? `${esc(vivoF1.tipo)} en vivo` : car.st === 'post' && car.top[0] ? `Ganó ${esc(car.top[0].n)}` : `Carrera ${esc(etiquetaDia(car.f).toLowerCase())} · ${esc(horaCorta(car.f))}`}</span></div>`;
     }
-    if (!L.length && !f1) return null;
+    let ufc = '';
+    const ev = otros.ufc.find(e => Math.abs(new Date(e.f) - ahora) < 2 * 864e5), m = ev && ev.peleas[0];
+    if (m) { const g = m.a.win ? m.a : m.b.win ? m.b : null; ufc = `<div class="fd-f1"><small>UFC</small><b>${esc(ev.n)}</b><span>${m.st === 'in' ? 'Pelea estelar en vivo' : m.st === 'post' && g ? `Pelea estelar: ganó ${esc(g.full || g.n)}` : `${esc(m.a.n)} vs. ${esc(m.b.n)} · ${esc(etiquetaDia(m.f).toLowerCase())} ${esc(horaCorta(m.f))}`}</span></div>`; }
+    if (!L.length && !f1 && !ufc) return null;
     const vivos = L.filter(x => x.p.st === 'in').length;
     return { html: `${cab(vivos ? `Más deportes · ${vivos} en vivo` : 'Más deportes', btnVer('Ver más', aDep('mas')), '#ff9f43')}
-      <div class="cardx fd-fut" data-fa="${act(aDep('mas'))}">${f1}${L.map(x => `<div class="fd-pt"><small>${x.l}${x.p.st === 'pre' && etiquetaDia(x.p.f) !== 'Hoy' ? ' · ' + esc(etiquetaDia(x.p.f)) : ''}</small>${filaPartido(x.p)}</div>`).join('')}</div>` };
+      <div class="cardx fd-fut" data-fa="${act(aDep('mas'))}">${f1}${ufc}${L.map(x => `<div class="fd-pt"><small>${x.l}${x.p.st === 'pre' && etiquetaDia(x.p.f) !== 'Hoy' ? ' · ' + esc(etiquetaDia(x.p.f)) : ''}</small>${filaPartido(x.p)}</div>`).join('')}</div>` };
   }
   function bCiclismo() {
     const { en, prox } = ciclismoAhora(), c = en[0] || (prox[0] && diaN(diaLocal(prox[0].i)) - diaN(hoy0()) <= 60 ? prox[0] : null);
     const notas = itemsCat('deporte').filter(x => RE_DEP.ciclismo.test(x.title + ' ' + x.summary) && !usados.has(x.link)).slice(0, 2);
-    if (!c && !notas.length) return null;
+    const ult = cicRes.l.find(r => diaN(hoy0()) - diaN(diaLocal(r.f)) <= 14);   // v70: último podio si fue en las dos últimas semanas
+    if (!c && !notas.length && !ult) return null;
     notas.forEach(x => usados.add(x.link));
     return { html: `${cab('Ciclismo', btnVer('Ver ciclismo', aDep('ciclismo')), '#f7b731')}
-      <div class="cardx fd-cic" data-fa="${act(aDep('ciclismo'))}">${c ? `<div class="cic on"><span class="cic-k">${en[0] ? 'EN CARRERA' : esc(faltan(c))}</span><span><b>${esc(c.n)}</b><small>${esc(c.p)} · ${esc(fechaCic(c))}</small></span></div>` : ''}
+      <div class="cardx fd-cic" data-fa="${act(aDep('ciclismo'))}">${ult ? filaCic(ult) : ''}${c ? `<div class="cic on"><span class="cic-k">${en[0] ? 'EN CARRERA' : esc(faltan(c))}</span><span><b>${esc(c.n)}</b><small>${esc(c.p)} · ${esc(fechaCic(c))}</small></span></div>` : ''}
       ${notas.map(x => `<div class="fd-cn"><b>${esc(recorta(x.title, 110))}</b><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small></div>`).join('')}</div>` };
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
