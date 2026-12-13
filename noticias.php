@@ -4,8 +4,12 @@
  *   noticias.php?f=clave   → un feed
  *   noticias.php?todo=1    → todos los feeds. Se sirve siempre una foto ya armada (cache/todo.json) al instante;
  *                            la renovación ocurre aparte: tarea programada (cron) o, de respaldo, después de responder.
+ *   noticias.php?ext=clave → los extractos largos de un medio ({enlace: texto}); la app los pide al abrir una noticia
+ *   noticias.php?medir=1   → cuánto texto da cada medio (promedio de caracteres del resumen y del extracto)
  *   php noticias.php cron  → renueva todo (para la tarea programada de Hostinger, cada 10 minutos)
  * Devuelve título, enlace, fecha, imagen y un resumen corto de cada noticia.
+ * El extracto largo (hasta ~3 párrafos) sale solo de lo que el medio publica en su propio feed (description o
+ * content:encoded), nunca de la página del artículo; se guarda aparte para que la carga de la portada no pese más.
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: public, max-age=300');
@@ -94,6 +98,42 @@ function corta($s, $n) {
     $s = mb_substr($s, 0, $n, 'UTF-8');
     return preg_replace('/\s+\S*$/u', '', $s) . '…';
 }
+/** Texto en párrafos a partir del HTML del feed. */
+function parrafos($html, $titulo) {
+    $h = preg_replace('/<(script|style|figure|figcaption|iframe|table)\b[^>]*>.*?<\/\1>/is', ' ', (string) $html);
+    $h = preg_replace('/<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/i', "\n\n", $h);
+    $t = html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $out = []; $nt = mb_strtolower($titulo, 'UTF-8');
+    foreach (preg_split('/\n\s*\n/u', $t) as $p) {
+        $p = trim(preg_replace('/\s+/u', ' ', $p));
+        $p = trim(preg_replace('/\s*(\[(…|\.\.\.|&hellip;)\]|\(…\))\s*$/u', '', $p));
+        if (mb_strlen($p, 'UTF-8') < 40 || mb_strtolower($p, 'UTF-8') === $nt) continue;
+        if (preg_match('/^(the post|la entrada|el artículo|lea también|lee también|le puede interesar|te puede interesar|siga leyendo|sigue leyendo|continúa leyendo|continuar leyendo|leer más|haga clic|suscr|vea también|mira también|también le puede|recomendado|en video|ver video)\b/iu', $p)) continue;
+        if (preg_match('/appeared first on|apareció primero en|se publicó primero en/iu', $p)) continue;
+        $out[] = $p;
+    }
+    return $out;
+}
+/** Extracto para leer en la app: hasta 3 párrafos y ~1000 caracteres, cortado en una frase. Vacío si no aporta más que el resumen. */
+function extracto($desc, $cont, $titulo, $resumen) {
+    $a = parrafos($desc, $titulo); $b = parrafos($cont, $titulo);
+    $la = mb_strlen(implode(' ', $a), 'UTF-8'); $lb = mb_strlen(implode(' ', $b), 'UTF-8');
+    $ps = $lb > $la + 60 ? $b : $a;
+    $sel = []; $n = 0;
+    foreach ($ps as $p) {
+        if (count($sel) >= 3 || $n >= 650) break;
+        $lp = mb_strlen($p, 'UTF-8');
+        if ($n + $lp > 1000) {
+            $c = mb_substr($p, 0, 1000 - $n, 'UTF-8');
+            if (preg_match('/^(.{80,}[.!?…»”"])\s/su', $c . ' ', $m)) { $sel[] = $m[1]; }
+            elseif (!$sel) { $sel[] = preg_replace('/\s+\S*$/u', '', $c) . '…'; }
+            break;
+        }
+        $sel[] = $p; $n += $lp;
+    }
+    $txt = implode("\n\n", $sel);
+    return mb_strlen($txt, 'UTF-8') > mb_strlen($resumen, 'UTF-8') + 80 ? $txt : '';
+}
 function imagen($it) {
     $img = '';
     $media = $it->children('http://search.yahoo.com/mrss/');
@@ -138,7 +178,11 @@ function parsear($xml, $max, $gn = false) {
         $resumen = limpio((string) $it->description);
         if ($resumen === '') $resumen = limpio((string) $it->summary . (string) $it->children('http://purl.org/rss/1.0/modules/content/')->encoded);
         if ($resumen === $titulo || $gn) $resumen = '';
-        $items[] = ['title' => $titulo, 'link' => $link, 'date' => $ts ? date('c', $ts) : null, 'image' => imagen($it), 'summary' => corta($resumen, 320)];
+        $resumen = corta($resumen, 320);
+        $cont = (string) $it->children('http://purl.org/rss/1.0/modules/content/')->encoded;
+        if ($cont === '') $cont = (string) $it->content;
+        $ext = $gn ? '' : extracto((string) $it->description ?: (string) $it->summary, $cont, $titulo, $resumen);
+        $items[] = ['title' => $titulo, 'link' => $link, 'date' => $ts ? date('c', $ts) : null, 'image' => imagen($it), 'summary' => $resumen, 'ext' => $ext];
     }
     return $items;
 }
@@ -191,12 +235,14 @@ function registrarFalla($k, $code) {
     global $DIR; $f = "$DIR/fallas.json"; $d = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
     $d[$k] = ['n' => ($d[$k]['n'] ?? 0) + 1, 'code' => $code, 't' => date('c')]; @file_put_contents($f, json_encode($d), LOCK_EX);
 }
+/** Quita los extractos largos (van aparte, en ?ext=). */
+function sinExt(array $feeds) { foreach ($feeds as $k => $l) foreach ($l as $i => $x) unset($feeds[$k][$i]['ext']); return $feeds; }
 /** Renueva todo y deja una foto completa en cache/todo.json. Un solo proceso a la vez. */
 function renovarTodo(array $FEEDS, $DIR, $TTL, $MAX, $forzar = false) {
     $lk = fopen("$DIR/renovar.lock", 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return null;
     @set_time_limit(120);
     $feeds = obtener(array_keys($FEEDS), $FEEDS, $DIR, $forzar ? 0 : $TTL, $MAX);
-    $js = json_encode(['feeds' => $feeds, 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $js = json_encode(['feeds' => sinExt($feeds), 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if (array_sum(array_map('count', $feeds)) > 50) { @file_put_contents("$DIR/todo.tmp", $js, LOCK_EX); @rename("$DIR/todo.tmp", "$DIR/todo.json"); }
     flock($lk, LOCK_UN); fclose($lk);
     return $js;
@@ -216,10 +262,29 @@ if (isset($_GET['todo'])) {
         exit;
     }
     $js = renovarTodo($FEEDS, $DIR, $TTL, $MAX);
-    if ($js === null) { $feeds = []; foreach (array_keys($FEEDS) as $k) { $f = "$DIR/v3-$k.json"; $feeds[$k] = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []; } $js = json_encode(['feeds' => $feeds, 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
+    if ($js === null) { $feeds = []; foreach (array_keys($FEEDS) as $k) { $f = "$DIR/v3-$k.json"; $feeds[$k] = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []; } $js = json_encode(['feeds' => sinExt($feeds), 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
     echo $js; exit;
+}
+if (isset($_GET['ext'])) {
+    // Solo lee la copia del servidor (no descarga nada): sirve igual para uno o para miles de usuarios.
+    $k = preg_replace('/[^a-z]/', '', strtolower((string) $_GET['ext']));
+    if (!isset($FEEDS[$k])) salir(400, ['error' => 'feed desconocido']);
+    $f = "$DIR/v3-$k.json"; $x = [];
+    foreach ((is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []) as $it) if (!empty($it['ext'])) $x[$it['link']] = $it['ext'];
+    echo json_encode(['x' => (object) $x], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
+}
+if (isset($_GET['medir'])) {
+    header('Cache-Control: no-store');
+    $r = [];
+    foreach (array_keys($FEEDS) as $k) {
+        $f = "$DIR/v3-$k.json"; $l = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
+        $n = count($l); $s = $e = $ce = 0;
+        foreach ($l as $it) { $s += mb_strlen($it['summary'] ?? '', 'UTF-8'); $le = mb_strlen($it['ext'] ?? '', 'UTF-8'); $e += $le; if ($le) $ce++; }
+        $r[$k] = ['notas' => $n, 'resumen' => $n ? round($s / $n) : 0, 'extracto' => $ce ? round($e / $ce) : 0, 'con_extracto' => $ce];
+    }
+    echo json_encode($r, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit;
 }
 $f = isset($_GET['f']) ? preg_replace('/[^a-z]/', '', strtolower($_GET['f'])) : '';
 if (!isset($FEEDS[$f])) salir(400, ['error' => 'feed desconocido']);
 $r = obtener([$f], $FEEDS, $DIR, $TTL, $MAX);
-echo json_encode(['items' => $r[$f], 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+echo json_encode(['items' => sinExt($r)[$f], 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

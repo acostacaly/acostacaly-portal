@@ -982,6 +982,22 @@ function loClave(x) {
   if (elegidas.length < 2) return '';
   return `<div class="clave"><div class="lbl"><span>Lo clave</span><span class="faint">de ${plural(vistos.size, 'medio')}</span></div><ul>${elegidas.map(o => `<li>${esc(o.f)} <small>${esc(o.src)}</small></li>`).join('')}</ul></div>`;
 }
+// Texto más largo de la nota (v75): hasta 3 párrafos que el propio medio publica en su feed. El servidor lo guarda
+// aparte (noticias.php?ext=medio) y la app lo pide al abrir; lo leído queda en el teléfono para verlo sin señal.
+const extLector = (() => {
+  let mem = store.get('extNotas', {}); const pedidos = new Map();
+  const guardar = (link, t) => { mem[link] = [Date.now(), t]; const ks = Object.keys(mem); if (ks.length > 80) ks.sort((a, b) => mem[a][0] - mem[b][0]).slice(0, ks.length - 80).forEach(k => delete mem[k]); try { store.set('extNotas', mem); } catch {} };
+  const yaEsta = x => (mem[x.link] || [])[1] || '';
+  async function pedir(x) {
+    if (yaEsta(x)) return yaEsta(x);
+    if (!x.feed || !FEEDS[x.feed] || !location.protocol.startsWith('http')) return '';
+    let p = pedidos.get(x.feed);
+    if (!p || Date.now() - p.t > 5 * 60e3) { p = { t: Date.now(), pr: getJSON('noticias.php?ext=' + encodeURIComponent(x.feed), 8000).then(j => (j && j.x) || {}).catch(() => { pedidos.delete(x.feed); return {}; }) }; pedidos.set(x.feed, p); }
+    const t = (await p.pr)[x.link] || ''; if (t) guardar(x.link, t); return t;
+  }
+  const html = t => String(t).split(/\n{2,}/).map(q => q.trim()).filter(Boolean).map(q => `<p>${esc(q)}</p>`).join('');
+  return { yaEsta, pedir, html };
+})();
 function abrirLector(x, lista, idx) {
   metrica('leer:' + (x.cat || 'otra'));
   abrirHoja(x.src, (c, el) => {
@@ -993,7 +1009,7 @@ function abrirLector(x, lista, idx) {
         ${x.image ? `<div class="img"><img alt="" src="${esc(x.image)}" onload="this.classList.add('ok')" onerror="this.parentNode.remove()"></div>` : ''}
         <div class="meta">${x.cat ? `<span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat))}</span>` : ''}${metaNota(x)}</div>
         <h1>${esc(x.title)}</h1>
-        ${x.summary ? `<p>${esc(x.summary)}</p>` : ''}
+        <div class="l-txt">${extLector.yaEsta(x) ? extLector.html(extLector.yaEsta(x)) : x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
         <div class="acc2"><a class="btn-lg pri" href="${esc(x.link)}" target="_blank" rel="noopener">Leer completa ${IC.flecha}</a>
           <button class="btn-lg ico" id="lGuar" aria-label="Guardar">${esGuardada(x) ? IC.guardado : IC.guardar}</button>
           <button class="btn-lg ico wa" id="lWa" aria-label="Compartir por WhatsApp">${IC_WA}</button>
@@ -1010,6 +1026,15 @@ function abrirLector(x, lista, idx) {
       $('#lComp').onclick = () => compartirTodo({ titulo: x.title, texto: x.title, url: x.link, origen: 'noticia' });
       $('#lHist').onclick = async () => { const f = await imagenHistoria({ etiqueta: nomCat(x.cat) || 'Noticias', titulo: x.title, pie: x.src, sub: x.date ? hace(x.date) : '' }); compartirTodo({ titulo: x.title, texto: `${x.title}\n${x.link}`, archivo: f, origen: 'historia' }); };
       if (sig) $('#lSig').onclick = () => { pinta(sig, i + 1); c.scrollTop = 0; };
+      // Pide el texto largo; si este medio no da más, y la nota no trae resumen, muestra el de otro medio con la misma historia.
+      pinta.vez = (pinta.vez || 0) + 1; const vez = pinta.vez, txt = c.querySelector('.l-txt'), av = c.querySelector('.lector .aviso');
+      (async () => {
+        let t = await extLector.pedir(x), de = x;
+        if (!t && !x.summary) { const g = grupoDe.get(x.link); for (const y of ((g && g.items) || [])) { if (y.link === x.link || y.src === x.src) continue; t = await extLector.pedir(y) || y.summary; if (t) { de = y; break; } } }
+        if (!t || vez !== pinta.vez || !txt.isConnected) return;
+        txt.innerHTML = extLector.html(t) + (de !== x ? `<small class="l-de">Así lo resume ${esc(de.src)}</small>` : '');
+        if (av) av.textContent = de !== x ? `Texto publicado por ${de.src}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`;
+      })();
       const om = otrosMedios.l || []; c.querySelectorAll('.om-i').forEach(b => b.onclick = () => { metrica('otros_medios'); const y = om[+b.dataset.om], k = lista ? lista.indexOf(y) : -1; pinta(y, k >= 0 ? k : i); c.scrollTop = 0; });
     };
     pinta(x, idx || 0);
@@ -1447,7 +1472,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 75;
+const VER = 76;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
