@@ -1312,7 +1312,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .calc-mon small{font-size:10.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .calc-mon button.on{color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--mc) 82%,#000),color-mix(in srgb,var(--mc) 52%,#000));box-shadow:0 6px 16px -8px var(--mc)}
 .calc-mon .calc-m-cop.on,.calc-mon .calc-m-oro.on{color:#1d1400;background:linear-gradient(135deg,var(--mc),color-mix(in srgb,var(--mc) 78%,#000))}
-.calc-pan{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;padding:12px 16px 14px;text-align:right;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;
+.calc-pan{position:relative;overflow:hidden;isolation:isolate;border-radius:22px;padding:12px 16px 14px;text-align:right;height:150px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;
   background:linear-gradient(160deg,color-mix(in srgb,var(--mc) 20%,var(--bg)),var(--bg) 72%);border:1px solid color-mix(in srgb,var(--mc) 38%,var(--line));box-shadow:0 18px 40px -26px var(--mc);transition:border-color .4s,box-shadow .4s}
 .calc-pan::before{content:"";position:absolute;z-index:-1;width:240px;height:240px;right:-80px;top:-120px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--mc) 42%,transparent),transparent 70%);animation:calcAura 7s ease-in-out infinite alternate;pointer-events:none}
 @keyframes calcAura{to{transform:translate(-50px,34px) scale(1.25)}}
@@ -1324,7 +1324,6 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:inherit;borde
 .calc-res{font-family:var(--mono);font-size:var(--fs,42px);font-weight:600;letter-spacing:-.03em;line-height:1.12;word-break:break-all;cursor:copy;transform-origin:right center}
 .calc-res.salta{animation:calcSalta .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes calcSalta{0%{transform:scale(.84);opacity:.35}60%{transform:scale(1.04)}100%{transform:none}}
-.calc-pre{font-family:var(--mono);font-size:15px;font-weight:600;min-height:19px;color:color-mix(in srgb,var(--mc) 70%,var(--text))}
 .calc-eq-f{display:flex;gap:8px}
 .calc-eqv{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:9px 11px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--mc);text-align:left;animation:rotaIn .3s ease both}
 .calc-eqv small{font-size:11px;color:var(--muted);font-weight:600}
@@ -2020,7 +2019,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=83" defer onerror="__reparar()"></script>
+<script src="app.js?v=84" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
