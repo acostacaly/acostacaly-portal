@@ -221,7 +221,7 @@ const tensoJ = (() => {
 .jf-md{display:flex;flex-direction:column;align-items:center;gap:3px;position:relative;padding:0 2px}
 .jf-md b{font-size:12px;font-weight:800;color:var(--muted);margin-top:4px}.jf-md small{font-size:11px;line-height:1.25;color:var(--faint)}
 .jf-md.si b{color:var(--m)}.jf-md.si small{color:var(--muted)}
-.jf-md.sig b{color:var(--m)}.jf-md.sig small{color:var(--text)}.jf-md.sig span{border-color:var(--m)}
+.jf-md.jf-prox b{color:var(--m)}.jf-md.jf-prox small{color:var(--text)}.jf-md.jf-prox span{border-color:var(--m)}
 .jf-esc span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:15px;color:var(--faint);background:var(--card2);border:2px dashed var(--line)}
 .jf-esc span.si{background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.55),transparent 45%),var(--m);color:rgba(0,0,0,.5);border:0;box-shadow:0 3px 0 color-mix(in srgb,var(--m) 55%,#000)}
 .jf-esc span.esta{transform:scale(1.22);animation:jfEsta .6s cubic-bezier(.34,1.56,.64,1) 1.1s backwards}
@@ -453,7 +453,7 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, v
   const sig = escalera && escalera.find(([k]) => orden.indexOf(k) > ya);
   const mayus = t => t.charAt(0).toUpperCase() + t.slice(1);
   const esc = escalera ? `<div class="jf-esc">${escalera.map(([k, meta]) => { const tiene = orden.indexOf(k) <= ya, es = sig && sig[0] === k;
-      return `<div class="jf-md${tiene ? ' si' : ''}${es ? ' sig' : ''}" style="--m:${MEDALLA[k][1]}"><span class="${tiene ? 'si' : ''}${k === medalla ? ' esta' : ''}">★</span><b>${MEDALLA[k][0]}</b><small>${tiene ? '✓ ' : ''}${mayus(meta)}</small></div>`; }).join('')}</div>
+      return `<div class="jf-md${tiene ? ' si' : ''}${es ? ' jf-prox' : ''}" style="--m:${MEDALLA[k][1]}"><span class="${tiene ? 'si' : ''}${k === medalla ? ' esta' : ''}">★</span><b>${MEDALLA[k][0]}</b><small>${tiene ? '✓ ' : ''}${mayus(meta)}</small></div>`; }).join('')}</div>
     <div class="jf-sig">${sig ? `Siguiente: <b style="color:${MEDALLA[sig[0]][1]}">${MEDALLA[sig[0]][0].toLowerCase()}</b>` : '<b>Tienes la medalla más alta</b>'}</div>` : '';
   // Nivel de jugador: la barra sube con lo que ganaste en esta partida.
   const tot = store.get('jXP', 0), lvA = nivelDe(Math.max(0, tot - (xp || 0))), lvD = nivelDe(tot), subio = lvD.n > lvA.n;
