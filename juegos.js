@@ -434,7 +434,7 @@ const FIN_TONO = { bloques: '#ffb020', sudoku: '#a07cff', palabra: '#ffb020', ac
 const FIN_ICONO = { bloques: '🧱', sudoku: '🧩', palabra: '🔤', acueducto: '💧', fruteria: '🍓', c4: '🔴' };
 /* Resumen de fin de partida (v41): veredicto claro, cuánto faltó para el récord, la escalera de medallas,
    el avance de nivel y un reto concreto para la siguiente. Todo entra animado y en orden. */
-function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio }) {
+function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio, online }) {
   tensoJ.calma();
   const ov = document.createElement('div'); ov.className = 'j-fin';
   const m = medalla && MEDALLA[medalla], tono = FIN_TONO[id] || '#4cc3ff';
@@ -474,6 +474,7 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, v
     <div class="acc2">${acciones.map((a, i) => `<button class="btn${i === 0 ? ' pri' : ''}" data-ac="${i}">${a[0]}</button>`).join('')}</div></div>`;
   J.appendChild(ov);
   ov.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => acciones[+b.dataset.ac][1](ov));
+  if (online && online.lg) ligaFin(ov.querySelector('.jf'), online);   // puesto en el ranking, reto por enlace
   pulsar(ov);
   // Barras: arrancan después de que entra la tarjeta.
   setTimeout(() => ov.querySelectorAll('.jf-bar i[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; }), QUIETO ? 0 : 900);
@@ -508,6 +509,7 @@ function pintarJuegos() {
     <div class="j-perfil"><div class="j-niv"><span>Nivel</span><b>${lv.n}</b></div>
       <div class="j-xp"><div class="j-xp-t"><span>${nf(lv.xp - lv.desde, 0)} / ${nf(lv.hasta - lv.desde, 0)} XP</span><span>🏆 ${store.get('trofeos', 0)} · 🔥 ${rachaVig}</span></div><div class="j-xp-b"><i style="width:${Math.min(100, (lv.xp - lv.desde) / (lv.hasta - lv.desde) * 100)}%"></i></div></div>
       <button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></div>
+    ${ligaPortada()}
     <div class="cardx j-retos"><div class="lbl"><span>Retos de hoy</span><span class="faint">${R.hechos.length} de 3 · +50 XP c/u</span></div>
       ${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="j-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span>${ok ? '' : '<i>›</i>'}</button>`; }).join('')}
       <div class="j-retos-pie">${R.hechos.length === 3 ? '¡Día completo! Ganaste el trofeo de hoy.' : 'Completa los tres y gana el trofeo del día (+100 XP).'}</div></div>
@@ -526,6 +528,7 @@ function pintarJuegos() {
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
   el.onclick = e => {
+    if (e.target.closest('[data-lg-ap]')) { ligaApodo().then(y => { if (y) pintarJuegos(); }); return; }
     const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
@@ -566,19 +569,24 @@ const BQ_COL = 7;
 const BQ_HEX = ['#34e0b4', '#4cc3ff', '#ff4757', '#ffb020', '#a07cff', '#ff7ac6', '#7bd34f'];
 function jBloques() {
   limpiar(); limpiar = () => {};
-  const N = 8; let S = store.get('bqJuego', null);
-  const nuevaPieza = () => { const pesos = BQ_FORMAS.map((f, i) => i === 10 ? .5 : f.length >= 5 ? .8 : 1); let r = Math.random() * pesos.reduce((a, b) => a + b), i = 0; while ((r -= pesos[i]) > 0) i++; return { f: BQ_FORMAS[i], c: 1 + Math.floor(Math.random() * BQ_COL) }; };
-  const nuevo = () => ({ g: Array(N * N).fill(0), p: [nuevaPieza(), nuevaPieza(), nuevaPieza()], pts: 0, combo: 0 });
-  if (!S) S = nuevo();
+  const N = 8, op = tomarOp(); let enReto = !!(op && op.reto), S = enReto ? null : store.get('bqJuego', null);
+  // Las piezas salen de una semilla: con la misma semilla, dos personas reciben las mismas piezas en el mismo orden (para los retos).
+  const azar = T => T.sem ? mulberry32(T.sem * 977 + (T.nr = (T.nr || 0) + 1))() : Math.random();
+  const nuevaPieza = T => { const pesos = BQ_FORMAS.map((f, i) => i === 10 ? .5 : f.length >= 5 ? .8 : 1); let r = azar(T) * pesos.reduce((a, b) => a + b), i = 0; while ((r -= pesos[i]) > 0) i++; return { f: BQ_FORMAS[i], c: 1 + Math.floor(azar(T) * BQ_COL) }; };
+  const nuevo = (o = enReto ? op : null) => { const sem = o ? o.semilla : semAzar(), T = { g: Array(N * N).fill(0), p: [], pts: 0, combo: 0, sem, nr: 0 };
+    T.p = [nuevaPieza(T), nuevaPieza(T), nuevaPieza(T)]; T.lg = ligaNueva('bloques', 'dia', sem, '', o); return T; };
+  if (!S) S = nuevo(); else ligaSigue(S, 'bloques', 'dia', S.sem || 0, '', null);
+  const reloj = () => { S.lg.reloj = () => S.pz || 0; };   // el rival se compara pieza a pieza
+  reloj();
   const cabe = (f, r, c) => f.every(([y, x]) => r + y >= 0 && r + y < N && c + x >= 0 && c + x < N && !S.g[(r + y) * N + c + x]);
   const algunLugar = f => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (cabe(f, r, c)) return true; return false; };
-  const guardar = () => store.set('bqJuego', S);
+  const guardar = () => { if (!enReto) store.set('bqJuego', S); };
   guardar();
   J.innerHTML = `<div class="bq">${cabecera('bloques')}<div class="bq-hud"><div><small>Puntos</small><b id="bqP">0</b></div><div class="bq-combo" id="bqC"></div><div><small>Récord</small><b id="bqR">0</b></div></div>
     <div class="bq-meta" id="bqM"></div>
     <div class="bq-tab" id="bqT">${Array(N * N).fill(0).map((_, i) => `<i data-i="${i}"></i>`).join('')}</div>
     <div class="bq-bandeja" id="bqB"></div><button class="link-b bq-nuevo" id="bqNuevo">Empezar de nuevo</button></div>`;
-  conectarCabecera('bloques');
+  conectarCabecera('bloques'); ligaRival(S.lg, J.querySelector('.bq'));
   const tab = $('#bqT'), celdas = [...tab.children], band = $('#bqB');
   const meta = () => { const p = S.pts, m = p >= 3000 ? null : p >= 1500 ? [3000, 'oro'] : p >= 500 ? [1500, 'plata'] : [500, 'bronce'];
     $('#bqM').innerHTML = m ? `<span>Próxima medalla: <b style="color:${MEDALLA[m[1]][1]}">${MEDALLA[m[1]][0]}</b> a ${nf(m[0], 0)}</span><i style="width:${Math.min(100, p / m[0] * 100)}%"></i>` : '<span><b style="color:#ffc94d">¡Medalla de Oro asegurada!</b></span><i style="width:100%"></i>'; };
@@ -586,6 +594,7 @@ function jBloques() {
   const pinta = () => {
     celdas.forEach((el, i) => { el.className = S.g[i] ? 'c' + S.g[i] : ''; });
     tensoJ.fijar((S.g.filter(Boolean).length / (N * N) - .35) / .4);
+    ligaMarca(S.lg, S.pts);
     $('#bqP').textContent = nf(S.pts, 0); $('#bqR').textContent = nf(Math.max(store.get('rec:bloques', 0), S.pts), 0); meta();
     band.innerHTML = S.p.map((p, k) => { if (!p) return '<div class="bq-pz vacio"></div>';
       const h = Math.max(...p.f.map(a => a[0])) + 1, w = Math.max(...p.f.map(a => a[1])) + 1, ok = algunLugar(p.f);
@@ -598,15 +607,17 @@ function jBloques() {
     if (!on && el.getAnimations) el.getAnimations().forEach(a => a.cancel()); });
   const fin = () => {
     apagado(true); sonar('pierde'); tensoJ.calma();
-    const rec = store.get('rec:bloques', 0), nuevoRec = S.pts > rec; if (nuevoRec) store.set('rec:bloques', S.pts); store.set('bqJuego', null);
+    const rec = store.get('rec:bloques', 0), nuevoRec = S.pts > rec; if (nuevoRec) store.set('rec:bloques', S.pts); if (!enReto) store.set('bqJuego', null);
+    const lgFin = S.lg, rivalFin = enReto && S.lg.rv;
     const medalla = S.pts >= 3000 ? 'oro' : S.pts >= 1500 ? 'plata' : S.pts >= 500 ? 'bronce' : null;
     evento('bloques_pts', { pts: S.pts }); const xp = sumarXP(10 + Math.floor(S.pts / 100) + (nuevoRec ? 20 : 0));
     metrica('juego_fin:bloques');
     const proximo = Math.max(rec, S.pts), reto = !rec || nuevoRec ? `Pasa de ${nf(Math.ceil(proximo * 1.15 / 50) * 50, 0)} puntos` : S.pts >= rec * .85 ? `Rompe tu récord: ${nf(rec + 1, 0)} puntos` : (S.mc || 0) < 3 ? 'Encadena un combo ×3' : `Llega a ${nf(Math.ceil(S.pts * 1.3 / 50) * 50, 0)} puntos`;
-    setTimeout(() => finJuego({ id: 'bloques', titulo: 'No quedan jugadas', valor: nf(S.pts, 0), medalla, record: nuevoRec && rec > 0, xp,
+    setTimeout(() => finJuego({ id: 'bloques', titulo: rivalFin ? `Reto de ${esc(rivalFin.apodo)}` : 'No quedan jugadas', valor: nf(S.pts, 0), medalla, record: nuevoRec && rec > 0, xp,
+      online: { lg: lgFin, info: { pts: S.pts, pz: S.pz || 0, lin: S.lin || 0, mc: S.mc || 0 } },
       vsRec: { actual: S.pts, antes: rec, unidad: ' pts' }, stats: [['🧱', S.pz || 0, 'piezas'], ['✨', S.lin || 0, 'líneas'], ['🔥', '×' + (S.mc || 0), 'mejor combo']],
       escalera: [['bronce', '500 puntos'], ['plata', '1.500 puntos'], ['oro', '3.000 puntos']], reto,
-      acciones: [['Otra partida', ov => { S = nuevo(); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
+      acciones: [['Otra partida', ov => { if (enReto) { enReto = false; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); } S = nuevo(); reloj(); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
   };
   const colocar = (k, r, c) => {
     const p = S.p[k]; p.f.forEach(([y, x], j) => { const i = (r + y) * N + c + x; S.g[i] = p.c; celdas[i].className = 'c' + p.c;
@@ -627,7 +638,7 @@ function jBloques() {
     evento('bloques_pts', { pts: S.pts });
     setTimeout(() => {
       borrar.forEach(i => { S.g[i] = 0; });
-      if (S.p.every(x => !x)) { S.p = [nuevaPieza(), nuevaPieza(), nuevaPieza()]; nuevas = true; }
+      if (S.p.every(x => !x)) { S.p = [nuevaPieza(S), nuevaPieza(S), nuevaPieza(S)]; nuevas = true; }
       guardar(); pinta();
       if (!S.p.some(p => p && algunLugar(p.f))) setTimeout(fin, 400);
     }, lineas ? 280 : 0);
@@ -657,7 +668,7 @@ function jBloques() {
     pz.classList.add('arr'); mover(e); anima(g, [{ scale: .55 }, { scale: 1.06 }], { duration: 200, fill: 'forwards' }); sonar('tic');
     document.addEventListener('pointermove', mover, { passive: false }); document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
   });
-  $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); S = nuevo(); guardar(); pinta(); };
+  $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; guardar(); pinta(); };
   limpiar = () => { if (arr) { arr.g.remove(); arr = null; } };
   pinta(); entrada(J.querySelector('.bq-tab')); cascada(celdas, N, 14);
   if (!S.p.some(p => p && algunLugar(p.f))) fin();
@@ -695,13 +706,16 @@ function jSudokuMenu() {
 }
 function jSudoku(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), hist = store.get('sudHist', {});
+  const f = ymd(hoy0()), hist = store.get('sudHist', {}), op = tomarOp(), semD = semillaJ() * 7 + 3;
+  if (op && !diaria) nivel = op.nivel || nivel;
   let S = diaria ? store.get('sudDia', null) : null;
   if (!S || S.f !== f) {
-    const { puz, sol } = sudGenerar(diaria ? mulberry32(semillaJ() * 7 + 3) : Math.random, SUD_NIV[nivel][1]);
-    S = { f, puz, sol, val: puz.slice(), notas: {}, err: 0, pistas: 0, t: 0, niv: nivel };
+    const sem = diaria ? semD : op ? op.semilla : semAzar(), { puz, sol } = sudGenerar(mulberry32(sem), SUD_NIV[diaria ? 'medio' : nivel][1]);
+    S = { f, puz, sol, val: puz.slice(), notas: {}, err: 0, pistas: 0, t: 0, niv: diaria ? 'medio' : nivel, lg: ligaNueva('sudoku', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
     if (diaria) store.set('sudDia', S);
-  }
+  } else ligaSigue(S, 'sudoku', 'dia', semD, 'medio', op);
+  S.lg.reloj = () => S.t;
+  const rival = S.lg.m === 'reto' && S.lg.rv;
   let sel = -1, notas = false, iv = null; const fijo = i => S.puz[i] !== 0;
   const guardar = () => { if (diaria) store.set('sudDia', S); };
   const terminado = () => S.val.every((v, i) => v === S.sol[i]);
@@ -714,9 +728,11 @@ function jSudoku(diaria, nivel = 'medio') {
     const cuenta = n => S.val.filter((v, i) => v === n && v === S.sol[i]).length;
     $('#sdN').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}" ${cuenta(n) >= 9 ? 'class="lleno"' : ''}>${n}<small>${9 - cuenta(n) || ''}</small></button>`).join('');
     $('#sdV').innerHTML = S.sinLimite ? '<span class="faint">sin límite</span>' : [0, 1, 2].map(k => `<span class="vida${k < 3 - S.err ? '' : ' fue'}">♥</span>`).join('');
+    ligaMarca(S.lg, llenas());
     $('#sdNt').classList.toggle('on', notas); $('#sdP').textContent = `💡 Pista (${3 - S.pistas})`; $('#sdP').disabled = S.pistas >= 3;
   };
   const medallaDe = () => S.sinLimite ? null : S.err + S.pistas === 0 ? 'oro' : S.err + S.pistas <= 1 ? 'plata' : 'bronce';
+  const vacias = S.puz.filter(x => !x).length, llenas = () => S.val.filter((v, i) => !fijo(i) && v === S.sol[i]).length;
   const final = () => {
     clearInterval(iv); S.ok = true; guardar();
     const medalla = medallaDe(), nuevo = diaria ? !hist[f] : true;
@@ -726,7 +742,8 @@ function jSudoku(diaria, nivel = 'medio') {
     metrica('juego_fin:sudoku');
     const kr = 'sudRec:' + (S.niv || 'medio'), rec = store.get(kr, 0), record = !!rec && S.t < rec; if (!rec || S.t < rec) store.set(kr, S.t);
     const racha = diaria ? rachaDe('sudHist') : 0;
-    finJuego({ id: 'sudoku', titulo: diaria ? `Sudoku del día #${nJuego()}` : 'Sudoku ' + SUD_NIV[S.niv][0], valor: fmtT(S.t), medalla, xp, record,
+    finJuego({ id: 'sudoku', titulo: diaria ? `Sudoku del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Sudoku ' + SUD_NIV[S.niv][0], valor: fmtT(S.t), medalla, xp, record,
+      online: { lg: S.lg, info: { t: S.t, err: S.err, pistas: S.pistas, sl: S.sinLimite ? 1 : 0 } },
       vsRec: { actual: S.t, antes: rec, menor: true, fmt: fmtT }, stats: [['❌', S.err, S.err === 1 ? 'error' : 'errores'], ['💡', S.pistas, S.pistas === 1 ? 'pista' : 'pistas'], diaria ? ['🔥', racha, racha === 1 ? 'día seguido' : 'días seguidos'] : ['🎚️', SUD_NIV[S.niv][0], 'nivel']],
       escalera: [['bronce', 'resuélvelo'], ['plata', 'máximo un error o pista'], ['oro', 'sin errores ni pistas']],
       reto: medalla !== 'oro' ? 'Resuélvelo sin errores ni pistas para el oro' : diaria ? 'Vuelve mañana y alarga tu racha' : `Baja de ${fmtT(Math.max(30, Math.floor(Math.min(S.t, rec || S.t) * .9)))} en nivel ${SUD_NIV[S.niv][0].toLowerCase()}`,
@@ -742,9 +759,9 @@ function jSudoku(diaria, nivel = 'medio') {
     ov.querySelector('[data-s]').onclick = () => { S.sinLimite = true; guardar(); ov.remove(); pinta(); };
     ov.querySelector('[data-r]').onclick = () => { if (diaria) history.back(); else jSudokuMenu(); };
   };
-  J.innerHTML = `<div class="sd">${cabecera('sudoku', `<span class="sd-v" id="sdV"></span>`)}<div class="sd-hud"><span>${diaria ? 'Del día · medio' : SUD_NIV[S.niv][0]}</span><span id="sdR">${fmtT(S.t)}</span></div>
+  J.innerHTML = `<div class="sd">${cabecera('sudoku', `<span class="sd-v" id="sdV"></span>`)}<div class="sd-hud"><span>${diaria ? 'Del día · medio' : rival ? 'Reto · ' + SUD_NIV[S.niv][0] : SUD_NIV[S.niv][0]}</span><span id="sdR">${fmtT(S.t)}</span></div>
     <div class="sd-t" id="sdT"></div><div class="sd-acc"><button class="btn" id="sdNt">✎ Notas</button><button class="btn" id="sdP">💡 Pista</button><button class="btn" id="sdB">⌫ Borrar</button></div><div class="sd-n" id="sdN"></div></div>`;
-  conectarCabecera('sudoku');
+  conectarCabecera('sudoku'); ligaRival(S.lg, J.querySelector('.sd'), vacias);
   const celda = i => $(`#sdT [data-i="${i}"]`);
   // Fila, columna o caja completa: una ola de luz que sale de la casilla que la cerró.
   const celebrar = i => { const listos = grupos(i).filter(g => g.every(k => S.val[k] === S.sol[k])); if (!listos.length) return;
@@ -848,15 +865,19 @@ function jAcueductoMenu() {
 }
 function jAcueducto(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), hist = store.get('acuHist', {});
-  let S = diaria ? store.get('acuDia', null) : store.get('acuLibre', null);
+  const f = ymd(hoy0()), hist = store.get('acuHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 5;
+  if (op && !diaria) nivel = op.nivel || nivel;
+  let S = diaria ? store.get('acuDia', null) : op ? null : store.get('acuLibre', null);
   if (diaria && (!S || S.f !== f)) S = null;
   if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
   if (!S) {
-    const n = diaria ? 7 : AC_NIV[nivel][1], g = acGenerar(n, diaria ? mulberry32(semillaJ() * 13 + 5) : Math.random);
-    S = { f, niv: diaria ? 'medio' : nivel, ...g, giros: Array(n * n).fill(0), fijas: [], mov: 0, pistas: 0, t: 0, ok: false };
-  }
-  const n = S.n, guardar = () => store.set(diaria ? 'acuDia' : 'acuLibre', S);
+    const sem = diaria ? semD : op ? op.semilla : semAzar(), n = diaria ? 7 : AC_NIV[nivel][1], g = acGenerar(n, mulberry32(sem));
+    S = { f, niv: diaria ? 'medio' : nivel, ...g, giros: Array(n * n).fill(0), fijas: [], mov: 0, pistas: 0, t: 0, ok: false, lg: ligaNueva('acueducto', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
+  } else ligaSigue(S, 'acueducto', diaria ? 'dia' : 'libre', diaria ? semD : 0, S.niv, op);
+  S.lg.reloj = () => S.t;
+  // En un reto (o el del día) el tablero no cambia: "empezar de nuevo" vuelve al inicio del mismo tablero.
+  const rival = S.lg.m === 'reto' && S.lg.rv, unico = diaria || !!rival;
+  const n = S.n, guardar = () => { if (!rival) store.set(diaria ? 'acuDia' : 'acuLibre', S); };
   let iv = null, A = acAgua(S);
   const casas = () => S.sol.map((m, i) => i !== S.src && [AC_U, AC_R, AC_D, AC_L].filter(b => m & b).length === 1 ? i : -1).filter(i => i >= 0);
   const CASAS = casas();
@@ -866,12 +887,13 @@ function jAcueducto(diaria, nivel = 'medio') {
     <div class="ac-t" id="acTab" style="--n:${n}">${S.base.map((m, i) => `<button class="ac-c" data-i="${i}" aria-label="Tubo ${Math.floor(i / n) + 1}-${i % n + 1}"><span class="ac-p" style="transform:rotate(${S.giros[i] * 90}deg)">${acSvg(m)}</span>${i === S.src ? `<span class="ac-o ac-tq">${AC_TANQUE}</span>` : CASAS.includes(i) ? `<span class="ac-o ac-ca">${AC_CASA}</span>` : ''}</button>`).join('')}</div>
     <p class="faint ac-ay">Toca para girar. Mantén presionado para fijar una pieza que ya está bien.</p>
     <div class="sd-acc"><button class="btn" id="acP">💡 Pista</button><button class="btn" id="acR">↺ Revolver de nuevo</button></div></div>`;
-  conectarCabecera('acueducto');
+  conectarCabecera('acueducto'); ligaRival(S.lg, J.querySelector('.ac'), CASAS.length);
   const tab = $('#acTab'), celdas = [...tab.children];
   const pinta = () => {
     A = acAgua(S);
     celdas.forEach((b, i) => { b.classList.toggle('agua', A.con[i]); b.classList.toggle('fija', S.fijas.includes(i)); });
     const llenas = CASAS.filter(i => A.con[i]).length, m = medallaDe();
+    ligaMarca(S.lg, llenas);
     $('#acG').textContent = S.mov;
     $('#acM').innerHTML = `<span>Casas con agua: <b>${llenas} de ${CASAS.length}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${llenas / CASAS.length * 100}%"></i>`;
     $('#acP').textContent = `💡 Pista (${3 - S.pistas})`; $('#acP').disabled = S.pistas >= 3 || S.ok;
@@ -890,7 +912,8 @@ function jAcueducto(diaria, nivel = 'medio') {
     const xp = nuevo ? sumarXP({ 5: 20, 7: 35, 9: 55 }[n] + (medalla === 'oro' ? 20 : 0)) : 0;
     metrica('juego_fin:acueducto');
     const oroMov = Math.ceil(S.par * 1.25) + 2;
-    setTimeout(() => finJuego({ id: 'acueducto', titulo: diaria ? `Acueducto del día #${nJuego()}` : `Acueducto ${AC_NIV[S.niv][0]} · ${n}×${n}`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+    setTimeout(() => finJuego({ id: 'acueducto', titulo: diaria ? `Acueducto del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : `Acueducto ${AC_NIV[S.niv][0]} · ${n}×${n}`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+      online: { lg: S.lg, info: { t: S.t, pistas: Math.max(S.pistas, S.pt || 0), mov: S.mov } },
       vsRec: { actual: S.t, antes: rec, menor: true, fmt: fmtT }, stats: [['🔄', S.mov, 'giros'], ['🎯', S.par, 'ideal'], ['💡', S.pistas, S.pistas === 1 ? 'pista' : 'pistas']],
       escalera: [['bronce', 'lleva el agua a todas las casas'], ['plata', `máximo una pista y ${S.par * 2 + 4} giros`], ['oro', `sin pistas y en ${oroMov} giros o menos`]],
       reto: medalla !== 'oro' ? `Hazlo en ${oroMov} giros o menos, sin pistas` : `Baja de ${fmtT(Math.max(10, Math.floor(Math.min(S.t, rec || S.t) * .85)))}`,
@@ -929,16 +952,16 @@ function jAcueducto(diaria, nivel = 'medio') {
     if (!mal.length) return;
     const cerca = mal.filter(i => { const r = Math.floor(i / n), c = i % n; return AC_DIRS.some(([, dr, dc]) => { const rr = r + dr, cc = c + dc; return rr >= 0 && rr < n && cc >= 0 && cc < n && A.con[rr * n + cc]; }); });
     const i = (cerca.length ? cerca : mal)[0]; let k = 0; while (acRotN(S.base[i], S.giros[i] + k) !== S.sol[i]) k++;
-    S.giros[i] += k; S.pistas++; if (!S.fijas.includes(i)) S.fijas.push(i);
+    S.giros[i] += k; S.pistas++; S.pt = Math.max(S.pt || 0, S.pistas); if (!S.fijas.includes(i)) S.fijas.push(i);
     celdas[i].firstChild.style.transform = `rotate(${S.giros[i] * 90}deg)`; celdas[i].classList.add('pista'); setTimeout(() => celdas[i].classList.remove('pista'), 900);
     if (!iv) arrancar(); sonar('ok'); pinta(); guardar(); if (A.listo) final();
   };
   $('#acR').onclick = () => {
-    if (diaria && !S.ok) { S.giros = S.giros.map(() => 0); S.fijas = []; S.mov = 0; S.pistas = 0; celdas.forEach(b => { b.firstChild.style.transform = 'rotate(0deg)'; }); pinta(); guardar(); toast('Volviste al tablero inicial'); return; }
-    if (diaria) { jAcueductoMenu(); return; }
+    if (unico && !S.ok) { S.giros = S.giros.map(() => 0); S.fijas = []; S.mov = 0; S.pistas = 0; celdas.forEach(b => { b.firstChild.style.transform = 'rotate(0deg)'; }); pinta(); guardar(); toast('Volviste al tablero inicial'); return; }
+    if (unico) { jAcueductoMenu(); return; }
     store.set('acuLibre', null); jAcueducto(false, S.niv);
   };
-  $('#acR').textContent = diaria ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
+  $('#acR').textContent = unico ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#acT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
   if (S.ok) tab.classList.add('lleno'); else if (S.mov) arrancar();
   guardar(); pinta(); entrada(tab); cascada(celdas, n, 26);
@@ -1007,16 +1030,19 @@ function jFruteriaMenu() {
 }
 function jFruteria(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), hist = store.get('frHist', {});
-  let S = diaria ? store.get('frDia', null) : store.get('frLibre', null);
+  const f = ymd(hoy0()), hist = store.get('frHist', {}), op = tomarOp(), semD = semillaJ() * 7 + 3;
+  if (op && !diaria) nivel = op.nivel || nivel;
+  let S = diaria ? store.get('frDia', null) : op ? null : store.get('frLibre', null);
   if (diaria && (!S || S.f !== f)) S = null;
   if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
   if (!S) {
-    const k = diaria ? 7 : FR_NIV[nivel][1], rng = diaria ? mulberry32(semillaJ() * 7 + 3) : Math.random;
+    const sem = diaria ? semD : op ? op.semilla : semAzar(), k = diaria ? 7 : FR_NIV[nivel][1], rng = mulberry32(sem);
     const V = frGenerar(k, rng), orden = shuffle(FR_FRUTAS.map((_, i) => i), rng).slice(0, k);   // qué frutas salen hoy
-    S = { f, niv: diaria ? 'medio' : nivel, ini: V, V: V.map(v => v.slice()), fr: orden, can: [], usoCan: false, desh: 0, mov: 0, t: 0, ok: false, hist: [] };
-  }
-  const guardar = () => store.set(diaria ? 'frDia' : 'frLibre', S);
+    S = { f, niv: diaria ? 'medio' : nivel, ini: V, V: V.map(v => v.slice()), fr: orden, can: [], usoCan: false, desh: 0, mov: 0, t: 0, ok: false, hist: [], lg: ligaNueva('fruteria', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
+  } else ligaSigue(S, 'fruteria', diaria ? 'dia' : 'libre', diaria ? semD : 0, S.niv, op);
+  S.lg.reloj = () => S.t;
+  const rival = S.lg.m === 'reto' && S.lg.rv, unico = diaria || !!rival;
+  const guardar = () => { if (!rival) store.set(diaria ? 'frDia' : 'frLibre', S); };
   const FR = i => FR_FRUTAS[S.fr[i]];
   let iv = null, sel = null;   // sel: índice del vaso elegido, o 'c' para la canasta
   const medallaDe = () => !S.usoCan && S.desh === 0 ? 'oro' : S.desh <= 3 ? 'plata' : 'bronce';
@@ -1025,7 +1051,7 @@ function jFruteria(diaria, nivel = 'medio') {
     <div class="fr-mesa" id="frMesa"></div>
     <div class="fr-can-w"><button class="fr-can" id="frCan" aria-label="Canasta"><span class="fr-can-t">Canasta</span><span class="fr-can-h" id="frCanH"></span></button><p class="faint">Guarda una fruta cuando te trabes. Usarla quita el oro.</p></div>
     <div class="sd-acc"><button class="btn" id="frD">↶ Deshacer</button><button class="btn" id="frR">↺ Empezar de nuevo</button></div></div>`;
-  conectarCabecera('fruteria');
+  conectarCabecera('fruteria'); ligaRival(S.lg, J.querySelector('.fr'), S.fr.length);
   const mesa = $('#frMesa');
   const pieza = (x, cls = '') => `<i class="fr-p${cls}" style="--c:${FR(x)[2]}">${FR(x)[1]}</i>`;
   const pinta = (nuevos = null) => {
@@ -1038,6 +1064,7 @@ function jFruteria(diaria, nivel = 'medio') {
     }).join('');
     $('#frCanH').innerHTML = S.can.length ? pieza(S.can[0], (sel === 'c' ? ' alza' : '') + (nuevos && nuevos.v === 'c' ? ' cae' : '')) : '';
     $('#frCan').classList.toggle('sel', sel === 'c');
+    ligaMarca(S.lg, jugos);
     $('#frMv').textContent = S.mov; $('#frJ').textContent = `${jugos}/${total}`;
     $('#frM').innerHTML = `<span>Jugos listos: <b>${jugos} de ${total}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${jugos / total * 100}%"></i>`;
     $('#frD').disabled = !S.hist.length || S.ok;
@@ -1056,7 +1083,8 @@ function jFruteria(diaria, nivel = 'medio') {
     if (nuevo) evento(diaria ? 'fr_dia' : 'fr_libre', { med: medalla, k });
     const xp = nuevo ? sumarXP({ 5: 20, 7: 35, 9: 55 }[k] + (medalla === 'oro' ? 20 : 0)) : 0;
     metrica('juego_fin:fruteria');
-    setTimeout(() => finJuego({ id: 'fruteria', titulo: diaria ? `Frutería del día #${nJuego()}` : `Frutería ${FR_NIV[S.niv][0]} · ${k} frutas`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+    setTimeout(() => finJuego({ id: 'fruteria', titulo: diaria ? `Frutería del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : `Frutería ${FR_NIV[S.niv][0]} · ${k} frutas`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+      online: { lg: S.lg, info: { t: S.t, desh: Math.max(S.desh, S.dt || 0), can: S.usoCan || S.uc ? 1 : 0, mov: S.mov } },
       vsRec: { actual: S.t, antes: rec, menor: true, fmt: fmtT }, stats: [['🍹', k, 'jugos'], ['👆', S.mov, 'movidas'], ['↩️', S.desh, S.desh === 1 ? 'deshacer' : 'deshechas'], ['🧺', S.usoCan ? 'Sí' : 'No', 'canasta']],
       escalera: [['bronce', 'prepara todos los jugos'], ['plata', 'deshaz máximo 3 veces'], ['oro', 'sin deshacer y sin canasta']],
       reto: medalla !== 'oro' ? 'Prepara todos los jugos sin deshacer ni usar la canasta' : `Baja de ${fmtT(Math.max(10, Math.floor(Math.min(S.t, rec || S.t) * .85)))}`,
@@ -1086,7 +1114,7 @@ function jFruteria(diaria, nivel = 'medio') {
     const n = frMover(T, ia, ib, cap);
     // Dónde estaban las frutas que se van a mover, para que vuelen de un vaso al otro.
     const desde = [...vaso(de).querySelectorAll('.fr-p')].slice(-n).reverse().map(e => e.getBoundingClientRect());
-    if (d === 'c') S.usoCan = true;
+    if (d === 'c') S.usoCan = S.uc = true;
     S.mov++; sel = null; if (!iv) arrancar();
     const ahora = S.V.filter(frLleno).length;
     guardar(); pinta({ v: d, n });
@@ -1109,13 +1137,13 @@ function jFruteria(diaria, nivel = 'medio') {
   };
   mesa.onclick = e => { const b = e.target.closest('[data-v]'); if (b) tocar(+b.dataset.v); };
   $('#frCan').onclick = () => tocar('c');
-  $('#frD').onclick = () => { const h = S.hist.pop(); if (!h || S.ok) return; S.V = h.V; S.can = h.can; S.usoCan = h.uso; S.desh++; S.mov++; sel = null; sonar('tic'); guardar(); pinta(); };
+  $('#frD').onclick = () => { const h = S.hist.pop(); if (!h || S.ok) return; S.V = h.V; S.can = h.can; S.usoCan = h.uso; S.desh++; S.dt = Math.max(S.dt || 0, S.desh); S.mov++; sel = null; sonar('tic'); guardar(); pinta(); };
   $('#frR').onclick = () => {
-    if (diaria && !S.ok) { S.V = S.ini.map(v => v.slice()); S.can = []; S.hist = []; S.mov = 0; S.desh = 0; S.usoCan = false; sel = null; guardar(); pinta(); toast('Volviste al tablero inicial'); return; }
-    if (diaria) { jFruteriaMenu(); return; }
+    if (unico && !S.ok) { S.V = S.ini.map(v => v.slice()); S.can = []; S.hist = []; S.mov = 0; S.desh = 0; S.usoCan = false; sel = null; guardar(); pinta(); toast('Volviste al tablero inicial'); return; }
+    if (unico) { jFruteriaMenu(); return; }
     store.set('frLibre', null); jFruteria(false, S.niv);
   };
-  $('#frR').textContent = diaria ? (S.ok ? 'Jugar una libre' : '↺ Empezar de nuevo') : '↺ Otra tanda';
+  $('#frR').textContent = unico ? (S.ok ? 'Jugar una libre' : '↺ Empezar de nuevo') : '↺ Otra tanda';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#frT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
   if (!S.ok && S.mov) arrancar();
   guardar(); pinta(); entrada(mesa); [...mesa.children].forEach((g, i) => aparece(g, 60 + i * 50));
@@ -1198,9 +1226,15 @@ function jC4(niv) {
    ========================================================= */
 function jPalabra(diaria) {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {});
-  const sol = diaria ? PALABRAS[Math.floor(mulberry32(semillaJ() * 13 + 1)() * PALABRAS.length)] : PALABRAS[Math.floor(Math.random() * PALABRAS.length)];
-  const prog = store.get('palProg', null);
+  const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 1;
+  const sem = diaria ? semD : op ? op.semilla : semAzar(), sol = PALABRAS[Math.floor(mulberry32(sem)() * PALABRAS.length)];
+  const prog = store.get('palProg', null), enProg = diaria && prog && prog.fecha === f && prog.p === sol;
+  // Datos de la liga de esta partida (la del día se guarda con su progreso para no perder la ficha de inicio).
+  let lg = diaria && hist[f] ? hist[f].lg || null : enProg ? prog.lg || null : null;
+  if (!lg && !(diaria && hist[f])) { lg = ligaNueva('palabra', diaria ? 'dia' : 'libre', sem, '', op); if (enProg && prog.f.length) lg.x = 1; }
+  else if (lg && op && op.reto && !lg.r && !(diaria && hist[f])) { lg.r = op.reto; lg.rv = op.rival; }
+  if (lg) ligaFicha(lg);
+  const rival = lg && lg.m === 'reto' && lg.rv;
   let filas = diaria && hist[f] ? hist[f].f.slice() : diaria && prog && prog.fecha === f && prog.p === sol ? prog.f.slice() : [], act = '', fin = diaria && !!hist[f], girar = -1, sacude = false, letra = false, primera = true;
   const eval_ = g => { const r = Array(5).fill('n'), q = sol.split(''); for (let k = 0; k < 5; k++) if (g[k] === q[k]) { r[k] = 'v'; q[k] = null; }
     for (let k = 0; k < 5; k++) if (r[k] !== 'v') { const j = q.indexOf(g[k]); if (j >= 0) { r[k] = 'a'; q[j] = null; } } return r; };
@@ -1219,6 +1253,8 @@ function jPalabra(diaria) {
         ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otra' : 'Otra palabra'}</button></div></div>`
       : `<div class="pl-t">${TEC.map(r => `<div>${[...r].map(l => `<button data-l="${l}" class="${l === '⏎' || l === '⌫' ? 'esp' : ''} ${est[l] ? 'e-' + est[l] : ''}">${l === '⏎' ? 'Enviar' : l}</button>`).join('')}</div>`).join('')}</div>`}</div>`;
     conectarCabecera('palabra'); sacude = false;
+    if (lg && !fin) ligaRival(lg, J.querySelector('.pl'));
+    if (lg && fin && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
     const F = J.querySelectorAll('.pl-f');
     if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j, e[j]); }, j * 130 + 250)); }
     if (letra && F[filas.length]) brinco(F[filas.length].children[act.length - 1], 1.2, 220); letra = false;
@@ -1233,19 +1269,21 @@ function jPalabra(diaria) {
     if (l === '⌫') { if (act) sonar('borra'); act = act.slice(0, -1); }
     else if (l === '⏎') {
       if (act.length < 5) { sacude = true; sonar('mal'); toast('Faltan letras'); pinta(); return; }
-      filas.push(act); act = ''; girar = filas.length - 1; sonar('envia');
+      filas.push(act); act = ''; girar = filas.length - 1; sonar('envia'); ligaMarca(lg, filas.length);
       const gano = filas[filas.length - 1] === sol;
       if (gano || filas.length === 6) {
         pinta(); girar = -1;
         if (gano) setTimeout(() => { const fila = J.querySelectorAll('.pl-f')[filas.length - 1]; if (fila) { [...fila.children].forEach((el, j) => saltito(el, 20, j * 80)); flotarEn(fila, elogio(), 'grande'); } }, 5 * 130 + 350);
         setTimeout(() => {
           fin = true; metrica('juego:palabra' + (diaria ? '_dia' : ''));
-          if (diaria) { hist[f] = { ok: gano, t: filas.length, f: filas, p: sol }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: gano, t: filas.length }); }
+          if (lg) lg.ti = { t: Math.round((Date.now() - lg.t0) / 1000), intentos: filas.length, ok: gano ? 1 : 0, filas: filas.map(g => eval_(g).join('')) };
+          if (diaria) { hist[f] = { ok: gano, t: filas.length, f: filas, p: sol, lg }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: gano, t: filas.length }); }
           pinta();
           const medalla = gano ? (filas.length <= 2 ? 'oro' : filas.length <= 4 ? 'plata' : 'bronce') : null;
           const xp = sumarXP(gano ? (diaria ? 30 : 10) + (7 - filas.length) * 5 : 3);
           const rp = diaria ? rachaDe('palHist') : 0, gp = Object.values(hist).filter(h => h.ok).length;
-          if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : 'Palabra libre', valor: sol, medalla, xp,
+          if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Palabra libre', valor: sol, medalla, xp,
+            online: lg && { lg, info: lg.ti },
             veredicto: filas.length === 1 ? '¡A la primera!' : undefined,
             stats: [['🎯', `${filas.length}/6`, 'intentos'], diaria ? ['🔥', rp, rp === 1 ? 'día seguido' : 'días seguidos'] : ['🔤', 5, 'letras'], ['🏅', gp, gp === 1 ? 'ganada' : 'ganadas']],
             escalera: [['bronce', 'adivínala'], ['plata', 'en 4 intentos o menos'], ['oro', 'en 2 intentos o menos']],
@@ -1256,7 +1294,7 @@ function jPalabra(diaria) {
         return;
       }
       setTimeout(() => tensoJ.fijar(filas.length >= 5 ? .95 : filas.length * .15), 5 * 130 + 300);
-      if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas });
+      if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas, lg });
     } else if (act.length < 5) { act += l; letra = true; sonar('tic'); }
     pinta(); girar = -1;
   };
@@ -1267,3 +1305,276 @@ function jPalabra(diaria) {
   limpiar = () => document.removeEventListener('keydown', fisica);
   pinta();
 }
+
+/* =========================================================
+   LIGA (v42): apodo, reto por enlace, rival del reto y ranking del día.
+   Habla con /liga.php. Sin registro: solo un apodo y, si la persona quiere, su ciudad.
+   ========================================================= */
+const LIGA_URL = '/liga.php';
+const JNOM = { bloques: 'Bloques', sudoku: 'Sudoku', acueducto: 'Acueducto', fruteria: 'Frutería', palabra: 'Palabra' };
+const JEMO = { bloques: '🧱', sudoku: '🧩', acueducto: '💧', fruteria: '🍓', palabra: '🔤' };
+let JOP = null;   // opciones del próximo juego que se abre (un reto que llegó por enlace)
+const tomarOp = () => { const o = JOP; JOP = null; return o; };
+const semAzar = () => 1 + Math.floor(Math.random() * 2e9);
+const ligaYo = () => store.get('ligaYo', null);
+
+async function ligaApi(a, d = {}) {
+  const y = ligaYo(), cuerpo = { a, ...d }; if (y) { cuerpo.id = y.id; cuerpo.token = y.token; }
+  let r, j = {};
+  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); }
+  catch { const e = new Error('Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
+  try { j = await r.json(); } catch {}
+  if (!r.ok || j.error) {
+    if (r.status === 401 && y) store.set('ligaYo', null);   // el apodo de este teléfono ya no existe en el servidor
+    const e = new Error(j.error || 'El servidor no respondió. Inténtalo de nuevo.'); e.code = r.status; throw e;
+  }
+  return j;
+}
+
+/* ---------- Partida en línea: ficha de inicio, curva para el rival y envío del resultado ---------- */
+// Lo que está en camino vive fuera del objeto de la partida, porque ese objeto se guarda en el teléfono.
+const LG_PIDE = new WeakSet(), LG_ENVIA = new WeakMap();
+function ligaFicha(lg) {
+  if (!lg || lg.tk || LG_PIDE.has(lg) || lg.x) return;
+  LG_PIDE.add(lg);
+  ligaApi('inicio', { juego: lg.j, semilla: lg.s }).then(r => { lg.tk = r.tk; }).catch(() => {}).finally(() => LG_PIDE.delete(lg));
+}
+// Una partida nueva. modo: 'dia' (cuenta para el ranking de hoy), 'libre' o 'reto'.
+function ligaNueva(j, modo, s, n, op) {
+  const lg = { j, m: modo, s, n: n || '', t0: Date.now(), c: [], v: -1 };
+  if (op && op.reto) { lg.r = op.reto; lg.rv = op.rival; if (modo !== 'dia') lg.m = 'reto'; }
+  ligaFicha(lg); return lg;
+}
+// Partida guardada que se retoma: si no traía datos de la liga (de antes de la v42), no cuenta.
+function ligaSigue(S, j, modo, s, n, op) {
+  if (!S.lg) { S.lg = ligaNueva(j, modo, s, n, null); if ((S.t || 0) > 0 || S.mov || S.pz) S.lg.x = 1; }
+  if (op && op.reto && !S.ok && !S.lg.r) { S.lg.r = op.reto; S.lg.rv = op.rival; }
+  ligaFicha(S.lg); return S.lg;
+}
+const ligaReloj = lg => lg.reloj ? lg.reloj() : (Date.now() - lg.t0) / 1000;
+// Guarda cómo avanza la partida (para que otra persona pueda correr contra ella) y mueve la barra del rival.
+function ligaMarca(lg, v) {
+  if (!lg || v === lg.v) return;
+  lg.v = v; lg.c.push([Math.round(ligaReloj(lg) * 10) / 10, v]);
+  if (lg.c.length > 360) lg.c = lg.c.filter((_, i) => i % 2 === 0 || i === lg.c.length - 1);
+  if (lg.pintaRival) lg.pintaRival();
+}
+
+/* ---------- Barra del rival: cómo iba la otra persona en el mismo punto de la partida ---------- */
+const PROG = {
+  bloques: (v, tot) => `${nf(v, 0)} pts`,
+  sudoku: (v, tot) => `${v} de ${tot} casillas`,
+  acueducto: (v, tot) => `${v} de ${tot} casas`,
+  fruteria: (v, tot) => `${v} de ${tot} jugos`,
+};
+function valorEn(curva, t) { let v = 0; for (const [ti, vi] of curva || []) { if (ti > t) break; v = vi; } return v; }
+function ligaRival(lg, cont, total) {
+  if (!lg || !lg.rv || !cont) return;
+  const rv = lg.rv, cv = Array.isArray(rv.curva) ? rv.curva : [], fin = cv.length ? cv[cv.length - 1][0] : 0;
+  const caja = document.createElement('div'); caja.className = 'lg-rv';
+  const cab = cont.querySelector('.j-cab'); if (cab) cab.after(caja); else cont.prepend(caja);
+  if (lg.j === 'palabra') {
+    const i = rv.info || {};
+    caja.innerHTML = `<div class="lg-rv-t"><span>⚔️ Reto de <b>${esc(rv.apodo)}</b></span><span>${i.ok ? `la adivinó en ${plural(i.intentos, 'intento')}` : 'no la adivinó'}${i.t ? ' · ' + fmtT(i.t) : ''}</span></div>`;
+    return;
+  }
+  caja.innerHTML = `<div class="lg-rv-t"><span>⚔️ Reto de <b>${esc(rv.apodo)}</b></span><span class="lg-rv-m">${ligaMeta(lg.j, rv)}</span></div>
+    <div class="lg-rv-l"><span>${esc(rv.apodo)}</span><div class="lg-rv-b el"><i></i></div><em data-el></em></div>
+    <div class="lg-rv-l"><span>Tú</span><div class="lg-rv-b tu"><i></i></div><em data-tu></em></div>`;
+  const bE = caja.querySelector('.el i'), bT = caja.querySelector('.tu i'), tE = caja.querySelector('[data-el]'), tT = caja.querySelector('[data-tu]');
+  const pinta = () => {
+    if (!caja.isConnected) { clearInterval(iv); lg.pintaRival = null; return; }
+    const t = ligaReloj(lg), ve = valorEn(cv, t), vt = Math.max(0, lg.v);
+    const tot = lg.j === 'bloques' ? Math.max(rv.valor || 0, vt, 1) : total;
+    bE.style.width = Math.min(100, ve / tot * 100) + '%'; bT.style.width = Math.min(100, vt / tot * 100) + '%';
+    tE.textContent = lg.j === 'bloques' ? (t >= fin && fin ? `${nf(rv.valor, 0)} final` : PROG.bloques(ve)) : t >= fin && fin ? `¡listo en ${fmtT(Math.round(fin))}!` : PROG[lg.j](ve, tot);
+    tT.textContent = PROG[lg.j](vt, tot);
+    caja.classList.toggle('gana', vt > ve); caja.classList.toggle('pierde', vt < ve);
+  };
+  const iv = setInterval(pinta, 700); lg.pintaRival = pinta; pinta();
+}
+// La marca que hay que superar, en palabras.
+function ligaMeta(j, f) {
+  const i = f.info || {};
+  if (j === 'bloques') return `a superar: ${nf(i.pts ?? f.valor, 0)} pts`;
+  return `a superar: ${fmtT(i.t || 0)}${ligaCastigo(j, i)}`;
+}
+function ligaCastigo(j, i) {
+  const p = [];
+  if (j === 'sudoku' && (i.err || i.pistas)) p.push(plural((i.err || 0) + (i.pistas || 0), 'fallo'));
+  if (j === 'acueducto' && i.pistas) p.push(plural(i.pistas, 'pista'));
+  if (j === 'fruteria') { if (i.desh) p.push(plural(i.desh, 'deshecha')); if (i.can) p.push('canasta'); }
+  return p.length ? ' · ' + p.join(' · ') : '';
+}
+function ligaRes(j, i, v) {
+  i = i || {};
+  if (j === 'bloques') return `${nf(i.pts ?? v, 0)} pts`;
+  if (j === 'palabra') return `${i.ok ? i.intentos + '/6' : 'X/6'}${i.t ? ' · ' + fmtT(i.t) : ''}`;
+  return fmtT(i.t || 0) + ligaCastigo(j, i);
+}
+
+/* ---------- Apodo (y ciudad opcional) ---------- */
+async function ligaCiudades() {
+  const c = store.get('ligaCiudades', null); if (c && c.length) return c;
+  try { const r = await ligaApi('ciudades'); store.set('ligaCiudades', r.ciudades); return r.ciudades; } catch { return ['Otra ciudad']; }
+}
+function ligaApodo(motivo) {
+  return new Promise(listo => {
+    const y = ligaYo(), ov = document.createElement('div'); ov.className = 'lg-modal';
+    ov.innerHTML = `<form class="lg-modal-c" novalidate><div class="lg-modal-ic">🎮</div><h3>${y ? 'Tu apodo' : 'Elige tu apodo'}</h3><p class="faint">${motivo || 'Así te verán en los retos y en el ranking.'}</p>
+      <label>Apodo<input name="ap" maxlength="16" autocomplete="nickname" autocapitalize="words" placeholder="Ej: La Profe de Caucasia" value="${esc(y ? y.apodo : '')}" required></label>
+      <label>Ciudad <span class="faint">(opcional, para el ranking de tu ciudad)</span><select name="ci"><option value="">Prefiero no decir</option></select></label>
+      <p class="lg-err" hidden></p><p class="lg-priv">Solo guardamos el apodo y la ciudad que elijas. Nada de correos, teléfonos ni contraseñas.</p>
+      <div class="acc2"><button class="btn pri" type="submit">${y ? 'Guardar' : 'Listo, a jugar'}</button><button class="btn" type="button" data-no>Ahora no</button></div></form>`;
+    document.body.appendChild(ov);
+    const fm = ov.querySelector('form'), sel = fm.querySelector('[name=ci]'), err = ov.querySelector('.lg-err'), inp = fm.querySelector('[name=ap]');
+    ligaCiudades().then(cs => { sel.innerHTML += cs.map(c => `<option${y && y.ciudad === c ? ' selected' : ''}>${esc(c)}</option>`).join(''); });
+    setTimeout(() => inp.focus(), 60);
+    const cerrar = v => { ov.remove(); listo(v); };
+    ov.querySelector('[data-no]').onclick = () => cerrar(null);
+    ov.addEventListener('click', e => { if (e.target === ov) cerrar(null); });
+    fm.onsubmit = async e => {
+      e.preventDefault(); err.hidden = true;
+      const ap = inp.value.trim().replace(/\s+/g, ' ');
+      if (ap.length < 3) { err.textContent = 'El apodo debe tener al menos 3 letras.'; err.hidden = false; return; }
+      const b = fm.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Guardando…';
+      try {
+        const r = await ligaApi('apodo', { apodo: ap, ciudad: sel.value });
+        store.set('ligaYo', { id: r.id, token: r.token || (y && y.token), apodo: r.apodo, ciudad: r.ciudad });
+        metrica('liga:apodo'); toast(`¡Hola, ${r.apodo}!`); cerrar(ligaYo());
+      } catch (x) { err.textContent = x.message; err.hidden = false; b.disabled = false; b.textContent = y ? 'Guardar' : 'Listo, a jugar'; }
+    };
+  });
+}
+const conApodo = async motivo => ligaYo() || await ligaApodo(motivo);
+
+/* ---------- Enviar el resultado (una sola vez por partida) ---------- */
+function ligaEnviar(lg, info, modo) {
+  modo = modo || lg.m;
+  lg.env = lg.env || {};
+  if (lg.env[modo]) return Promise.resolve(lg.env[modo]);
+  const enCamino = LG_ENVIA.get(lg) || {}; LG_ENVIA.set(lg, enCamino);
+  if (enCamino[modo]) return enCamino[modo];
+  if (!lg.tk) return Promise.reject(new Error('Esta partida empezó sin conexión, así que no entra a la liga.'));
+  const d = { juego: lg.j, modo, semilla: lg.s, nivel: lg.n, tk: lg.tk, info, curva: lg.c };
+  if (modo === 'reto') d.reto = lg.r;
+  return enCamino[modo] = ligaApi('resultado', d).then(r => { lg.env[modo] = r; delete enCamino[modo]; return r; }, e => { delete enCamino[modo]; throw e; });
+}
+async function ligaRetar(lg, info) {
+  const y = await conApodo('Elige un apodo para que tu amigo sepa a quién le está ganando.'); if (!y) return;
+  try {
+    const r = lg.env && (lg.env.dia || lg.env.reto || lg.env.libre) || await ligaEnviar(lg, info, lg.m);
+    const { codigo } = await ligaApi('retar', { partida: r.partida });
+    const nom = JNOM[lg.j] + (lg.n && lg.j !== 'bloques' ? ` (${{ facil: 'fácil', medio: 'medio', dificil: 'difícil' }[lg.n] || lg.n})` : '');
+    const marca = lg.j === 'bloques' ? `hice ${nf(info.pts, 0)} puntos` : lg.j === 'palabra' ? (info.ok ? `la adiviné en ${plural(info.intentos, 'intento')}` : 'no la adiviné, a ver tú') : `lo resolví en ${fmtT(info.t)}`;
+    metrica('liga:retar:' + lg.j);
+    compartir(`${JEMO[lg.j]} Te reto en ${nom} de Hoy.: ${marca}. Mismo tablero para los dos. ¿Me ganas?\n${location.origin}/juegos/?reto=${codigo}`);
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- La caja de la liga en el resumen de fin de partida ---------- */
+function ligaFin(card, o) {
+  const { lg, info } = o || {}; if (!card || !lg) return;
+  let box = card.querySelector('.lg-fin'); if (!box) { box = document.createElement('div'); box.className = 'lg-fin'; const a = card.querySelector('.acc2'); if (a) a.before(box); else card.appendChild(box); }
+  if (lg.x) { if (lg.m === 'dia') box.innerHTML = '<p class="faint">Esta partida empezó antes de que existiera la liga. La próxima ya cuenta para el ranking.</p>'; else box.remove(); return; }
+  const retar = `<button class="btn lg-retar" data-retar>⚔️ Retar a un amigo</button>`;
+  const conectar = () => { const b = box.querySelector('[data-retar]'); if (b) b.onclick = () => ligaRetar(lg, info); };
+  const yo = ligaYo();
+  // Partida libre: no se publica nada hasta que la persona decide retar a alguien.
+  if (lg.m === 'libre') { if (!lg.tk) { box.remove(); return; } box.innerHTML = `<p class="lg-cta">Reta a alguien con este mismo tablero y mira quién gana.</p>${retar}`; conectar(); return; }
+  const rv = lg.r && lg.rv ? lg.rv : null;
+  if (!yo) {
+    box.innerHTML = `<p class="lg-cta">${rv ? `Guarda tu resultado en el reto de <b>${esc(rv.apodo)}</b>.` : '¿Cómo te fue frente a Colombia? Entra al ranking de hoy con un apodo.'}</p><button class="btn pri" data-ap>${rv ? 'Guardar mi resultado' : 'Entrar al ranking'}</button>`;
+    box.querySelector('[data-ap]').onclick = async () => { if (await ligaApodo()) ligaFin(card, o); };
+    return;
+  }
+  box.innerHTML = '<p class="faint lg-carga">Registrando tu resultado…</p>';
+  const pend = [];
+  if (lg.m === 'dia') pend.push(ligaEnviar(lg, info, 'dia'));
+  if (lg.r) pend.push(ligaEnviar(lg, info, 'reto').then(() => ligaApi('reto', { c: lg.r })));
+  Promise.all(pend).then(rs => {
+    if (!box.isConnected) return;
+    let h = '';
+    if (lg.m === 'dia') { const r = rs[0];
+      h += `<div class="lg-pos"><span>🏆</span><div><b>Puesto ${r.pos} de ${r.total}</b> hoy en Colombia${r.posC ? `<br><small>${r.posC} de ${r.totalC} en ${esc(yo.ciudad)}</small>` : ''}${lg.j === 'bloques' && !r.nuevo && !r.mejoro ? '<br><small>En el ranking queda tu mejor partida de hoy.</small>' : ''}</div></div>`; }
+    if (lg.r) h += ligaTablaReto(rs[rs.length - 1], yo);
+    box.innerHTML = h + retar; conectar();
+    if (lg.r) { const t = box.querySelector('.lg-tab .yo'); if (t) brinco(t, 1.06, 320); }
+  }).catch(e => { if (box.isConnected) { box.innerHTML = `<p class="faint">No entró a la liga: ${esc(e.message)}</p>`; if (lg.tk) { box.innerHTML += retar; conectar(); } } });
+}
+function ligaTablaReto(R, yo) {
+  const t = R.tabla || [], i = t.findIndex(f => f.jid === yo.id), a = R.autor;
+  let titular = '';
+  if (a.jid === yo.id) titular = t.length > 1 ? `${plural(t.length - 1, 'persona')} aceptaron tu reto` : 'Nadie ha aceptado tu reto todavía';
+  else if (i >= 0) { const mio = t[i], gane = R.menor ? mio.valor < a.valor : mio.valor > a.valor, igual = mio.valor === a.valor;
+    titular = igual ? `Empataste con ${esc(a.apodo)}` : gane ? `¡Le ganaste a ${esc(a.apodo)}!` : `${esc(a.apodo)} te ganó esta vez`; }
+  const filas = t.slice(0, 6).map((f, k) => `<li class="${f.jid === yo.id ? 'yo' : ''}"><span>${k + 1}</span><b>${esc(f.apodo)}</b><em>${ligaRes(R.juego, f.info, f.valor)}</em></li>`).join('');
+  const extra = i >= 6 ? `<li class="yo"><span>${i + 1}</span><b>${esc(t[i].apodo)}</b><em>${ligaRes(R.juego, t[i].info, t[i].valor)}</em></li>` : '';
+  return `<div class="lg-reto"><b>${titular}</b><ol class="lg-tab">${filas}${extra}</ol></div>`;
+}
+
+/* ---------- En la portada de juegos: tu apodo y cómo retar ---------- */
+function ligaPortada() {
+  const y = ligaYo();
+  return `<div class="cardx lg-port"><div class="lg-port-t"><span>⚔️</span><div><b>${y ? esc(y.apodo) : 'Juega contra tus amigos'}</b><small>${y ? (y.ciudad ? esc(y.ciudad) + ' · ' : '') + 'al terminar una partida, toca «Retar a un amigo»' : 'Elige un apodo, entra al ranking de hoy y reta a quien quieras por WhatsApp'}</small></div>
+    <button class="btn${y ? '' : ' pri'}" data-lg-ap>${y ? 'Cambiar' : 'Elegir apodo'}</button></div></div>`;
+}
+
+/* ---------- Abrir un reto que llegó por enlace (/juegos/?reto=CODIGO) ---------- */
+async function ligaAbrirReto(c) {
+  toast('Cargando el reto…');
+  let R; try { R = await ligaApi('reto', { c }); } catch (e) { toast(e.message); return; }
+  metrica('liga:abrir_reto:' + R.juego);
+  const f = ymd(hoy0()), semD = { sudoku: semillaJ() * 7 + 3, acueducto: semillaJ() * 13 + 5, fruteria: semillaJ() * 7 + 3, palabra: semillaJ() * 13 + 1 }[R.juego];
+  const hist = { sudoku: 'sudHist', acueducto: 'acuHist', fruteria: 'frHist', palabra: 'palHist' }[R.juego];
+  const op = { modo: 'reto', reto: R.codigo, semilla: R.semilla, nivel: R.nivel || 'medio', rival: R.autor };
+  // Si el reto es el tablero de hoy y todavía no lo has jugado, se juega como tu partida del día (cuenta para los dos).
+  const delDia = semD && R.semilla === semD && R.nivel === (R.juego === 'palabra' ? '' : 'medio');
+  const yaDia = delDia && store.get(hist, {})[f];
+  if (R.juego === 'palabra' && yaDia) { toast('Ese reto es la Palabra de hoy y ya la jugaste'); hojaJuego(`Palabra del día #${nJuego()}`, 'palabra', () => jPalabra(true)); return; }
+  const titulo = `Reto de ${R.autor.apodo}`;
+  JOP = op;
+  if (R.juego === 'bloques') hojaJuego(titulo, 'bloques', jBloques);
+  else if (R.juego === 'sudoku') hojaJuego(delDia && !yaDia ? `Sudoku del día #${nJuego()}` : titulo, 'sudoku', () => jSudoku(delDia && !yaDia, op.nivel));
+  else if (R.juego === 'acueducto') hojaJuego(delDia && !yaDia ? `Acueducto del día #${nJuego()}` : titulo, 'acueducto', () => jAcueducto(delDia && !yaDia, op.nivel));
+  else if (R.juego === 'fruteria') hojaJuego(delDia && !yaDia ? `Frutería del día #${nJuego()}` : titulo, 'fruteria', () => jFruteria(delDia && !yaDia, op.nivel));
+  else if (R.juego === 'palabra') hojaJuego(delDia ? `Palabra del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
+}
+// El enlace se lee una sola vez y se quita de la barra de direcciones, para que recargar no lo vuelva a abrir.
+(() => {
+  const q = new URLSearchParams(location.search), c = (q.get('reto') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+  if (!c) return;
+  q.delete('reto'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  setTimeout(() => ligaAbrirReto(c), 350);
+})();
+
+/* Estilos de la liga */
+(() => { if (document.getElementById('lgCss')) return; const st = document.createElement('style'); st.id = 'lgCss'; st.textContent = `
+.j-fin{overflow-y:auto;place-items:safe center}
+.lg-fin{margin:14px 0 2px;padding:12px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--accent) 6%,transparent);text-align:left;display:grid;gap:10px}
+.lg-fin p{margin:0;font-size:13.5px;line-height:1.4}.lg-fin .btn{justify-self:stretch}
+.lg-cta{color:var(--muted)}.lg-cta b{color:var(--text,inherit)}
+.lg-pos{display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.35}.lg-pos>span{font-size:26px}.lg-pos small{color:var(--muted)}
+.lg-reto>b{display:block;font-size:15px;margin-bottom:6px}
+.lg-tab{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.lg-tab li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;font-size:13.5px}
+.lg-tab li span{font-family:var(--mono);color:var(--muted);font-size:12px}.lg-tab li em{font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.lg-tab li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.lg-tab li.yo{background:color-mix(in srgb,var(--accent) 16%,transparent)}.lg-tab li.yo em{color:inherit}
+.lg-rv{margin:2px 0 10px;padding:9px 11px;border:1px solid var(--line);border-radius:14px;background:var(--card);display:grid;gap:5px;font-size:12.5px}
+.lg-rv-t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.lg-rv-t span:last-child{color:var(--muted)}
+.lg-rv-l{display:grid;grid-template-columns:minmax(40px,84px) 1fr minmax(70px,auto);gap:8px;align-items:center}
+.lg-rv-l>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}.lg-rv-l em{font-style:normal;font-family:var(--mono);font-size:11.5px;text-align:right}
+.lg-rv-b{height:7px;border-radius:9px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
+.lg-rv-b i{display:block;height:100%;width:0;border-radius:9px;transition:width .5s ease}.lg-rv-b.el i{background:#ff7ac6}.lg-rv-b.tu i{background:var(--accent)}
+.lg-rv.gana{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.lg-rv.pierde{border-color:color-mix(in srgb,#ff7ac6 55%,var(--line))}
+.lg-port{padding:12px 14px}.lg-port-t{display:flex;gap:10px;align-items:center}.lg-port-t>span{font-size:24px}.lg-port-t>div{flex:1;min-width:0;display:grid;gap:2px}
+.lg-port-t small{color:var(--muted);font-size:12.5px;line-height:1.35}.lg-port-t .btn{flex:none}
+.lg-modal{position:fixed;inset:0;z-index:400;display:grid;place-items:safe center;overflow-y:auto;padding:16px;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:rotaIn .25s ease}
+.lg-modal-c{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;display:grid;gap:12px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.lg-modal-c h3{margin:0;font-size:22px}.lg-modal-c p{margin:0;font-size:14px}.lg-modal-ic{font-size:34px}
+.lg-modal-c label{display:grid;gap:6px;font-size:13px;font-weight:600}
+.lg-modal-c input,.lg-modal-c select{font:inherit;font-size:16px;font-weight:400;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit;width:100%;box-sizing:border-box}
+.lg-err{color:#ff4d6d}.lg-priv{color:var(--faint,var(--muted));font-size:12px!important}
+.lg-modal-c .acc2{display:flex;gap:8px;flex-wrap:wrap}.lg-modal-c .acc2 .btn{flex:1}
+`; document.head.appendChild(st); })();
