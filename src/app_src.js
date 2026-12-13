@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 55;
+const VER = 56;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1850,7 +1850,11 @@ const RE_DEP = {
 };
 function notasDep() {
   const items = itemsCat('deporte');
-  if (depDep !== 'futbol') { const f = items.filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)); return f.length >= 2 ? f : items; }   // si casi no hay, se muestran todas
+  if (depDep !== 'futbol') {   // si casi no hay del deporte elegido, se muestran todas las deportivas
+    const f = items.filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)), h = $('#dNotSeg').previousElementSibling;
+    if (h) h.textContent = f.length >= 2 ? `Noticias de ${depDep === 'mas' ? 'otros deportes' : depDep}` : 'Noticias deportivas';
+    return f.length >= 2 ? f : items;
+  }
   return items.filter(x => { const nac = FEEDS_NAC.has(x.feed) || RE_COL.test(x.title + ' ' + x.summary); return depNot === 'nac' ? nac : !nac; });
 }
 mazoDep = crearMazo({ el: $('#dMazo'), cont: $('#dCont'), bPrev: $('#dPrev'), bNext: $('#dNext'), bGuar: $('#dGuar'), bAbrir: $('#dAbrir'),
@@ -1883,7 +1887,7 @@ const fechaCic = c => c.i === c.f ? fCorta(diaLocal(c.i)) : `${fCorta(diaLocal(c
 const faltan = c => { const d = diaN(diaLocal(c.i)) - diaN(hoy0()); return d === 1 ? 'mañana' : `en ${d} días`; };
 
 // ---------- tenis ----------
-const RONDA = [[/^final$/i, 'Final'], [/semi/i, 'Semifinal'], [/quarter/i, 'Cuartos de final'], [/round of 16|4th round|fourth/i, 'Octavos de final'], [/group/i, 'Fase de grupos'],
+const RONDA = [[/^final$/i, 'La final'], [/semi/i, 'Semifinal'], [/quarter/i, 'Cuartos de final'], [/round of 16|4th round|fourth/i, 'Octavos de final'], [/group/i, 'Fase de grupos'],
   [/(?:1st|first) round|round 1$/i, 'Primera ronda'], [/(?:2nd|second) round|round 2$/i, 'Segunda ronda'], [/(?:3rd|third) round|round 3$/i, 'Tercera ronda'], [/qualif/i, 'Clasificación']];
 const rondaEs = r => { for (const [re, t] of RONDA) if (re.test(r || '')) return t; return r || ''; };
 const TORNEO = { 'Australian Open': 'Abierto de Australia', 'French Open': 'Roland Garros', 'US Open': 'Abierto de Estados Unidos', 'ATP Finals': 'Finales ATP', 'WTA Finals': 'Finales WTA' };
@@ -1907,7 +1911,7 @@ function compactaTenis(j, tour) {
 function filaTenis(m, conTorneo) {
   const set = (s, otro) => s.map(([v, tb], i) => { const o = (otro[i] || [])[0]; return `<i class="${v > o ? 'g' : ''}">${v === null || v === undefined ? '' : Math.round(v)}${tb !== null && tb !== undefined ? `<sup>${tb}</sup>` : ''}</i>`; }).join('');
   const jug = (k, o) => `<div class="tn-j${m.st === 'post' && k.win ? ' gana' : ''}${m.st === 'post' && o.win ? ' pierde' : ''}">${k.flag ? `<img src="${esc(k.flag)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i></i>'}<span>${esc(k.n)}${k.rk ? ` <small>(${k.rk})</small>` : ''}</span><b class="tn-s">${m.st === 'pre' ? '' : set(k.sets, o.sets)}</b></div>`;
-  const estado = m.st === 'in' ? '<span class="vivo">EN VIVO</span>' : m.st === 'post' ? `<span class="fin">${/ret|walk|w\/o/i.test(m.det) ? 'Retiro' : 'Final'}</span>` : `<span class="hora">${esc(horaCorta(m.f))}</span>`;
+  const estado = m.st === 'in' ? '<span class="vivo">EN VIVO</span>' : m.st === 'post' ? `<span class="fin">${/ret|walk|w\/o/i.test(m.det) ? 'Retiro' : 'Final'}</span>` : `<span class="hora">${esc(horaCorta(m.f))}</span>${etiquetaDia(m.f) !== 'Hoy' ? `<small class="aviso">${esc(etiquetaDia(m.f))}</small>` : ''}`;
   const pie = [conTorneo ? m.torneo : '', m.ronda].filter(Boolean).join(' · ');
   return `<div class="pt tn${m.st === 'in' ? ' en-vivo' : ''}"><div class="pt-est">${estado}</div><div class="tn-js">${jug(m.a, m.b)}${jug(m.b, m.a)}</div>${pie ? `<div class="pt-nota">${esc(pie)}</div>` : ''}</div>`;
 }
@@ -1950,10 +1954,11 @@ async function cargarOtros(forzar) {
   if (!forzar && t - otros.t < (vivo ? 55e3 : 5 * 60e3)) return;
   if (forzar && t - otros.t < 50e3) return;
   otrosCargando = (async () => {
-    const rango = `${diaMas(-1)}-${diaMas(1)}`, mes = new Date().getMonth(), S = `${ESPN}/site/v2/sports`;
+    const dias = [diaMas(-1), diaMas(0), diaMas(1)], mes = new Date().getMonth(), S = `${ESPN}/site/v2/sports`;
+    const porDias = ruta => Promise.allSettled(dias.map(d => getJSON(`${S}/${ruta}/scoreboard?dates=${d}`, 15000))).then(r => { const ok = r.filter(x => x.status === 'fulfilled'); if (!ok.length) throw 0; return { events: ok.flatMap(x => x.value.events || []) }; });   // ESPN no acepta rangos de fechas aquí
     const f1Pronto = otros.f1 && otros.f1.ses && otros.f1.ses.some(s => Math.abs(new Date(s.f) - t) < 4 * 36e5);
-    const pedir = { atp: getJSON(`${S}/tennis/atp/scoreboard`, 15000), wta: getJSON(`${S}/tennis/wta/scoreboard`, 15000), nba: getJSON(`${S}/basketball/nba/scoreboard?dates=${rango}`, 15000) };
-    if (mes >= 2 && mes <= 10) pedir.mlb = getJSON(`${S}/baseball/mlb/scoreboard?dates=${rango}`, 15000);   // las Grandes Ligas juegan de marzo a noviembre
+    const pedir = { atp: getJSON(`${S}/tennis/atp/scoreboard`, 15000), wta: getJSON(`${S}/tennis/wta/scoreboard`, 15000), nba: porDias('basketball/nba') };
+    if (mes >= 2 && mes <= 10) pedir.mlb = porDias('baseball/mlb');   // las Grandes Ligas juegan de marzo a noviembre
     if (!otros.f1 || t - otros.tf1 > (f1Pronto ? 55e3 : 30 * 60e3)) pedir.f1 = getJSON(`${S}/racing/f1/scoreboard`, 15000);
     const k = Object.keys(pedir), r = await Promise.allSettled(Object.values(pedir)), v = {}; k.forEach((x, i) => { if (r[i].status === 'fulfilled') v[x] = r[i].value; });
     if (!Object.keys(v).length) { if (!otros.t) { otrosErr = true; if (depDep !== 'futbol') pintarOtro(); } return; }
