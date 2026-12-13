@@ -19,6 +19,7 @@ ErrorDocument 404 /404.html
 </IfModule>
 AddType application/manifest+json .webmanifest
 AddType application/wasm .wasm
+AddCharset utf-8 .txt
 ServerSignature Off
 
 # Archivos internos que nunca deben verse desde afuera
