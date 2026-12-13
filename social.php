@@ -6,13 +6,14 @@
  *  - Música: top diario de Spotify Colombia (kworb.net) con carátulas (oEmbed de Spotify)
  *  - YouTube: videos en tendencia en Colombia (kworb.net)
  *  - Netflix: sugerencias de Netflix Colombia en varias listas (TMDB/JustWatch), si existe la clave de TMDB
+ *  - Podcasts: lo más escuchado y en tendencia en Colombia, por categoría (Spotify y Apple Podcasts)
  */
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: public, max-age=300');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
-$CF = "$DIR/social-v6.json";
+$CF = "$DIR/social-v7.json";
 $debug = false;   // sin modo de depuración público: cada llamada sin caché dispara 4 descargas externas
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
 if (is_file($CF)) @touch($CF);
@@ -171,7 +172,149 @@ if (is_file($KF)) {
     // Lista simple de lo más visto, para la versión anterior de la app mientras se actualiza
     if ($nf) foreach ($nf['listas'] as $l) if ($l['id'] === 'top') foreach ($l['k'] as $key) { $n = $nf['pool'][$key]; unset($n['bg'], $n['g']); $netflix[] = $n; }
 }
-$out = ['google' => $google, 'playlists' => $pls, 'netflix' => $netflix, 'nf' => $nf, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
+// Podcasts en tendencia en Colombia, por categoría. Fuentes públicas y gratis, sin cuenta ni clave:
+//  - Spotify (podcastcharts.byspotify.com): lo más escuchado y lo que va en tendencia en Colombia.
+//  - Apple Podcasts (rankings públicos de Colombia, en general y por género): las listas por categoría.
+// La categoría de un programa que solo sale en Spotify se averigua en el buscador público de Apple (se guarda 30 días
+// por programa en cache/podgen.json, y como mucho 20 consultas por vuelta). Todo se arma en el servidor cada 6 horas
+// en cache/podcasts1.json y se comparte con todos los visitantes; si las fuentes fallan, queda la copia anterior.
+$POD_CATS = [   // id => [nombre del filtro, descripción, géneros de Apple Podcasts]
+    'charla' => ['Entrevistas', 'charlas y entrevistas', [1324]],
+    'plata' => ['Finanzas y negocios', 'plata, inversión y emprendimiento', [1321]],
+    'risa' => ['Comedia', 'para reír un rato', [1303]],
+    'dep' => ['Deportes', 'fútbol y más', [1545]],
+    'bien' => ['Bienestar', 'salud, mente y crecimiento personal', [1512, 1500]],
+    'real' => ['Historias reales', 'crimen, misterio e historia', [1488, 1487]],
+    'noti' => ['Noticias', 'actualidad y política', [1489]],
+    'fe' => ['Fe', 'religión y espiritualidad', [1314]],
+];
+function podClave(string $t): string {
+    $t = mb_strtolower(trim($t), 'UTF-8');
+    $t = strtr($t, ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n']);
+    $t = preg_replace('/\s*[\(\[].*?[\)\]]\s*/u', ' ', $t);          // "(podcast)", "[en vivo]"
+    $t = preg_replace('/\b(the |el |la )?podcast\b|\bpodcast$/u', '', $t);
+    return substr(preg_replace('/[^a-z0-9]+/', '', $t), 0, 40);
+}
+$podImg = fn($u) => preg_replace('#/\d+x\d+(bb|cc)?\.(jpg|png|webp)$#', '/400x400bb.$2', (string) $u);
+$podTxt = fn($s, $n = 200) => mb_substr(trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $s), ENT_QUOTES | ENT_HTML5, 'UTF-8'))), 0, $n);
+function podSpotify(string $b, $podTxt): array {
+    $j = json_decode($b, true); if (!is_array($j)) return [];
+    foreach (['items', 'shows', 'entries', 'data'] as $k) if (isset($j[$k]) && is_array($j[$k])) { $j = $j[$k]; break; }
+    $o = [];
+    foreach ($j as $s) {
+        if (!is_array($s)) continue;
+        if (isset($s['show']) && is_array($s['show'])) $s = $s['show'] + $s;
+        $t = trim((string) ($s['showName'] ?? $s['name'] ?? '')); if ($t === '') continue;
+        $id = '';
+        foreach (['showUri', 'uri', 'showUrl', 'url', 'showId', 'id'] as $k) if (!empty($s[$k]) && preg_match('/(?:^|show[:\/])([A-Za-z0-9]{22})(?:$|[?\/])/', (string) $s[$k], $m)) { $id = $m[1]; break; }
+        $img = $s['showImageUrl'] ?? $s['artworkUrl'] ?? $s['imageUrl'] ?? ($s['images'][0]['url'] ?? '');
+        $o[] = ['t' => $t, 'a' => trim((string) ($s['showPublisher'] ?? $s['publisher'] ?? '')), 'img' => (string) $img, 'sp' => $id,
+            'd' => $podTxt($s['showDescription'] ?? $s['description'] ?? ''), 'mv' => strtoupper((string) ($s['chartRankMove'] ?? ''))];
+        if (count($o) >= 50) break;
+    }
+    return $o;
+}
+function podAppleGenero(string $b, $podImg, $podTxt): array {   // RSS clásico de iTunes: /co/rss/toppodcasts/genre=N/json
+    $j = json_decode($b, true); $e = $j['feed']['entry'] ?? []; if (isset($e['im:name'])) $e = [$e];
+    $o = [];
+    foreach ($e as $x) {
+        $t = trim((string) ($x['im:name']['label'] ?? '')); if ($t === '') continue;
+        $im = $x['im:image'] ?? []; $img = $im ? end($im)['label'] ?? '' : '';
+        $o[] = ['t' => $t, 'a' => trim((string) ($x['im:artist']['label'] ?? '')), 'img' => $podImg($img), 'ap' => (string) ($x['id']['attributes']['im:id'] ?? ''), 'd' => $podTxt($x['summary']['label'] ?? '')];
+    }
+    return $o;
+}
+function podAppleTop(string $b, $podImg): array {   // feed nuevo de Apple: /api/v2/co/podcasts/top/100/podcasts.json (trae los géneros)
+    $j = json_decode($b, true); $o = [];
+    foreach ($j['feed']['results'] ?? [] as $x) {
+        if (empty($x['name'])) continue;
+        $o[] = ['t' => trim($x['name']), 'a' => trim((string) ($x['artistName'] ?? '')), 'img' => $podImg($x['artworkUrl100'] ?? ''), 'ap' => (string) ($x['id'] ?? ''),
+            'gid' => array_values(array_filter(array_map(fn($g) => (int) ($g['genreId'] ?? 0), $x['genres'] ?? [])))];
+    }
+    return $o;
+}
+function podcastsArmar(array $CATS, string $DIR, $podImg, $podTxt): array {
+    $u = ['sp' => 'https://podcastcharts.byspotify.com/api/charts/top?region=co', 'spt' => 'https://podcastcharts.byspotify.com/api/charts/trending?region=co',
+          'ap' => 'https://rss.applemarketingtools.com/api/v2/co/podcasts/top/100/podcasts.json'];
+    $gens = []; foreach ($CATS as $c) foreach ($c[2] as $g) $gens[$g] = 1;
+    foreach ($gens as $g => $_) $u["g$g"] = "https://itunes.apple.com/co/rss/toppodcasts/limit=40/genre=$g/json";
+    $r = traer($u);
+    $sp = podSpotify($r['sp'] ?? '', $podTxt); $spt = podSpotify($r['spt'] ?? '', $podTxt); $apTop = podAppleTop($r['ap'] ?? '', $podImg);
+    $pool = []; $cats = [];   // clave => item; clave => [id de categoría => 1]
+    $gCat = []; foreach ($CATS as $id => $c) foreach ($c[2] as $g) $gCat[$g] = $id;
+    $mete = function (array $x) use (&$pool) {
+        $k = podClave($x['t']); if ($k === '') return '';
+        if (!isset($pool[$k])) $pool[$k] = ['t' => $x['t'], 'a' => $x['a'] ?? '', 'img' => '', 'sp' => '', 'ap' => '', 'd' => ''];
+        foreach (['img', 'sp', 'ap', 'd', 'a'] as $f) if (empty($pool[$k][$f]) && !empty($x[$f])) $pool[$k][$f] = $x[$f];
+        if (!empty($x['img']) && strpos($x['img'], '400x400') !== false) $pool[$k]['img'] = $x['img'];   // la carátula grande de Apple gana
+        return $k;
+    };
+    $kSp = array_values(array_filter(array_map($mete, $sp))); $kSpt = array_values(array_filter(array_map($mete, $spt)));
+    foreach ($sp as $i => $x) if (!empty($x['mv']) && isset($kSp[$i])) $pool[$kSp[$i]]['mv'] = $x['mv'];
+    $kAp = [];
+    foreach ($apTop as $x) { $k = $mete($x); if (!$k) continue; $kAp[] = $k; foreach ($x['gid'] as $g) if (isset($gCat[$g])) $cats[$k][$gCat[$g]] = 1; }
+    $porCat = []; $nAp = count($apTop);
+    foreach ($CATS as $id => $c) foreach ($c[2] as $g) {
+        $l = podAppleGenero($r["g$g"] ?? '', $podImg, $podTxt); $nAp += count($l);
+        foreach ($l as $x) { $k = $mete($x); if (!$k) continue; $cats[$k][$id] = 1; $porCat[$id][$g][] = $k; }
+    }
+    // Lo de Spotify que Apple no ubicó: su género sale del buscador de Apple (guardado por programa)
+    $GF = "$DIR/podgen.json"; $gen = is_file($GF) ? (json_decode(file_get_contents($GF), true) ?: []) : [];
+    $falta = []; $hoy = time();
+    foreach (array_unique(array_merge($kSp, $kSpt)) as $k) {
+        if (!empty($cats[$k])) continue;
+        if (isset($gen[$k]) && $hoy - ($gen[$k]['f'] ?? 0) < 30 * 86400) continue;
+        $falta[$k] = 'https://itunes.apple.com/search?media=podcast&entity=podcast&country=CO&limit=5&term=' . urlencode($pool[$k]['t']);
+    }
+    $pend = max(0, count($falta) - 20); $falta = array_slice($falta, 0, 20, true);
+    if ($falta) {
+        foreach (traer($falta) as $k => $b) {
+            $j = json_decode((string) $b, true); if (!is_array($j)) continue;   // falló: se intenta en la próxima vuelta
+            $hit = null;
+            foreach ($j['results'] ?? [] as $x) { $c = podClave($x['collectionName'] ?? ''); if ($c !== '' && ($c === $k || (strlen($k) >= 6 && (strpos($c, $k) === 0 || strpos($k, $c) === 0)))) { $hit = $x; break; } }
+            $gen[$k] = ['f' => $hoy, 'g' => $hit ? array_map('intval', $hit['genreIds'] ?? []) : [], 'ap' => $hit ? (string) ($hit['collectionId'] ?? '') : '', 'img' => $hit ? $podImg($hit['artworkUrl600'] ?? $hit['artworkUrl100'] ?? '') : ''];
+        }
+        uasort($gen, fn($a, $b) => ($a['f'] ?? 0) <=> ($b['f'] ?? 0));
+        @file_put_contents($GF, json_encode(array_slice($gen, -800, null, true), JSON_UNESCAPED_SLASHES), LOCK_EX);
+    }
+    foreach (array_unique(array_merge($kSp, $kSpt)) as $k) {
+        if (empty($gen[$k])) continue; $x = $gen[$k];
+        if (empty($pool[$k]['ap']) && $x['ap']) $pool[$k]['ap'] = $x['ap'];
+        if ((empty($pool[$k]['img']) || strpos($pool[$k]['img'], '400x400') === false) && $x['img']) $pool[$k]['img'] = $x['img'];
+        if (empty($cats[$k])) foreach ($x['g'] as $g) if (isset($gCat[$g])) $cats[$k][$gCat[$g]] = 1;
+    }
+    $listas = [];
+    $top = $kSp ?: $kAp;
+    if (count($top) >= 4) $listas[] = ['id' => 'top', 'n' => 'Lo más escuchado', 'd' => $kSp ? 'lo más escuchado en Colombia en Spotify' : 'lo más escuchado en Colombia', 'k' => array_slice(array_values(array_unique($top)), 0, 30)];
+    if (count($kSpt) >= 4) $listas[] = ['id' => 'tend', 'n' => 'En tendencia', 'd' => 'los que más están subiendo en Colombia', 'k' => array_slice(array_values(array_unique($kSpt)), 0, 30)];
+    $spOrden = array_values(array_unique(array_merge($kSp, $kSpt, $kAp)));
+    foreach ($CATS as $id => [$nom, $desc]) {
+        // primero lo que más se escucha en Colombia (Spotify), intercalado con el ranking de Apple de ese género
+        $a = array_values(array_filter($spOrden, fn($k) => isset($cats[$k][$id])));
+        $b = []; $gl = array_values($porCat[$id] ?? []);
+        for ($i = 0; $i < 40; $i++) foreach ($gl as $l) if (isset($l[$i])) $b[] = $l[$i];
+        $ks = []; for ($i = 0; $i < 40 && count($ks) < 24; $i++) { foreach ([$a[$i] ?? null, $b[$i] ?? null] as $k) if ($k && !in_array($k, $ks, true)) $ks[] = $k; }
+        if (count($ks) >= 4) $listas[] = ['id' => $id, 'n' => $nom, 'd' => $desc, 'k' => array_slice($ks, 0, 24)];
+    }
+    $usa = []; foreach ($listas as $l) foreach ($l['k'] as $k) $usa[$k] = 1;
+    $pool = array_intersect_key($pool, $usa);
+    foreach ($pool as $k => &$x) {
+        $x['c'] = array_keys($cats[$k] ?? []);
+        if ($x['img'] === '') unset($x['img']); if ($x['sp'] === '') unset($x['sp']); if ($x['ap'] === '') unset($x['ap']); if ($x['d'] === '') unset($x['d']); if (!$x['c']) unset($x['c']);
+    } unset($x);
+    if (count($listas) < 2) return [];
+    return ['pool' => $pool, 'listas' => $listas, 'act' => date('c'), 'f' => ['sp' => count($sp), 'spt' => count($spt), 'ap' => $nAp, 'pend' => $pend]];
+}
+$pod = null; $PODF = "$DIR/podcasts1.json";
+$podViejo = is_file($PODF) ? (json_decode(file_get_contents($PODF), true) ?: null) : null;
+$podTtl = $podViejo && !empty($podViejo['f']['pend']) ? 2700 : 6 * 3600;   // si quedaron programas por ubicar, vuelve antes
+$pod = $podViejo && time() - filemtime($PODF) < $podTtl ? $podViejo : null;
+if (!$pod) {
+    if (is_file($PODF)) @touch($PODF); else @file_put_contents($PODF, '');   // evita que varias visitas a la vez disparen la descarga
+    $pod = podcastsArmar($POD_CATS, $DIR, $podImg, $podTxt) ?: $podViejo;
+    if ($pod && $pod !== $podViejo) @file_put_contents($PODF, json_encode($pod, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+}
+$out = ['google' => $google, 'playlists' => $pls, 'netflix' => $netflix, 'nf' => $nf, 'pod' => $pod, 'x' => $x, 'musica' => $musica, 'yt' => $yt, 'act' => date('c')];
 if ($debug) { $out['debug'] = ['len' => array_map('strlen', $r), 'snip' => $snip]; echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT); exit; }
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if ($google || $x || $musica) @file_put_contents($CF, $js, LOCK_EX);
