@@ -1170,7 +1170,7 @@ async function cargarFinanzas() {
   const pT = datos('trm1a', `https://www.datos.gov.co/resource/32sa-8pi3.json?$select=valor,vigenciadesde,vigenciahasta&$where=vigenciadesde%3E%27${desde}%27&$order=vigenciadesde%20DESC&$limit=420`, 60,
     j => j.map(r => ({ v: +r.valor, de: r.vigenciadesde.slice(0, 10), a: r.vigenciahasta.slice(0, 10) })));
   const pE = datos('eurusd1a', `https://api.frankfurter.dev/v1/${desde}..?from=EUR&to=USD`, 360, j => Object.entries(j.rates).map(([d, r]) => ({ d, v: r.USD })).sort((a, b) => a.d < b.d ? -1 : 1));
-  const pO = datos('oro1', 'oro.php', 10, j => { if (!j || !(j.v > 0) || !Array.isArray(j.h)) throw new Error('oro'); return { v: j.v, t: j.t, d: j.d, ant: j.ant, h: j.h }; });
+  const pO = datos('oro1', 'oro.php', 10, j => { if (!j || !(j.v > 0) || !Array.isArray(j.h)) throw new Error('oro'); return { v: j.v, t: j.t, d: j.d, ab: j.ab, ant: j.ant, h: j.h }; });
   const [rT, rE, rO] = await Promise.allSettled([pT, pE, pO]);
   if (rT.status === 'fulfilled') trm = rT.value;
   if (rE.status === 'fulfilled') eurusd = rE.value;
@@ -1535,7 +1535,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 85;
+const VER = 86;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
