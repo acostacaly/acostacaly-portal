@@ -1234,7 +1234,7 @@ function tasasCalc() {
 const CALC_MON = { cop: ['COP', 'Pesos', '$'], usd: ['USD', 'Dólares', 'US$'], eur: ['EUR', 'Euros', '€'] };
 function calcMonto(k, v) {   // cifra con su símbolo: $ 12.500 · US$ 3,20 · € 2,75
   if (!isFinite(v)) return '—';
-  const a = Math.abs(v), n = a && a < 0.01 ? nfAuto(v) : nf(v, k === 'cop' && a >= 100 ? 0 : 2);
+  const a = Math.abs(v), n = a && a < 0.01 ? nfAuto(v) : nf(v, k === 'cop' && (a >= 100 || !(a % 1)) ? 0 : 2);
   return CALC_MON[k][2] + ' ' + n;
 }
 function calcBonito(ex) {    // 1234567.5×3 → 1.234.567,5 × 3
@@ -1243,8 +1243,7 @@ function calcBonito(ex) {    // 1234567.5×3 → 1.234.567,5 × 3
 }
 function abrirCalculadora() {
   metrica('calculadora');
-  let ex = '', ultimo = null, mon = store.get('calcMon', 'cop'), salto = false;
-  if (!(mon in CALC_MON)) mon = 'cop';   // quien la dejó en oro (v82–v84) vuelve a pesos
+  let ex = '', ultimo = null, mon = 'cop', salto = false;   // v86: siempre abre en pesos; el cambio de moneda dura mientras esté abierta
   abrirHoja('Calculadora', c => {
     const fmt = v => {   // dinero con 2 decimales (o ninguno si es entero); cifras pequeñas con más
       if (!isFinite(v)) return 'Error'; const a = Math.abs(v); if (a >= 1e15) return v.toExponential(6);
@@ -1312,9 +1311,9 @@ function abrirCalculadora() {
     };
     c.onclick = e => {
       const b = e.target.closest('[data-k]'); if (b) { b.classList.remove('toca'); void b.offsetWidth; b.classList.add('toca'); return tecla(b.dataset.k); }
-      const m = e.target.closest('[data-m]'); if (m) { mon = m.dataset.m; store.set('calcMon', mon); return pinta(); }
+      const m = e.target.closest('[data-m]'); if (m) { mon = m.dataset.m; return pinta(); }
       const q = e.target.closest('[data-eq]');
-      if (q) { const v = +q.dataset.v; if (!isFinite(v)) return; mon = q.dataset.eq; store.set('calcMon', mon); const a = Math.abs(v), d = mon === 'cop' && a >= 100 ? 0 : 2; ultimo = a && a < 0.01 && mon !== 'cop' ? +v.toPrecision(3) : Math.round(v * 10 ** d) / 10 ** d; c._ultEx = ''; ex = ''; salto = true; metrica('calc_convertir'); return pinta(); }
+      if (q) { const v = +q.dataset.v; if (!isFinite(v)) return; mon = q.dataset.eq; const a = Math.abs(v), d = mon === 'cop' && a >= 100 ? 0 : 2; ultimo = a && a < 0.01 && mon !== 'cop' ? +v.toPrecision(3) : Math.round(v * 10 ** d) / 10 ** d; c._ultEx = ''; ex = ''; salto = true; metrica('calc_convertir'); return pinta(); }
       const h = e.target.closest('[data-h]');
       if (h) { const x = hist()[+h.dataset.h]; if (!x) return; mon = x.m in CALC_MON ? x.m : 'cop'; ultimo = x.r; c._ultEx = x.e; ex = ''; salto = true; return pinta(); }
       if (e.target.closest('[data-hborrar]')) { store.set('calcHist', []); return pinta(); }
@@ -1535,7 +1534,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 85;
+const VER = 86;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
