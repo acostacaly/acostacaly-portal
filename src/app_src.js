@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 70;
+const VER = 71;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1666,6 +1666,8 @@ async function capaMes(l) {
   return ok.flatMap(r => r.value[l] || []);
 }
 // Un partido que ESPN dejó "en vivo" hace más de 4 horas ya terminó: no se muestra como en vivo
+// v71: estado en vivo de NBA/NFL/NHL/MLB en español
+const detEs = s => String(s || '').replace(/\bEnd of (\w+)/i, 'Fin del $1').replace(/\b(1st|2nd|3rd|4th|5th|6th|7th|8th|9th)\b/g, m => parseInt(m) + '.º').replace(/\bHalftime\b/i, 'Medio tiempo').replace(/\bOT\b/g, 'Prórroga').replace(/\bSO\b/g, 'Penales').replace(/\b(Top|Bot|Bottom|Mid)\b/g, m => ({ Top: 'Alta', Bot: 'Baja', Bottom: 'Baja', Mid: 'Mitad' })[m]).replace(/\s+-\s+/, ' · ').replace(/\bDelayed\b/i, 'Demorado');
 function sano(p) { return p.st === 'in' && Date.now() - new Date(p.f) > 4 * 3600e3 ? { ...p, st: 'post', det: 'Final', viejo: true } : p; }
 function armaDep() {
   const m = {};
@@ -1742,7 +1744,7 @@ function filaPartido(p, conLiga) {
   const eq = (t, otro, lado) => { const gana = p.st === 'post' && (ganaPen ? ganaPen === lado : t.win), pierde = p.st === 'post' && (ganaPen ? ganaPen !== lado : otro.win);
     return `<div class="pt-eq${gana ? ' gana' : ''}${pierde ? ' pierde' : ''}${pe ? ' con-pe' : ''}">
       ${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i></i>'}<span>${esc(t.n)}</span>${pe ? `<em class="pe" title="Penales">${esc(pe[lado === 'loc' ? 'l' : 'v'])}</em>` : ''}<b>${p.st === 'pre' || t.g === null ? '' : esc(t.g)}</b></div>`; };
-  const estado = p.st === 'in' ? `<span class="vivo">EN VIVO</span><small>${d.pen ? 'Penales' : esc(p.min || p.det)}</small>`
+  const estado = p.st === 'in' ? `<span class="vivo">EN VIVO</span><small>${d.pen ? 'Penales' : esc(p.min || detEs(p.det))}</small>`
     : p.st === 'post' ? `<span class="fin">Final</span>${d.pen ? '<span class="def-b pen">Penales</span>' : d.aet ? '<span class="def-b">Tiempo extra</span>' : ''}`
     : `<span class="hora">${esc(horaCorta(p.f))}</span>${/postp|aplaz|susp|canc/i.test(p.det) ? `<small class="aviso">${esc(p.det)}</small>` : ''}`;
   // Línea destacada: quién ganó y cómo se definió
@@ -1892,12 +1894,18 @@ const faltan = c => { const d = diaN(diaLocal(c.i)) - diaN(hoy0()); return d ===
 // v70 · Resultados de ciclismo: podios finales de cada carrera desde Wikidata (abierta, gratis y con CORS).
 // No son en vivo: los voluntarios de Wikidata los suben cuando termina la carrera. Cada celular los pide
 // directo y los guarda 12 horas, así que no hay un servidor propio que se sature con muchos usuarios.
-const cicRes = store.get('cicRes1', { t: 0, l: [] });
+const cicRes = store.get('cicRes2', { t: 0, l: [] });
 let cicCargando = null, cicErr = 0;
 const sinTildeC = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const RE_CIC_SUB = /under ?23|sub-?23|u23|junior|júnior|tomorrow|espoir|baby giro/i;   // v71: categorías menores fuera de 'Grandes carreras'
 const RE_CIC_GRANDE = /tour de franc|giro de italia|giro d.italia|vuelta a espana|lombard|roubaix|flandes|flanders|san ?remo|lieja|liege|mundial|world championship|tour colombia|vuelta a colombia|strade bianche|paris-niza|paris-nice|tirreno|dauphine|auvergne|tour de suiza|tour de suisse|pais vasco|catalu|romandia|romandie|uae tour|amstel|flecha valona|fleche wallonne|san sebastian|gante|gent-wevelgem/;
 function nombreCic(s) {
-  s = String(s || '').replace(/^\d{4}\s+/, '').replace(/\s+\d{4}(?=$|[,\s(])/, '').trim();
+  s = String(s || '').replace(/^Anexo:\s*/i, '').replace(/^\d{4}\s+/, '').replace(/\s+(?:de\s+)?\d{4}(?=$|[,\s(])/, '').trim();
+  // v71: el Mundial de ruta sale con nombres largos o en inglés
+  const mu = s.match(/^UCI Road World Championships\s*[–-]\s*(.+)$/i);
+  if (mu) { const x = mu[1].toLowerCase(), cat = /junior/.test(x) ? ' júnior' : /under-?23|u23/.test(x) ? ' sub-23' : '', fe = /women/.test(x);
+    s = 'Mundial de ruta · ' + (/time trial/.test(x) ? 'contrarreloj' : 'fondo') + cat + (fe ? ' women' : ''); }
+  s = s.replace(/^(Ruta|Contrarreloj) (élite )?(masculina|femenina)? ?en el Campeonato Mundial de Ruta(?: de)?$/i, (m, t, e, g) => 'Mundial de ruta · ' + (/ruta/i.test(t) ? 'fondo' : 'contrarreloj') + (g && /fem/i.test(g) ? ' femenina' : ''));
   const fem = /women|woman|femen|femmes|donne|dames|ladies/i.test(s);
   s = s.replace(/\s*\((?:men|women)'?s?(?: race)?\)/ig, '').replace(/\s+women'?s?\b/ig, '').trim();
   return { n: s, fem: fem && !/femen|femmes|donne|dames/i.test(s) };
@@ -1926,7 +1934,7 @@ function cargarCicRes(forzar) {
     cicRes.l = [...carreras.values()].filter(r => r.f && r.f <= hoyS && r.p.some(x => x.pos === 1)).map(r => ({ ...r, p: r.p.sort((a, b) => a.pos - b.pos) }))
       .sort((a, b) => b.f.localeCompare(a.f)).slice(0, 160);
     cicRes.t = Date.now(); cicErr = 0;
-    try { store.set('cicRes1', cicRes); } catch {}
+    try { store.set('cicRes2', cicRes); } catch {}
   }).catch(() => { cicErr = Date.now(); }).finally(() => { cicCargando = null; if (depDep === 'ciclismo') pintarOtro(); });
   return cicCargando;
 }
@@ -1939,7 +1947,7 @@ function filaCic(r) {
 function htmlCicRes() {
   const L = cicRes.l;
   if (!L.length) return cicErr && !cicCargando ? '<p class="err">No se pudieron cargar los resultados de ciclismo. Intenta más tarde.</p>' : '<span class="skel" style="height:180px"></span>';
-  const grandes = L.filter(r => RE_CIC_GRANDE.test(sinTildeC(r.n))).slice(0, 10), ids = new Set(grandes.map(r => r.id)), ult = L.filter(r => !ids.has(r.id)).slice(0, 8);
+  const grandes = L.filter(r => RE_CIC_GRANDE.test(sinTildeC(r.n)) && !RE_CIC_SUB.test(r.n)).slice(0, 10), ids = new Set(grandes.map(r => r.id)), ult = L.filter(r => !ids.has(r.id)).slice(0, 8);
   return (ult.length ? `<div class="pt-dia">Últimas carreras</div>${ult.map(filaCic).join('')}` : '')
     + (grandes.length ? `<div class="pt-dia">Grandes carreras de la temporada</div>${grandes.map(filaCic).join('')}` : '')
     + '<p class="dep-act">Podio final de cada carrera, tomado de Wikidata (base de datos abierta). No son resultados en vivo: aparecen cuando termina la carrera. Las etapas salen en las noticias de abajo.</p>';
@@ -2098,7 +2106,7 @@ function bloqueEquipos(titulo, ps, vista, max = 12) {
     return res.length ? `<div class="lg-h">${esc(titulo)}</div>${res.map(p => filaPartido(p)).join('')}` : '';
   }
   const vivo = ps.filter(p => p.st === 'in'), prox = ps.filter(p => p.st === 'pre').sort((a, b) => a.f.localeCompare(b.f)).slice(0, max);
-  const lista = [...vivo, ...prox].slice(0, max < 9 ? Math.max(3, vivo.length) : 99);
+  const lista = [...vivo, ...prox].slice(0, max < 9 ? 3 : 99);   // v71: en Todos, 3 filas aunque haya más en vivo
   return lista.length ? `<div class="lg-h">${esc(titulo)}${vivo.length ? ` · ${vivo.length} en vivo` : ''}</div>${grupoPorDia(lista.map(p => ({ p })))}` : '';
 }
 const LIGAS_MAS = [{ id: 'nba', n: 'NBA' }, { id: 'nfl', n: 'NFL' }, { id: 'nhl', n: 'NHL' }, { id: 'f1', n: 'Fórmula 1' }, { id: 'ufc', n: 'UFC' }, { id: 'mlb', n: 'MLB', t: 'Grandes Ligas (MLB)' }];
