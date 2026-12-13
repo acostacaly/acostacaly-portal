@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 60;
+const VER = 61;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2954,6 +2954,7 @@ const feedPortada = (() => {
         if (t === 'tema') w = ocio ? (prev2 === 'tema' ? peso : peso * 2.5) : prev2 === 'tema' ? peso * 2 : peso * 4;       // entre semana, más o menos un bloque de noticias de cada dos
         if (ocio && t === 'netflix' && n >= 1 && n <= 4 && !hist.some(h => h.t === 'netflix')) w = 60;   // el fin de semana, una serie o película sale entre los primeros
         if (t === 'contado' && n < 3) w = n === 2 ? 999 : 4;                // "lo que todos están contando" sale entre los primeros
+        if (t === 'juego' && n >= 3 && !hist.some(h => h.t === 'juego') && JG().some(x => x.nuevo && !usados.has('jg:' + x.a))) w = n >= 5 ? 999 : peso * 4;   // un juego nuevo sale pronto, hacia el bloque 5
         cand.push([t, w]);
       }
       if (!cand.length) return null;
