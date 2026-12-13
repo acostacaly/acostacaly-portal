@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 62;
+const VER = 63;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1570,7 +1570,7 @@ const nomLiga = id => (COMPS.find(l => l.id === id) || {}).n || '';
 let depDatos = null, depLiga = 'hoy', depVista = 'prox', depTablas = {}, depNot = 'nac';
 // v54: deporte elegido (fútbol, ciclismo, tenis, más) y datos de los otros deportes
 const DEPS = [{ id: 'futbol', n: 'Fútbol' }, { id: 'ciclismo', n: 'Ciclismo' }, { id: 'tenis', n: 'Tenis' }, { id: 'mas', n: 'Más deportes' }];
-let depDep = store.get('depDep', 'futbol'); if (!DEPS.some(d => d.id === depDep)) depDep = 'futbol';
+let depDep = 'futbol';   // v63: Deportes siempre abre en Fútbol, su categoría principal
 const otros = store.get('depOtros1', { t: 0, tf1: 0, tenis: [], nba: [], mlb: [], f1: null });
 let otrosErr = false;
 if (!LIGAS_DEP.some(l => l.id === depLiga)) depLiga = 'hoy';
@@ -2020,7 +2020,7 @@ function aplicarDep() {
 }
 function irDeporte(id) {
   if (!DEPS.some(d => d.id === id)) return;
-  const cambio = id !== depDep; depDep = id; store.set('depDep', id); metrica('deporte:' + id);
+  const cambio = id !== depDep; depDep = id; metrica('deporte:' + id);
   aplicarDep();
   if (id === 'futbol') pintarDeportes(); else { pintarOtro(); cargarOtros(); }
   if (cambio) mazoDep.cargar();
@@ -2821,7 +2821,7 @@ const feedPortada = (() => {
       if (ks.length < 4) continue;
       ks.forEach(k => usados.add('pod:' + k));
       const a = act((b, i) => abrirPodcast(p, ks[i], 'feed_podcast'));
-      const ver = btnVer('Más podcasts', () => { metrica('feed_ir:podcasts'); podLista = id; irTab('p-social');
+      const ver = btnVer('Más podcasts', () => { metrica('feed_ir:podcasts'); irTab('p-social'); podLista = id;
         setTimeout(() => { pintarPodcasts(social); const e = $('#sPod'); if (e) e.scrollIntoView({ block: 'start', behavior: quieto ? 'auto' : 'smooth' }); }, 150); });
       const tit = id === 'top' ? 'Podcasts más escuchados' : id === 'tend' ? 'Podcasts en tendencia' : 'Podcasts · ' + esc(l.n);
       return { html: `${cab(tit, ver, POD_C)}<div class="so-car fd-car">${ks.map((k, i) => `<button class="spod fd-pod" data-fa="${a}" data-i="${i}">${podTarjeta(p, k, l.k.indexOf(k), podRank(id))}</button>`).join('')}</div>` };
@@ -2902,7 +2902,7 @@ const feedPortada = (() => {
   function bVersiculo() { const h = htmlVersiculo(); return h ? { unico: 1, html: h } : null; }
 
   // v54: los otros deportes también salen en el inicio (tenis, NBA/Fórmula 1 y ciclismo)
-  const aDep = id => () => { metrica('feed_ir:dep_' + id); irDeporte(id); irTab('p-deportes'); };
+  const aDep = id => () => { metrica('feed_ir:dep_' + id); irTab('p-deportes'); irDeporte(id); };
   const otrosFrescos = () => otros.t && Date.now() - otros.t < 6 * 36e5;
   function bTenis() {
     if (!otrosFrescos()) return null;
@@ -3043,3 +3043,32 @@ setInterval(cargarNoticias, 15 * 60e3);
   setTimeout(() => { (document.hidden ? Promise.resolve() : cargarDeportes(true)).finally(refrescoDep); }, vivo || pronto ? 60e3 : 5 * 60e3);
 })();
 window.__appOk = true; try { sessionStorage.removeItem('portal:reparado'); $('#falla').hidden = true; } catch {}
+
+/* ---------- v63 · cada sección abre en su categoría principal ----------
+   Al entrar a una sección (o volver a la app) se ve su pestaña principal, no la última que se usó:
+   Noticias en Destacadas, Deportes en Fútbol, Finanzas en Dólar 1M, Social en "Para hoy" y podcasts más escuchados. */
+document.addEventListener('tab', e => {
+  const id = e.detail;
+  try { labModo = 'neto'; } catch {}
+  try {
+    if (id === 'p-noticias' && catActual !== 'destacadas') elegirCat('destacadas');
+    if (id === 'p-deportes') {
+      const b = $('#dDep'); if (b) b.classList.remove('fijo');
+      depLiga = 'hoy'; depVista = 'prox';
+      const notCambio = depNot !== 'nac'; depNot = 'nac'; $$('#dNotSeg button').forEach(x => x.classList.toggle('on', x.dataset.n === 'nac'));
+      if (depDep !== 'futbol') irDeporte('futbol'); else { pintarDeportes(); if (notCambio) mazoDep.cargar(); }
+      if (b) b.scrollLeft = 0;
+    }
+    if (id === 'p-finanzas' && (gPar !== 'usd' || gRango !== 30)) {
+      gPar = 'usd'; gRango = 30;
+      $$('#gPar button').forEach(x => x.classList.toggle('on', x.dataset.p === 'usd'));
+      $$('#gRango button').forEach(x => x.classList.toggle('on', x.dataset.r === '30'));
+      pintarGrafico();
+    }
+    if (id === 'p-social') {
+      if (nfLista !== 'hoy') { nfLista = 'hoy'; if (social) pintarNetflix(social); }
+      if (podLista !== 'top') { podLista = 'top'; if (social) pintarPodcasts(social); }
+      $$('#sNf .so-car, #sPod .so-car').forEach(c => { c.scrollLeft = 0; });
+    }
+  } catch {}
+});
