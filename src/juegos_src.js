@@ -306,7 +306,7 @@ const tensoJ = (() => {
 /* Bloques: el tablero se encoge en pantallas bajas para que la bandeja de fichas quede lejos del borde inferior (zona de gestos del sistema) */
 .juego:has(>.bq){padding-top:4px;justify-content:flex-start}
 .hoja-c:has(.bq){padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));overscroll-behavior:none}
-.bq .bq-tab,.bq .bq-meta,.bq .bq-bandeja{width:min(100%,400px,max(250px,100dvh - 420px))}
+.bq .bq-tab,.bq .bq-meta,.bq .bq-bandeja{width:min(100%,400px,var(--bqw,400px))}
 .bq .bq-bandeja{height:112px;margin-top:12px;padding:0 6px}
 .bq .bq-nuevo{margin-top:10px}
 /* mientras se arrastra una ficha, la página no se mueve ni toma el gesto */
@@ -865,7 +865,16 @@ function jBloques() {
   document.addEventListener('touchmove', tocaMueve, { passive: false });
   $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); ligaRival(S.lg, J.querySelector('.bq')); guardar(); pinta(); };
   limpiar = () => { if (arr) { arr.g.remove(); arr = null; } quieta(false); document.removeEventListener('touchmove', tocaMueve); };
-  pinta(); entrada(J.querySelector('.bq-tab')); cascada(celdas, N, 14);
+  // El tablero toma el tamaño que deja libre la pantalla, para que todo quepa sin desplazar y la bandeja quede lejos del borde inferior.
+  const bqEl = J.querySelector('.bq');
+  const ajusta = () => { if (!hc || !bqEl.isConnected) return; const cs = getComputedStyle(hc), jc = getComputedStyle(J);
+    const libre = hc.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(jc.paddingTop) - parseFloat(jc.paddingBottom);
+    const resto = bqEl.offsetHeight - tab.offsetHeight, w = Math.round(Math.max(220, Math.min(400, libre - resto)));
+    if (Math.abs((parseFloat(bqEl.style.getPropertyValue('--bqw')) || 0) - w) > 1) bqEl.style.setProperty('--bqw', w + 'px'); };
+  const ro = window.ResizeObserver ? new ResizeObserver(() => requestAnimationFrame(ajusta)) : null;
+  if (ro) { ro.observe(hc || J); ro.observe(bqEl); } else window.addEventListener('resize', ajusta);
+  const limpiarBase = limpiar; limpiar = () => { limpiarBase(); if (ro) ro.disconnect(); else window.removeEventListener('resize', ajusta); };
+  pinta(); ajusta(); entrada(J.querySelector('.bq-tab')); cascada(celdas, N, 14);
   if (!S.p.some(p => p && algunLugar(p.f))) fin();
 }
 
