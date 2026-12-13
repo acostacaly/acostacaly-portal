@@ -1205,7 +1205,7 @@ function tasaOro() {
   const o = oroHoy(); if (!o) return '';
   const vD = p => p == null ? '' : `<span class="${p > 0.005 ? 'pos' : p < -0.005 ? 'neg' : 'muted'}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`;
   // Entre semana: la hora del precio. Fin de semana (mercado cerrado) o dato viejo: el día de cierre.
-  const hora = oroD.t ? new Date(oroD.t) : null, abierto = hora && hora.toISOString().slice(0, 10) === oroD.d && Date.now() - hora < 3 * 36e5;
+  const hora = oroD.t ? new Date(oroD.t) : null, abierto = hora && ('ab' in oroD ? oroD.ab : hora.toISOString().slice(0, 10) === oroD.d) && Date.now() - hora < 3 * 36e5;
   const cuando = abierto ? `a las ${hora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}` : `cierre del ${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(oroD.d + 'T12:00').getDay()]} ${+oroD.d.slice(8)}`;
   return `<button class="tasa oro" type="button" data-oro="1">
     <span class="oro-c"><span class="k">Oro · onza troy</span><span class="v">US$${nf(o.usd)}</span><span class="d">${vD(o.p)} <span class="faint">${esc(cuando)}</span></span></span>
@@ -1537,7 +1537,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 82;
+const VER = 83;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
