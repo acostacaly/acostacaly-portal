@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 58;
+const VER = 59;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2902,7 +2902,7 @@ const feedPortada = (() => {
     if (!L.length) return null;
     const vivos = otros.tenis.filter(m => m.st === 'in').length;
     return { html: `${cab(vivos ? `Tenis · ${vivos} en vivo` : 'Tenis', btnVer('Ver tenis', aDep('tenis')), '#b5e61d')}
-      <div class="cardx fd-fut" data-fa="${act(aDep('tenis'))}">${L.map(m => `<div class="fd-pt">${m.st === 'pre' && etiquetaDia(m.f) !== 'Hoy' ? `<small>${esc(etiquetaDia(m.f))}</small>` : ''}${filaTenis(m, true)}</div>`).join('')}</div>` };
+      <div class="cardx fd-fut" data-fa="${act(aDep('tenis'))}">${L.map(m => `<div class="fd-pt">${filaTenis(m, true)}</div>`).join('')}</div>` };
   }
   function bMasDep() {
     if (!otrosFrescos()) return null;
