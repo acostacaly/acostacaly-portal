@@ -331,7 +331,7 @@ const tensoJ = (() => {
 @keyframes jVivo{50%{opacity:.25;transform:scale(.7)}}
 .jt-nuevo{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:#e8c48a;color:#1a1206}
 .jx-g3 .jt{min-height:96px;padding:11px 10px 10px}.jx-g3 .jt-ic{font-size:24px}.jx-g3 .jt b{font-size:14.5px}.jx-g3 .jt small{font-size:12px}
-.jx-sec .jx-big h3{font-size:24px}
+.jx-sec .jx-big h3{font-size:21px;padding-right:64px}
 .jx-sec .lg-port{margin-top:0}
 details.j-retos>summary{list-style:none;cursor:pointer}details.j-retos>summary::-webkit-details-marker{display:none}
 details.j-retos>summary span:first-child{color:var(--text);font-weight:700}
