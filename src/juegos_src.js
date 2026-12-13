@@ -302,42 +302,68 @@ const tensoJ = (() => {
 .sd-t button.sel,.sd-t button.on{transition:background .15s,transform .15s}
 .pl-c{transition:border-color .12s}
 .pl-c.e-v,.pl-c.e-a,.pl-c.e-n{transition:background .1s}
-/* Portada de juegos por tipo (v64) */
-.jx-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:2px -2px 0;padding:2px 2px 4px}
-.jx-nav::-webkit-scrollbar{display:none}
-.jx-nav button{flex:none;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;border:1.5px solid color-mix(in srgb,var(--k) 55%,var(--line));background:color-mix(in srgb,var(--k) 14%,var(--card));color:var(--text)}
-.jx-nav em{font-style:normal;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--k);color:#1a1206}
-.jx-sec{display:flex;flex-direction:column;gap:10px;margin-top:14px;scroll-margin-top:84px}
-.jx-h{display:flex;align-items:center;gap:12px;padding:0 2px 2px;border-bottom:2px solid color-mix(in srgb,var(--k) 45%,transparent);padding-bottom:10px}
-.jx-h>div{flex:1;min-width:0}
-.jx-h h2{font-family:var(--sans);font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0}
-.jx-h small{display:block;font-size:13px;color:var(--muted);margin-top:1px}
-.jx-hi{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;background:color-mix(in srgb,var(--k) 26%,var(--card2));box-shadow:0 4px 0 color-mix(in srgb,var(--k) 45%,#000)}
-.jx-cta{flex:none;font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--k) 20%,var(--card2));color:var(--k)}
-.jx-cta.ok{background:var(--a1);color:#04121a}
-.jx-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.jx-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.jt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:13px 12px 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--k) 32%,var(--line));background:linear-gradient(150deg,color-mix(in srgb,var(--k) 22%,var(--card)),var(--card) 78%);color:var(--text);min-height:104px;transition:transform .15s}
-.jt-ic{font-size:28px;line-height:1;margin-bottom:6px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))}
-.jt-ic .c4i{width:30px}.jt-ic .c4i i{width:13px;height:13px}
-.jt b{font-size:15.5px;font-weight:750;line-height:1.2}
-.jt small{font-size:12.5px;line-height:1.3;color:var(--muted)}
-.jt.ok{border-color:color-mix(in srgb,var(--a1) 55%,var(--line))}
-.jt.ok small{color:var(--text)}
-.jt-ok,.jt-vivo,.jt-nuevo{position:absolute;top:10px;right:10px;font-style:normal}
-.jt-ok{width:24px;height:24px;border-radius:50%;background:var(--a1);color:#04121a;font-weight:900;font-size:13px;display:grid;place-items:center;box-shadow:0 3px 0 color-mix(in srgb,var(--a1) 50%,#000)}
-.jt-vivo{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,#ff4757 20%,var(--card2));color:#ff6b78}
-.jt-vivo span{width:7px;height:7px;border-radius:50%;background:#ff4757;animation:jVivo 1.2s ease-in-out infinite}
-@keyframes jVivo{50%{opacity:.25;transform:scale(.7)}}
-.jt-nuevo{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:#e8c48a;color:#1a1206}
-.jx-g3 .jt{min-height:96px;padding:11px 10px 10px}.jx-g3 .jt-ic{font-size:24px}.jx-g3 .jt b{font-size:14.5px}.jx-g3 .jt small{font-size:12px}
-.jx-sec .jx-big h3{font-size:21px;padding-right:64px}
-.jx-sec .lg-port{margin-top:0}
-details.j-retos>summary{list-style:none;cursor:pointer}details.j-retos>summary::-webkit-details-marker{display:none}
-details.j-retos>summary span:first-child{color:var(--text);font-weight:700}
-details.j-retos:not([open])>summary{margin-bottom:0}
-@media (max-width:360px){.jx-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (prefers-reduced-motion:reduce){.jt-vivo span{animation:none}}
+/* Portada de juegos: una sola vista viva (v67) */
+.jg-hero{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;margin-top:12px;padding:18px 18px 16px;min-height:184px;border-radius:26px;border:0;color:#fff;overflow:hidden;background:radial-gradient(120% 90% at 100% 0,rgba(255,255,255,.28),transparent 55%),linear-gradient(150deg,var(--k),var(--k2));box-shadow:0 18px 34px -18px var(--k),inset 0 1px 0 rgba(255,255,255,.35)}
+.jg-hero::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-120%);animation:jgBrillo 4.5s ease-in-out 1s infinite;pointer-events:none}
+@keyframes jgBrillo{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.jg-hero-art{position:absolute;right:14px;top:16px;transform:scale(1.55) rotate(6deg);transform-origin:top right;animation:jgFlota 3.2s ease-in-out infinite;filter:drop-shadow(0 10px 14px rgba(0,0,0,.3))}
+@keyframes jgFlota{50%{translate:0 -6px}}
+.jg-hero-tag{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.22);margin-bottom:6px}
+.jg-hero b{font-size:32px;font-weight:850;letter-spacing:-.03em;line-height:1.05;text-shadow:0 2px 12px rgba(0,0,0,.2)}
+.jg-hero small{font-size:14px;opacity:.92;max-width:62%}
+.jg-hero-pie{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:auto;padding-top:14px;gap:10px}
+.jg-play{display:inline-flex;align-items:center;gap:6px;padding:11px 20px;border-radius:999px;background:#fff;color:#141414;font-weight:850;font-size:16px;box-shadow:0 6px 0 rgba(0,0,0,.22);animation:jgLate 2.4s ease-in-out infinite}
+@keyframes jgLate{0%,80%,100%{scale:1}88%{scale:1.07}}
+.jg-dots{display:flex;gap:5px}.jg-dots i{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.3);box-shadow:inset 0 0 0 2px rgba(255,255,255,.55)}.jg-dots i.ok{background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
+.jg-gente{font-size:12px;font-weight:700;opacity:.95}.jg-gente:empty{display:none}
+.jg-hero .jg-gente{margin-top:8px;padding:3px 9px;border-radius:999px;background:rgba(0,0,0,.2)}
+.jg-retos{margin-top:12px;padding:12px 12px 10px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.jg-retos-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;margin:0 2px 8px}.jg-retos-t span{color:var(--muted);font-size:12px}
+.jg-retos-l{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px 2px}.jg-retos-l::-webkit-scrollbar{display:none}
+.jg-reto{flex:0 0 72%;display:flex;align-items:center;gap:9px;text-align:left;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-size:13.5px;line-height:1.3}
+.jg-reto .chk{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-weight:900;font-size:12px}
+.jg-reto.ok{opacity:.65}.jg-reto.ok .chk{background:var(--a1);border-color:var(--a1);color:#04121a}.jg-reto.ok span:last-child{text-decoration:line-through}
+.jg-fil{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:16px -2px 0;padding:2px}.jg-fil::-webkit-scrollbar{display:none}
+.jg-fil button{flex:none;padding:8px 14px;border-radius:999px;font-size:13.5px;font-weight:700;white-space:nowrap;color:var(--text);background:rgb(148 163 190 / .12);box-shadow:inset 0 0 0 1px rgb(148 163 190 / .28);transition:background .2s,color .2s}
+.jg-fil button.on{background:var(--text);color:var(--bg);box-shadow:none}
+.jg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.jg-grid>[hidden]{display:none!important}
+.jgc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;min-height:156px;padding:12px 12px 12px;border-radius:22px;border:0;color:#fff;overflow:hidden;background:radial-gradient(110% 80% at 100% 0,rgba(255,255,255,.25),transparent 60%),linear-gradient(155deg,var(--k),var(--k2));box-shadow:0 12px 24px -16px var(--k),inset 0 1px 0 rgba(255,255,255,.3)}
+.jgc.ancho{grid-column:1/-1;min-height:120px}
+.jg-art{display:block;height:58px;margin:2px 0 8px;transition:transform .35s cubic-bezier(.34,1.56,.64,1);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
+.jgc.ancho .jg-art{position:absolute;right:14px;top:50%;margin:0;transform:translateY(-50%) scale(1.35) rotate(8deg)}
+.jgc:active .jg-art{transform:scale(1.12) rotate(-6deg)}
+.jgc b{font-size:17px;font-weight:850;letter-spacing:-.02em;line-height:1.15;margin-top:auto}
+.jgc small{font-size:12.5px;line-height:1.3;opacity:.9}
+.jgc.ancho b{font-size:22px;margin-top:22px}.jgc.ancho small{max-width:62%}
+.jgc .jg-gente{margin-top:4px;font-size:11.5px;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.2)}
+.jg-tags{position:absolute;top:10px;right:10px;display:flex;gap:4px}
+.jgc.ancho .jg-tags{left:12px;right:auto}
+.jg-tag{font-style:normal;font-size:10.5px;font-weight:850;letter-spacing:.05em;text-transform:uppercase;padding:4px 8px;border-radius:999px;background:rgba(0,0,0,.25);color:#fff;white-space:nowrap}
+.jg-tag.hoy{background:#fff;color:#141414}
+.jg-tag.ok{background:rgba(255,255,255,.95);color:#0f7a55}
+.jg-tag.nuevo{background:#ffe066;color:#3a2a00}
+.jg-tag.vivo{display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.35)}
+.jg-tag.vivo::before,.jg-pulso{content:"";width:7px;height:7px;border-radius:50%;background:#ff4d5e;box-shadow:0 0 0 0 rgba(255,77,94,.7);animation:jgPulso 1.4s ease-out infinite}
+@keyframes jgPulso{70%{box-shadow:0 0 0 8px rgba(255,77,94,0)}100%{box-shadow:0 0 0 0 rgba(255,77,94,0)}}
+.jgc.ok .jg-art{opacity:.75}
+.jg-pl{display:flex;gap:4px}.jg-pl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:17px;background:rgba(255,255,255,.22);box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)}
+.jg-pl i.v{background:#2ec27e;box-shadow:none}.jg-pl i.a{background:#f5c211;box-shadow:none;color:#2a1d00}
+.jg-sd{display:grid;grid-template-columns:repeat(3,17px);gap:2px;padding:4px;border-radius:10px;background:rgba(255,255,255,.92);width:max-content}.jg-sd i{width:17px;height:17px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:12px;color:#3b2fb8;background:rgba(75,59,214,.1);border-radius:3px}
+.jg-em{display:flex;align-items:flex-end;gap:2px;font-size:36px;line-height:1}.jg-em span:nth-child(2){font-size:44px}
+.jg-aj{color:#fff;font-size:44px;text-shadow:0 3px 0 rgba(0,0,0,.25)}.jg-aj span:nth-child(2){font-size:50px}
+.jg-c4{display:grid;grid-template-columns:repeat(2,22px);gap:4px;padding:7px;border-radius:12px;background:linear-gradient(160deg,#2a56d6,#13235a);width:max-content}.jg-c4 i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9cf5dc,#34e0b4 60%,#1a9c7c)}.jg-c4 i:nth-child(2),.jg-c4 i:nth-child(3){background:radial-gradient(circle at 35% 30%,#ffb0b8,#ff4757 60%,#b3202f)}
+.jg-art .jx-arte,.jg-hero-art .jx-arte{position:static;transform:rotate(8deg)}
+.jg-vivo{grid-column:1/-1;padding:14px;border-radius:22px;background:linear-gradient(135deg,color-mix(in srgb,#ff4d5e 22%,var(--card)),color-mix(in srgb,#34e0b4 14%,var(--card)));border:1px solid color-mix(in srgb,#ff4d5e 35%,var(--line))}
+.jg-vivo-t{display:flex;align-items:center;gap:12px}.jg-vivo-t b{font-size:17px;font-weight:850}.jg-vivo-t small{display:block;font-size:12.5px;color:var(--muted)}
+.jg-pulso{flex:none;width:12px;height:12px;margin:0 4px}
+.jg-vivo-b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.jg-vivo-b button{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;border-radius:16px;background:var(--card2);border:1px solid var(--line);color:var(--text);font-weight:800;font-size:15px}
+.jg-vivo-b button>span:first-child{font-size:22px;line-height:1}
+.jg-vivo + .jgc, .jg-grid .lg-port{margin-top:0}
+#jx>.lg-port{margin-top:14px}
+@media (max-width:360px){.jg-hero b{font-size:27px}.jgc{min-height:146px}.jgc b{font-size:16px}}
+@media (prefers-reduced-motion:reduce){.jg-hero::after,.jg-hero-art,.jg-play,.jg-tag.vivo::before,.jg-pulso{animation:none}}
 @media (prefers-reduced-motion:reduce){.j-arte,.j-arte span,.j-arte-c4 i,.rayos,.jx-arte i,.j-xp-b i::after,.med-w .medalla::after,.fr-v.sel .fr-p:last-child{animation:none!important}.j-flota{animation:jFlotaQ 1.2s ease forwards}.j-fin-c,.j-fin-c>*,.jf-ic,.jf-reto>span,.jf-esc span{animation:none}.jf-bar i{transition:none}}
 @keyframes jFlotaQ{0%,100%{opacity:0}20%,80%{opacity:1}}
 [data-theme=light] .j-flota{color:#0b1020;-webkit-text-stroke:0;text-shadow:0 2px 10px rgba(255,255,255,.8)}
@@ -558,6 +584,14 @@ function abrirAjedrez(fn, titulo = 'Ajedrez') {
 }
 
 /* ---------- Portada ---------- */
+// Filtros de la portada: muestran solo un tipo de juego, con un brinco al aparecer.
+function filtrarJuegos(el, b) {
+  if (b.classList.contains('on')) return;
+  el.querySelectorAll('[data-fil]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+  const k = b.dataset.fil; let i = 0; sonar('tic');
+  el.querySelectorAll('.jg-grid>[data-t]').forEach(c => { const ver = k === 'todo' || c.dataset.t.split(' ').includes(k); c.hidden = !ver; if (ver) aparece(c, i++ * 45); });
+  b.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+}
 // Desde «En vivo contra otros»: abre el menú del juego y lleva la vista al bloque en vivo.
 function irAVivo() { setTimeout(() => { const b = J && J.querySelector('.lg-c4m'); if (!b) return; b.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'center' }); anima(b, [{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 0 3px var(--a1)', offset: .4 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1100, easing: 'ease-out' }); }, 420); }
 function pintarJuegos() {
@@ -568,59 +602,66 @@ function pintarJuegos() {
   const med = id => { const m = store.get('mejorMedalla:' + id, ''); return m ? `<span class="mini-med" style="--m:${MEDALLA[m][1]}" title="Mejor medalla: ${MEDALLA[m][0]}">★</span>` : ''; };
   const hAcu = store.get('acuHist', {})[f], hFr = store.get('frHist', {})[f];
   const jugados = [sd && sd.ok, pw, hAcu && hAcu.ok, hFr && hFr.ok].filter(Boolean).length;
-  const cab = (ic, t, d, extra = '') => `<div class="jx-h"><span class="jx-hi" aria-hidden="true">${ic}</span><div><h2>${t}</h2><small>${d}</small></div>${extra}</div>`;
-  const tile = (a, k, ic, t, d, { ok, tag, ancho } = {}) => `<button class="jt${ok ? ' ok' : ''}${ancho ? ' ancho' : ''}" data-a="${a}" style="--k:${k}"><span class="jt-ic" aria-hidden="true">${ic}</span><b>${t}</b><small>${d}</small>${ok ? '<i class="jt-ok" aria-label="Hecho">✓</i>' : tag || ''}</button>`;
-  const vivoTag = '<i class="jt-vivo"><span></span>En vivo</i>';
   const sv = store.get('ajVivo', { g: 0, p: 0, j: 0 }), cv = store.get('c4Vivo', { g: 0, p: 0, j: 0 }), sa = store.get('ajStats', { g: 0, p: 0, j: 0 }), sc = store.get('c4Stats', { g: 0, p: 0, j: 0 });
+  // Los cuatro del día, en el orden en que se proponen.
+  const DIA = [
+    { id: 'palabra', a: 'palabra', t: 'Palabra', d: '5 letras, 6 intentos', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? (pw.ok ? `La sacaste en ${plural(pw.t, 'intento')}` : 'Hoy se escapó') : '' },
+    { id: 'sudoku', a: 'sudoku', t: 'Sudoku', d: 'Nivel medio, sin afán', ok: !!(sd && sd.ok), k: '#9b7bff', k2: '#4b3bd6', hecho: sd && sd.ok ? `Resuelto en ${fmtT(sd.t)}` : sd ? 'Sigue donde ibas' : '' },
+    { id: 'acueducto', a: 'acueducto', t: 'Acueducto', d: 'Lleva el agua a todas las casas', ok: !!(hAcu && hAcu.ok), k: '#2bb8ff', k2: '#1a5fd6', hecho: hAcu && hAcu.ok ? `Listo en ${fmtT(hAcu.t)}` : '' },
+    { id: 'fruteria', a: 'fruteria', t: 'Frutería', d: 'Ordena las frutas por vaso', ok: !!(hFr && hFr.ok), k: '#ff5fa8', k2: '#ff7a2e', hecho: hFr && hFr.ok ? `Lista en ${fmtT(hFr.t)}` : '' }
+  ];
+  const ART = {
+    palabra: '<span class="jg-pl"><i class="v">H</i><i class="a">O</i><i>Y</i></span>',
+    sudoku: '<span class="jg-sd">' + [5, '', 3, '', 7, '', 1, '', 9].map(x => `<i>${x}</i>`).join('') + '</span>',
+    acueducto: '<span class="jg-em"><span>💧</span><span>🏠</span></span>',
+    fruteria: '<span class="jg-em"><span>🍍</span><span>🍓</span><span>🥭</span></span>',
+    bloques: `<span class="jx-arte">${[3, 3, 0, 1, 3, 0, 1, 1, 2].map(c => `<i class="${c ? 'c' + [0, 1, 4, 2][c] : ''}"></i>`).join('')}</span>`,
+    ajedrez: '<span class="jg-em jg-aj"><span>♞</span><span>♛</span></span>',
+    c4: '<span class="jg-c4"><i></i><i></i><i></i><i></i></span>'
+  };
+  const pend = DIA.find(x => !x.ok);
+  const hero = pend
+    ? `<button class="jg-hero" data-a="${pend.a}" style="--k:${pend.k};--k2:${pend.k2}"><span class="jg-hero-art" aria-hidden="true">${ART[pend.id]}</span>
+        <span class="jg-hero-tag">Juego del día #${n}</span><b>${pend.t}</b><small>${pend.hecho || pend.d}</small>
+        <span class="jg-gente" data-jn="${pend.id}"></span>
+        <span class="jg-hero-pie"><span class="jg-play">▶ ${pend.hecho ? 'Seguir' : 'Jugar ahora'}</span><span class="jg-dots" aria-label="${jugados} de 4 juegos del día">${DIA.map(x => `<i class="${x.ok ? 'ok' : ''}" style="--k:${x.k}"></i>`).join('')}</span></span></button>`
+    : `<button class="jg-hero" data-a="bloques" style="--k:#34e0b4;--k2:#2b6dff"><span class="jg-hero-art" aria-hidden="true">${ART.bloques}</span>
+        <span class="jg-hero-tag">¡Los 4 del día listos!</span><b>Bloques</b><small>${rec('bloques') ? 'Tu récord: ' + nf(rec('bloques'), 0) + '. ¿Lo superas?' : 'Encaja piezas y encadena combos'}</small>
+        <span class="jg-hero-pie"><span class="jg-play">▶ ${bq ? 'Continuar' : 'Jugar'}</span><span class="jg-dots">${DIA.map(x => `<i class="ok" style="--k:${x.k}"></i>`).join('')}</span></span></button>`;
+  const tarjeta = (o) => `<button class="jgc${o.ancho ? ' ancho' : ''}${o.ok ? ' ok' : ''}" data-a="${o.a}" data-t="${o.tipo}" style="--k:${o.k};--k2:${o.k2}">
+      <span class="jg-art" aria-hidden="true">${ART[o.id]}</span><span class="jg-tags">${o.tags || ''}</span>
+      <b>${o.t}${o.med ? ' ' + med(o.med) : ''}</b><small>${o.d}</small>${o.gente ? `<span class="jg-gente" data-jn="${o.id}"></span>` : ''}</button>`;
+  const tag = (txt, c = '') => `<i class="jg-tag ${c}">${txt}</i>`;
+  const diaTag = x => x.ok ? tag('✓ Hecho', 'ok') : tag('Hoy', 'hoy');
+  const P = DIA[0], S = DIA[1], A = DIA[2], F = DIA[3];
+  const cartas = [
+    tarjeta({ ...P, tipo: 'dia', med: 'palabra', tags: diaTag(P), d: P.hecho || P.d, gente: 1 }),
+    tarjeta({ ...S, a: 'sudokul', tipo: 'dia puz', med: 'sudoku', tags: diaTag(S), d: S.hecho || 'Del día y libre, de fácil a difícil', gente: 1 }),
+    tarjeta({ ...A, a: 'acueductol', tipo: 'dia puz', med: 'acueducto', tags: diaTag(A), d: A.hecho || 'Del día y tableros libres', gente: 1 }),
+    tarjeta({ ...F, a: 'fruterial', tipo: 'dia puz', med: 'fruteria', tags: diaTag(F), d: F.hecho || 'Del día y tandas libres', gente: 1 }),
+    tarjeta({ id: 'bloques', a: 'bloques', t: 'Bloques', ancho: 1, tipo: 'puz', k: '#34e0b4', k2: '#2b6dff', med: 'bloques', tags: rec('bloques') ? tag('🏆 ' + nf(rec('bloques'), 0)) : tag('Sin límite'), d: bq ? 'Tienes una partida a medias' : 'Encaja piezas, completa líneas y encadena combos' }),
+    tarjeta({ id: 'ajedrez', a: 'ajedrez', t: 'Ajedrez', tipo: 'clas vivo', k: '#e8b86a', k2: '#7a4a1e', med: 'ajedrez', tags: sa.j || sv.j ? tag('En vivo', 'vivo') : tag('Nuevo', 'nuevo'), d: sa.j ? `Tú ${sa.g} – ${sa.p} máquina` : 'Contra la máquina o una persona' }),
+    tarjeta({ id: 'c4', a: 'c4', t: 'Conecta 4', tipo: 'clas vivo', k: '#ff4757', k2: '#2a3fd6', med: 'c4', tags: tag('En vivo', 'vivo'), d: sc.j ? `Tú ${sc.g} – ${sc.p} máquina` : 'Alinea cuatro antes que tu rival' })
+  ].join('');
   el.innerHTML = `
     <div class="j-perfil"><div class="j-niv"><span>Nivel</span><b>${lv.n}</b></div>
       <div class="j-xp"><div class="j-xp-t"><span>${nf(lv.xp - lv.desde, 0)} / ${nf(lv.hasta - lv.desde, 0)} XP</span><span>🏆 ${store.get('trofeos', 0)} · 🔥 ${rachaVig}</span></div><div class="j-xp-b"><i style="width:${Math.min(100, (lv.xp - lv.desde) / (lv.hasta - lv.desde) * 100)}%"></i></div></div>
       <button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></div>
-    <nav class="jx-nav" aria-label="Tipos de juego">
-      <button data-ir="jx-sdia" style="--k:#ffb020">📅 Del día <em>${jugados}/4</em></button><button data-ir="jx-svivo" style="--k:#34e0b4">⚡ En vivo</button><button data-ir="jx-spuz" style="--k:#4cc3ff">🧩 Rompecabezas</button><button data-ir="jx-smaq" style="--k:#e8c48a">♟️ Contra la máquina</button>
-    </nav>
-    <section class="jx-sec" id="jx-sdia" style="--k:#ffb020">
-      ${cab('📅', 'Juegos del día', `El mismo para todos · #${n}`, `<span class="jx-cta${jugados === 4 ? ' ok' : ''}">${jugados === 4 ? '✓ Todos' : jugados + ' de 4'}</span>`)}
-      <div class="jx-g2">
-        ${tile('palabra', '#ffb020', '🔤', 'Palabra ' + med('palabra'), pw ? (pw.ok ? `La adivinaste en ${plural(pw.t, 'intento')}` : 'Hoy se escapó') : '5 letras, 6 intentos', { ok: pw && pw.ok })}
-        ${tile('sudoku', '#a07cff', '🧩', 'Sudoku ' + med('sudoku'), sd ? (sd.ok ? `Resuelto en ${fmtT(sd.t)}` : 'En curso, sigue donde ibas') : 'Nivel medio', { ok: sd && sd.ok })}
-        ${tile('acueducto', '#4cc3ff', '🚰', 'Acueducto ' + med('acueducto'), hAcu && hAcu.ok ? `Listo en ${fmtT(hAcu.t)}` : 'Lleva el agua a todas las casas', { ok: hAcu && hAcu.ok })}
-        ${tile('fruteria', '#ff7ac6', '🍓', 'Frutería ' + med('fruteria'), hFr && hFr.ok ? `Listo en ${fmtT(hFr.t)}` : 'Ordena las frutas por vaso', { ok: hFr && hFr.ok })}
-      </div>
-      <details class="cardx j-retos"${R.hechos.length < 3 ? ' open' : ''}><summary class="lbl"><span>🎯 Retos de hoy</span><span class="faint">${R.hechos.length} de 3 · +50 XP c/u</span></summary>
-        ${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="j-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span>${ok ? '' : '<i>›</i>'}</button>`; }).join('')}
-        <div class="j-retos-pie">${R.hechos.length === 3 ? '¡Día completo! Ganaste el trofeo de hoy.' : 'Completa los tres y gana el trofeo del día (+100 XP).'}</div></details>
-    </section>
-    <section class="jx-sec" id="jx-svivo" style="--k:#34e0b4">
-      ${cab('⚡', 'En vivo contra otros', 'Una persona real al otro lado, cada uno en su teléfono')}
-      <div class="jx-g2">
-        ${tile('ajv', '#e8c48a', '♞', 'Ajedrez', sv.j ? `${plural(sv.g, 'victoria')} de ${sv.j}` : 'Con reloj · rival o amigo', { tag: vivoTag })}
-        ${tile('c4v', '#34e0b4', '<span class="c4i"><i></i><i></i><i></i><i></i></span>', 'Conecta 4', cv.j ? `${plural(cv.g, 'victoria')} de ${cv.j}` : '45 segundos por jugada', { tag: vivoTag })}
-      </div>
-      ${ligaPortada()}
-    </section>
-    <section class="jx-sec" id="jx-spuz" style="--k:#4cc3ff">
-      ${cab('🧩', 'Rompecabezas', 'Sin límite, a tu ritmo')}
-      <button class="reto jx-big" data-a="bloques"><span class="jx-arte" aria-hidden="true">${[3, 3, 0, 1, 3, 0, 1, 1, 2].map((c, i) => `<i class="${c ? 'c' + [0, 1, 4, 2][c] : ''}"></i>`).join('')}</span><div class="tag">Bloques ${med('bloques')}</div><h3>Encaja, completa líneas y encadena combos</h3>
-        <div class="fila"><span class="rach">${rec('bloques') ? 'Récord: ' + nf(rec('bloques'), 0) : 'Sin récord todavía'}</span><span class="btn pri">${bq ? 'Continuar' : 'Jugar'}</span></div></button>
-      <div class="jx-g3">
-        ${tile('acueductol', '#4cc3ff', '🚰', 'Acueducto', 'Tableros libres')}
-        ${tile('fruterial', '#ff7ac6', '🍓', 'Frutería', 'Tableros libres')}
-        ${tile('sudokul', '#a07cff', '🔢', 'Sudoku', store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Fácil a difícil')}
-      </div>
-    </section>
-    <section class="jx-sec" id="jx-smaq" style="--k:#e8c48a">
-      ${cab('♟️', 'Contra la máquina', 'Clásicos de mesa: tú eliges qué tan difícil')}
-      <div class="jx-g2">
-        ${tile('ajedrez', '#e8c48a', '♞', 'Ajedrez ' + med('ajedrez'), sa.j ? `Tú ${sa.g} – ${sa.p} Máquina` : 'Aprende jugando, con ayudas', { tag: sa.j || sv.j ? '' : '<i class="jt-nuevo">Nuevo</i>' })}
-        ${tile('c4', '#ff4757', '<span class="c4i"><i></i><i></i><i></i><i></i></span>', 'Conecta 4 ' + med('c4'), sc.j ? `Tú ${sc.g} – ${sc.p} Máquina` : 'Alinea cuatro antes que ella')}
-      </div>
-    </section>`;
+    ${hero}
+    <div class="jg-retos"><div class="jg-retos-t"><b>🎯 Retos de hoy</b><span>${R.hechos.length === 3 ? '¡Trofeo ganado!' : `${R.hechos.length} de 3 · trofeo +100 XP`}</span></div>
+      <div class="jg-retos-l">${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="jg-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span></button>`; }).join('')}</div></div>
+    <div class="jg-fil" role="tablist" aria-label="Filtrar juegos">${[['todo', 'Todos'], ['dia', '📅 Del día'], ['vivo', '⚡ En vivo'], ['puz', '🧩 Rompecabezas'], ['clas', '♟️ Clásicos']].map(([k, t], i) => `<button role="tab" data-fil="${k}" class="${i ? '' : 'on'}" aria-selected="${!i}">${t}</button>`).join('')}</div>
+    <div class="jg-grid">
+      <div class="jg-vivo" data-t="vivo"><div class="jg-vivo-t"><i class="jg-pulso"></i><div><b>Juega en vivo</b><small>Contra una persona real, cada uno en su teléfono</small></div></div>
+        <div class="jg-vivo-b"><button data-a="ajv"><span aria-hidden="true">♞</span>Ajedrez</button><button data-a="c4v"><span class="c4i" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Conecta 4</button></div></div>
+      ${cartas}
+    </div>
+    ${ligaPortada()}`;
   el.onclick = e => {
     if (e.target.closest('[data-lg-ap]')) { ligaApodo().then(y => { if (y) pintarJuegos(); }); return; }
     if (e.target.closest('[data-lg-rk]')) { ligaRanking(); return; }
     if (e.target.closest('[data-lg-sem]')) { ligaRanking(null, false, 'semana'); return; }
-    const ir = e.target.closest('[data-ir]'); if (ir) { const sec = el.querySelector('#' + ir.dataset.ir); if (sec) { sec.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'start' }); sonar('tic'); setTimeout(() => brinco(sec.querySelector('.jx-hi'), 1.25), 380); } return; }
+    const fb = e.target.closest('[data-fil]'); if (fb) { filtrarJuegos(el, fb); return; }
     const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
@@ -644,7 +685,7 @@ function pintarJuegos() {
     const antes = pintarJuegos.xp, pctAntes = antes == null ? 0 : antes >= lv.desde ? (antes - lv.desde) / (lv.hasta - lv.desde) * 100 : 0;
     barra.style.width = pctAntes + '%'; void barra.offsetWidth; requestAnimationFrame(() => { barra.style.width = pct + '%'; });
     if (antes != null && lv.xp > antes) setTimeout(() => { flotarEn(barra, `+${nf(lv.xp - antes, 0)} XP`, 'xp'); brinco(el.querySelector('.j-niv'), 1.15); }, 250);
-    if (antes == null) [...el.children].forEach((h, i) => aparece(h, 60 + i * 70));
+    if (antes == null) { [...el.children].forEach((h, i) => { if (!h.classList.contains('jg-grid')) aparece(h, 60 + i * 70); }); el.querySelectorAll('.jg-grid>*').forEach((h, i) => aparece(h, 260 + i * 55)); }
   }
   pintarJuegos.xp = lv.xp;
 }
@@ -794,9 +835,13 @@ function sudGenerar(rng, pistas) {
 }
 const SUD_NIV = { facil: ['Fácil', 40], medio: ['Medio', 32], dificil: ['Difícil', 26] };
 function jSudokuMenu() {
-  J.innerHTML = `<div class="j-intro">${cabecera('sudoku')}${arte('sudoku')}<div class="tag">Sudoku libre</div><h3>Elige el nivel</h3><p>Cada fila, columna y caja de 3×3 lleva los números del 1 al 9 sin repetir.</p>
+  const hd = store.get('sudHist', {})[ymd(hoy0())];
+  J.innerHTML = `<div class="j-intro">${cabecera('sudoku')}${arte('sudoku')}<div class="tag">Sudoku</div><h3>Llena el tablero sin repetir</h3><p>Cada fila, columna y caja de 3×3 lleva los números del 1 al 9 sin repetir.</p>
+    <button class="btn pri ac-dia" data-d>Sudoku del día #${nJuego()}<small style="display:block;font-size:11px;opacity:.85">${hd ? (hd.ok ? `Resuelto en ${fmtT(hd.t)}` : 'En curso, sigue donde ibas') : 'Nivel medio · el mismo para todos'}</small></button>
+    <div class="tag" style="margin-top:22px">Libre: elige el nivel</div>
     <div class="sd-niv">${Object.entries(SUD_NIV).map(([k, v]) => `<button class="btn${k === 'medio' ? ' pri' : ''}" data-n="${k}">${v[0]}</button>`).join('')}</div></div>`;
   conectarCabecera('sudoku');
+  J.querySelector('[data-d]').onclick = () => { if (J) { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t) t.textContent = `Sudoku del día #${nJuego()}`; } jSudoku(true); };
   J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jSudoku(false, b.dataset.n); };
 }
 function jSudoku(diaria, nivel = 'medio') {

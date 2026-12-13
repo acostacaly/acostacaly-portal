@@ -244,8 +244,10 @@ async function ligaPortadaCuenta() {
   const el = document.querySelector('.lg-port-n'); if (!el) return;
   try {
     if (!LG_RES || Date.now() - LG_RES.t > 60000) LG_RES = { t: Date.now(), r: await ligaApi('resumen') };
-    const n = Object.values(LG_RES.r.jugaron || {}).reduce((a, b) => a + b, 0);
+    const jug = LG_RES.r.jugaron || {}, n = Object.values(jug).reduce((a, b) => a + b, 0);
     if (n && el.isConnected) el.textContent = `${plural(n, 'partida')} del día en Colombia hasta ahora`;
+    // En cada tarjeta del día: cuánta gente ya lo jugó hoy.
+    document.querySelectorAll('[data-jn]').forEach(g => { const k = jug[g.dataset.jn]; if (k) g.textContent = `👥 ${k} ${k === 1 ? 'lo jugó' : 'lo jugaron'} hoy`; });
   } catch {}
   const es = document.querySelector('.lg-port-s'); if (!es) return;
   try {
