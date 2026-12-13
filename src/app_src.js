@@ -1415,7 +1415,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 38;
+const VER = 39;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1588,21 +1588,27 @@ function compactaPartido(e) {
 }
 // Partidos definidos por penales, tiempo extra o global (v38).
 // ESPN escribe las notas en inglés ("River Plate win 4-2 on penalties"); aquí se pasan a español.
-function notaEs(t) {
-  t = String(t || '').trim(); let m;
-  if ((m = /^(.+?) (win|won|wins|advance|advances|advanced) (\d+)-(\d+) on penalties\.?$/i.exec(t))) return `${m[1]} ${/^adv/i.test(m[2]) ? 'avanza' : 'ganó'} ${m[3]}-${m[4]} en penales`;
-  if ((m = /^(.+?) (win|won|wins|advance|advances|advanced) (\d+)-(\d+) on aggregate\.?$/i.exec(t))) return `${m[1]} ${/^adv/i.test(m[2]) ? 'avanza' : 'ganó'} ${m[3]}-${m[4]} en el global`;
-  if ((m = /^(.+?) (?:win|won|wins|advance|advances|advanced) on away goals\.?$/i.exec(t))) return `${m[1]} avanza por gol de visitante`;
-  if ((m = /^(.+?) (?:win|won|wins) (?:after|in) extra[- ]time\.?$/i.exec(t))) return `${m[1]} ganó en tiempo extra`;
-  if ((m = /^(.+?) (?:advance|advances|advanced)\.?$/i.exec(t))) return `${m[1]} avanza`;
-  if ((m = /^(.+?) leads? (\d+)-(\d+) on aggregate\.?$/i.exec(t))) return `${m[1]} gana ${m[2]}-${m[3]} en el global`;
-  if ((m = /^aggregate(?: score)?:? (\d+)-(\d+)\.?$/i.exec(t)) || (m = /^(?:tied|level) (\d+)-(\d+) on aggregate\.?$/i.exec(t))) return `Global ${m[1]}-${m[2]}`;
-  if (/^(1st|first) leg$|leg 1 of 2/i.test(t)) return 'Partido de ida';
-  if (/^(2nd|second) leg$|leg 2 of 2/i.test(t)) return 'Partido de vuelta';
+function notaUna(t) {
+  t = String(t || '').trim().replace(/\.$/, ''); let m;
+  const V = '(?:win|won|wins|advance|advances|advanced)';
+  if ((m = new RegExp(`^(.+?) (${V}) (\\d+)-(\\d+) on penalties$`, 'i').exec(t))) return `${m[1]} ${/^adv/i.test(m[2]) ? 'avanza' : 'ganó'} ${m[3]}-${m[4]} en penales`;
+  if ((m = new RegExp(`^(.+?) (${V}) (\\d+)-(\\d+) on aggregate$`, 'i').exec(t))) return `${m[1]} ${/^adv/i.test(m[2]) ? 'avanza' : 'ganó'} ${m[3]}-${m[4]} en el global`;
+  if ((m = new RegExp(`^(.+?) ${V} on away goals$`, 'i').exec(t))) return `${m[1]} avanza por gol de visitante`;
+  if ((m = new RegExp(`^(.+?) ${V} (?:after|in) extra[- ]time$`, 'i').exec(t))) return `${m[1]} ganó en tiempo extra`;
+  if ((m = /^(.+?) (?:advance|advances|advanced)$/i.exec(t))) return `${m[1]} avanza`;
+  if ((m = /^(.+?) leads? (\d+)-(\d+) on aggregate$/i.exec(t))) return `${m[1]} lleva ventaja ${m[2]}-${m[3]} en el global`;
+  if ((m = /^(?:aggregate(?: score)?:?|tied|level) (\d+)-(\d+)(?: on aggregate)?$/i.exec(t))) return `Global ${m[1]}-${m[2]}`;
+  if (/^(?:tied|level) on aggregate$/i.test(t)) return 'Global empatado';
+  if (/^(1st|first) leg$|^leg 1 of 2$/i.test(t)) return 'Partido de ida';
+  if (/^(2nd|second) leg$|^leg 2 of 2$/i.test(t)) return 'Partido de vuelta';
   return t;
 }
-// Nota que dice quién pasó o ganó (va destacada); las demás (ida, vuelta) quedan en gris
-const notaDefine = t => /on (penalties|aggregate|away goals)|extra[- ]time|advances?d?\.?$/i.test(t || '');
+// Las notas pueden venir compuestas ("2nd Leg - Tied on aggregate"): se traduce cada parte
+const partesNota = t => String(t || '').split(/\s+[-–]\s+/).map(x => x.trim()).filter(Boolean);
+const notaEs = t => partesNota(t).map(notaUna).join(' · ');
+// Parte que dice quién ganó o pasó (va destacada); el resto (ida, vuelta, global parcial) queda en gris
+const RE_DEFINE = /\b(?:win|won|wins|advance|advances|advanced)\b.*?(?:on (?:penalties|aggregate|away goals)|extra[- ]time)|\b(?:advance|advances|advanced)$/i;
+const notaDefine = t => partesNota(t).some(x => RE_DEFINE.test(x));
 // Penales del partido: { l, v } con lo que convirtió cada uno, desde ESPN o, si faltan, desde la nota
 function penales(p) {
   if (p.loc.pe !== null && p.loc.pe !== undefined && p.vis.pe !== null && p.vis.pe !== undefined) return { l: p.loc.pe, v: p.vis.pe };
@@ -1712,8 +1718,9 @@ function filaPartido(p, conLiga) {
   let defin = '';
   if (p.st === 'post' && pe && ganaPen) { const g = p[ganaPen], w = Math.max(pe.l, pe.v), l = Math.min(pe.l, pe.v);
     defin = `<b>${esc(g.n)}</b> ganó ${w}-${l} en penales`; }
-  else if (p.st === 'post' && notaDefine(p.nota)) defin = esc(notaEs(p.nota)).replace(/^(.+?) (ganó|avanza)/, '<b>$1</b> $2');
-  const nota = defin && notaDefine(p.nota) ? '' : notaEs(p.nota);
+  else if (p.st === 'post' && notaDefine(p.nota)) defin = esc(notaUna(partesNota(p.nota).find(x => RE_DEFINE.test(x)))).replace(/^(.+?) (ganó|avanza)/, '<b>$1</b> $2');
+  // En el pie va lo que no quedó en la línea destacada
+  const nota = (defin ? partesNota(p.nota).filter(x => !RE_DEFINE.test(x)) : partesNota(p.nota)).map(notaUna).join(' · ');
   const pie = [conLiga ? nomLiga(conLiga) : '', p.comp || '', nota].filter(Boolean).join(' · ');
   return `<div class="pt${p.st === 'in' ? ' en-vivo' : ''}${d.pen && p.st !== 'pre' ? ' def-pen' : ''}"><div class="pt-est">${estado}</div><div class="pt-eqs">${eq(p.loc, p.vis, 'loc')}${eq(p.vis, p.loc, 'vis')}</div>
     ${defin ? `<div class="pt-def"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 12v4M8 20h8M9.5 16h5l.5 4h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><span>${defin}</span></div>` : ''}
