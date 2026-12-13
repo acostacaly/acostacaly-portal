@@ -52,6 +52,7 @@ Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitem
 - Solo se guarda un apodo y, si la persona quiere, su ciudad. Los apodos groseros se rechazan.
 - El puntaje lo calcula el servidor a partir de la partida, con una ficha firmada de inicio para comprobar que el tiempo cuadra, y hay límites por persona y por IP.
 - El cliente está en `src/liga_src.js`. Cada partida lleva `lg` (modo, semilla, nivel, ficha y curva) dentro de su estado guardado.
+- Duelo en vivo de Conecta 4: desde el menú de Conecta 4 se busca rival (sala pública) o se invita con `/juegos/?duelo=CÓDIGO` (sala privada). El servidor guarda el tablero y valida cada jugada; cada teléfono consulta `estado` cada segundo. Hay 45 s por jugada; quien deja de responder 25 s pierde, y una sala sin rival se cierra a los 10 minutos.
 
 ## Netflix (sección Social)
 `social.php` arma desde TMDB (región Colombia, disponible en Netflix) varias listas: lo más visto, estrenos de los últimos 4 meses, en español, para reír, suspenso, acción, en familia, terror, documentales y joyas (mejor calificadas). Todo va en un solo `pool` (`nf` en la respuesta) y se renueva cada 6 horas en `cache/netflix3.json`; si TMDB falla, queda la copia anterior. `netflix` sigue saliendo como lista simple de lo más visto para versiones viejas de la app.
