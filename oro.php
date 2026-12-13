@@ -96,8 +96,24 @@ if (!$spot && !$cierres) {
     http_response_code(503); echo json_encode(['error' => 'sin datos']); exit;
 }
 
-// Variación: precio actual frente al cierre del día de mercado anterior.
-$dSpot = $spot ? gmdate('Y-m-d', strtotime($spot['t'])) : array_key_last($cierres);
+// Día de mercado (hora de Nueva York): el oro abre el domingo a las 6 p. m. y cada día hace una pausa de 5 a 6 p. m.
+// Lo que se negocia desde las 6 p. m. cuenta para el día siguiente, así que la sesión del lunes empieza el domingo en la noche.
+// El precio del fin de semana (vie 5 p. m. a dom 6 p. m.) es el cierre del viernes.
+$NY = new DateTimeZone('America/New_York');
+$diaSesion = function ($ts) use ($NY) {
+    $d = (new DateTime('@' . ($ts + 6 * 3600)))->setTimezone($NY);
+    while ((int) $d->format('N') >= 6) $d->modify('-1 day');
+    return $d->format('Y-m-d');
+};
+$abierto = function ($ts) use ($NY) {
+    $d = (new DateTime('@' . $ts))->setTimezone($NY);
+    $n = (int) $d->format('N'); $h = (int) $d->format('G');
+    if ($n === 6 || ($n === 7 && $h < 18) || ($n === 5 && $h >= 17)) return false;
+    return $h !== 17;
+};
+$ahora = time();
+$ab = $spot ? $abierto($ahora) : false;
+$dSpot = $spot ? $diaSesion($ab ? $ahora : min($ahora, strtotime($spot['t']))) : array_key_last($cierres);
 while ((int) gmdate('N', strtotime($dSpot)) >= 6) $dSpot = gmdate('Y-m-d', strtotime("$dSpot -1 day"));
 $ant = null;
 foreach ($cierres as $d => $v) if ($d < $dSpot) $ant = ['d' => $d, 'v' => $v];
@@ -111,6 +127,7 @@ $out = json_encode([
     'v' => $v,                                // US$ por onza troy
     't' => $spot ? $spot['t'] : null,         // hora del precio (UTC)
     'd' => $dSpot,                            // día de mercado al que corresponde
+    'ab' => $ab,                              // mercado abierto ahora (si no, v es el último cierre)
     'ant' => $ant,                            // cierre anterior {d, v}
     'h' => array_slice($serie, -400),         // [[fecha, precio], ...] ascendente
     'f' => ['spot' => $spot ? 'gold-api.com' : null, 'hist' => 'currency-api (fawazahmed0)', 'falta' => count($falta)],
