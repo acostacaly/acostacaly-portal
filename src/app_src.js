@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 57;
+const VER = 58;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2014,7 +2014,8 @@ function aplicarDep() {
   const d = DEPS.find(x => x.id === depDep);
   if (!fut) $('#dAct').textContent = depDep === 'ciclismo' ? 'Calendario y noticias' : depDep === 'tenis' ? 'ATP y WTA · individuales' : 'NBA, Fórmula 1 y más';
   $('#dOtroT').textContent = d.n;
-  const ns = $('#dNotSeg'); ns.hidden = !fut; ns.previousElementSibling.textContent = fut ? 'Noticias deportivas' : `Noticias de ${d.id === 'mas' ? 'otros deportes' : d.n.toLowerCase()}`;
+  const ns = $('#dNotSeg'); ns.hidden = !fut; let hay = 0; if (!fut) try { hay = itemsCat('deporte').filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)).length; } catch {}
+  ns.previousElementSibling.textContent = fut || hay < 2 ? 'Noticias deportivas' : `Noticias de ${d.id === 'mas' ? 'otros deportes' : d.n.toLowerCase()}`;
   pintarDeps();
 }
 function irDeporte(id) {
