@@ -302,6 +302,42 @@ const tensoJ = (() => {
 .sd-t button.sel,.sd-t button.on{transition:background .15s,transform .15s}
 .pl-c{transition:border-color .12s}
 .pl-c.e-v,.pl-c.e-a,.pl-c.e-n{transition:background .1s}
+/* Portada de juegos por tipo (v64) */
+.jx-nav{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:2px -2px 0;padding:2px 2px 4px}
+.jx-nav::-webkit-scrollbar{display:none}
+.jx-nav button{flex:none;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;font-size:14px;font-weight:700;white-space:nowrap;border:1.5px solid color-mix(in srgb,var(--k) 55%,var(--line));background:color-mix(in srgb,var(--k) 14%,var(--card));color:var(--text)}
+.jx-nav em{font-style:normal;font-size:12px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--k);color:#1a1206}
+.jx-sec{display:flex;flex-direction:column;gap:10px;margin-top:14px;scroll-margin-top:84px}
+.jx-h{display:flex;align-items:center;gap:12px;padding:0 2px 2px;border-bottom:2px solid color-mix(in srgb,var(--k) 45%,transparent);padding-bottom:10px}
+.jx-h>div{flex:1;min-width:0}
+.jx-h h2{font-family:var(--sans);font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0}
+.jx-h small{display:block;font-size:13px;color:var(--muted);margin-top:1px}
+.jx-hi{width:42px;height:42px;flex:none;border-radius:14px;display:grid;place-items:center;font-size:22px;background:color-mix(in srgb,var(--k) 26%,var(--card2));box-shadow:0 4px 0 color-mix(in srgb,var(--k) 45%,#000)}
+.jx-cta{flex:none;font-size:12.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:color-mix(in srgb,var(--k) 20%,var(--card2));color:var(--k)}
+.jx-cta.ok{background:var(--a1);color:#04121a}
+.jx-g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.jx-g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.jt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:13px 12px 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--k) 32%,var(--line));background:linear-gradient(150deg,color-mix(in srgb,var(--k) 22%,var(--card)),var(--card) 78%);color:var(--text);min-height:104px;transition:transform .15s}
+.jt-ic{font-size:28px;line-height:1;margin-bottom:6px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.25))}
+.jt-ic .c4i{width:30px}.jt-ic .c4i i{width:13px;height:13px}
+.jt b{font-size:15.5px;font-weight:750;line-height:1.2}
+.jt small{font-size:12.5px;line-height:1.3;color:var(--muted)}
+.jt.ok{border-color:color-mix(in srgb,var(--a1) 55%,var(--line))}
+.jt.ok small{color:var(--text)}
+.jt-ok,.jt-vivo,.jt-nuevo{position:absolute;top:10px;right:10px;font-style:normal}
+.jt-ok{width:24px;height:24px;border-radius:50%;background:var(--a1);color:#04121a;font-weight:900;font-size:13px;display:grid;place-items:center;box-shadow:0 3px 0 color-mix(in srgb,var(--a1) 50%,#000)}
+.jt-vivo{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,#ff4757 20%,var(--card2));color:#ff6b78}
+.jt-vivo span{width:7px;height:7px;border-radius:50%;background:#ff4757;animation:jVivo 1.2s ease-in-out infinite}
+@keyframes jVivo{50%{opacity:.25;transform:scale(.7)}}
+.jt-nuevo{font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:3px 7px;border-radius:999px;background:#e8c48a;color:#1a1206}
+.jx-g3 .jt{min-height:96px;padding:11px 10px 10px}.jx-g3 .jt-ic{font-size:24px}.jx-g3 .jt b{font-size:14.5px}.jx-g3 .jt small{font-size:12px}
+.jx-sec .jx-big h3{font-size:24px}
+.jx-sec .lg-port{margin-top:0}
+details.j-retos>summary{list-style:none;cursor:pointer}details.j-retos>summary::-webkit-details-marker{display:none}
+details.j-retos>summary span:first-child{color:var(--text);font-weight:700}
+details.j-retos:not([open])>summary{margin-bottom:0}
+@media (max-width:360px){.jx-g3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){.jt-vivo span{animation:none}}
 @media (prefers-reduced-motion:reduce){.j-arte,.j-arte span,.j-arte-c4 i,.rayos,.jx-arte i,.j-xp-b i::after,.med-w .medalla::after,.fr-v.sel .fr-p:last-child{animation:none!important}.j-flota{animation:jFlotaQ 1.2s ease forwards}.j-fin-c,.j-fin-c>*,.jf-ic,.jf-reto>span,.jf-esc span{animation:none}.jf-bar i{transition:none}}
 @keyframes jFlotaQ{0%,100%{opacity:0}20%,80%{opacity:1}}
 [data-theme=light] .j-flota{color:#0b1020;-webkit-text-stroke:0;text-shadow:0 2px 10px rgba(255,255,255,.8)}
@@ -522,39 +558,69 @@ function abrirAjedrez(fn, titulo = 'Ajedrez') {
 }
 
 /* ---------- Portada ---------- */
+// Desde «En vivo contra otros»: abre el menú del juego y lleva la vista al bloque en vivo.
+function irAVivo() { setTimeout(() => { const b = J && J.querySelector('.lg-c4m'); if (!b) return; b.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'center' }); anima(b, [{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 0 3px var(--a1)', offset: .4 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1100, easing: 'ease-out' }); }, 420); }
 function pintarJuegos() {
   const el = $('#jx'); if (!el) return;
   const f = ymd(hoy0()), n = nJuego(), sd = store.get('sudHist', {})[f], pw = store.get('palHist', {})[f];
   const rec = k => store.get('rec:' + k, 0), bq = store.get('bqJuego', null), R = retosHoy(), lv = nivelDe(store.get('jXP', 0)), rr = store.get('retosRacha', { u: '', n: 0 });
   const rachaVig = rr.u === f || rr.u === ymd(addD(hoy0(), -1)) ? rr.n : 0;
   const med = id => { const m = store.get('mejorMedalla:' + id, ''); return m ? `<span class="mini-med" style="--m:${MEDALLA[m][1]}" title="Mejor medalla: ${MEDALLA[m][0]}">★</span>` : ''; };
+  const hAcu = store.get('acuHist', {})[f], hFr = store.get('frHist', {})[f];
+  const jugados = [sd && sd.ok, pw, hAcu && hAcu.ok, hFr && hFr.ok].filter(Boolean).length;
+  const cab = (ic, t, d, extra = '') => `<div class="jx-h"><span class="jx-hi" aria-hidden="true">${ic}</span><div><h2>${t}</h2><small>${d}</small></div>${extra}</div>`;
+  const tile = (a, k, ic, t, d, { ok, tag, ancho } = {}) => `<button class="jt${ok ? ' ok' : ''}${ancho ? ' ancho' : ''}" data-a="${a}" style="--k:${k}"><span class="jt-ic" aria-hidden="true">${ic}</span><b>${t}</b><small>${d}</small>${ok ? '<i class="jt-ok" aria-label="Hecho">✓</i>' : tag || ''}</button>`;
+  const vivoTag = '<i class="jt-vivo"><span></span>En vivo</i>';
+  const sv = store.get('ajVivo', { g: 0, p: 0, j: 0 }), cv = store.get('c4Vivo', { g: 0, p: 0, j: 0 }), sa = store.get('ajStats', { g: 0, p: 0, j: 0 }), sc = store.get('c4Stats', { g: 0, p: 0, j: 0 });
   el.innerHTML = `
     <div class="j-perfil"><div class="j-niv"><span>Nivel</span><b>${lv.n}</b></div>
       <div class="j-xp"><div class="j-xp-t"><span>${nf(lv.xp - lv.desde, 0)} / ${nf(lv.hasta - lv.desde, 0)} XP</span><span>🏆 ${store.get('trofeos', 0)} · 🔥 ${rachaVig}</span></div><div class="j-xp-b"><i style="width:${Math.min(100, (lv.xp - lv.desde) / (lv.hasta - lv.desde) * 100)}%"></i></div></div>
       <button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></div>
-    ${ligaPortada()}
-    <div class="cardx j-retos"><div class="lbl"><span>Retos de hoy</span><span class="faint">${R.hechos.length} de 3 · +50 XP c/u</span></div>
-      ${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="j-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span>${ok ? '' : '<i>›</i>'}</button>`; }).join('')}
-      <div class="j-retos-pie">${R.hechos.length === 3 ? '¡Día completo! Ganaste el trofeo de hoy.' : 'Completa los tres y gana el trofeo del día (+100 XP).'}</div></div>
-    <button class="reto jx-big" data-a="bloques"><span class="jx-arte" aria-hidden="true">${[3, 3, 0, 1, 3, 0, 1, 1, 2].map((c, i) => `<i class="${c ? 'c' + [0, 1, 4, 2][c] : ''}"></i>`).join('')}</span><div class="tag">Bloques ${med('bloques')}</div><h3>Encaja, completa líneas y encadena combos</h3>
-      <p>Arrastra las piezas al tablero. Cada fila o columna llena desaparece.</p>
-      <div class="fila"><span class="rach">${rec('bloques') ? 'Récord: ' + nf(rec('bloques'), 0) : 'Sin récord todavía'}</span><span class="btn pri">${bq ? 'Continuar' : 'Jugar'}</span></div></button>
-    <div class="jx-dia">
-      <button class="jd" data-a="sudoku"><span class="jd-ic" aria-hidden="true">🧩</span><span class="tag">Sudoku del día #${n} ${med('sudoku')}</span><b>${sd ? (sd.ok ? `Resuelto en ${fmtT(sd.t)}` : 'En curso') : 'Nivel medio'}</b><small>${rachaDe('sudHist') ? 'Racha: ' + plural(rachaDe('sudHist'), 'día') : 'Uno nuevo cada día'}</small></button>
-      <button class="jd" data-a="palabra"><span class="jd-ic" aria-hidden="true">🔤</span><span class="tag">Palabra del día #${n} ${med('palabra')}</span><b>${pw ? (pw.ok ? `En ${plural(pw.t, 'intento')}` : 'Hoy se escapó') : '5 letras, 6 intentos'}</b><small>${rachaDe('palHist') ? 'Racha: ' + plural(rachaDe('palHist'), 'día') : 'La misma para todos'}</small></button>
-    </div>
-    <div class="p-tit sub"><h2>Sin límite</h2><span class="s">juega cuando quieras</span></div>
-    <div class="jgrid j4">
-      <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
-      <button class="jc" data-a="fruterial"><span class="ic fr-ic">🍓</span><b>Frutería ${med('fruteria')}</b><small>Ordena frutas y prepara jugos</small><span class="r">${(() => { const h = store.get('frHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
-      <button class="jc" data-a="c4"><span class="ic c4i"><i></i><i></i><i></i><i></i></span><b>Conecta 4 ${med('c4')}</b><small>Contra la máquina</small><span class="r">${(() => { const s = store.get('c4Stats', { g: 0, p: 0, j: 0 }); return s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Sin partidas'; })()}</span></button>
-      <button class="jc aj-jc" data-a="ajedrez"><span class="ic aj-ic">♞</span><span class="aj-jc-t"><b>Ajedrez ${med('ajedrez')} <em class="aj-nuevo">Nuevo</em></b><small>Contra la máquina o en vivo contra otra persona</small><span class="r">${(() => { const s = store.get('ajStats', { g: 0, p: 0, j: 0 }), v = store.get('ajVivo', { g: 0, p: 0, j: 0 }); return v.j ? `En vivo: ${v.g} ganadas de ${v.j}` : s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Aprende jugando, con ayudas'; })()}</span></span></button>
-      <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
-    </div>`;
+    <nav class="jx-nav" aria-label="Tipos de juego">
+      <button data-ir="jx-sdia" style="--k:#ffb020">📅 Del día <em>${jugados}/4</em></button><button data-ir="jx-svivo" style="--k:#34e0b4">⚡ En vivo</button><button data-ir="jx-spuz" style="--k:#4cc3ff">🧩 Rompecabezas</button><button data-ir="jx-smaq" style="--k:#e8c48a">♟️ Contra la máquina</button>
+    </nav>
+    <section class="jx-sec" id="jx-sdia" style="--k:#ffb020">
+      ${cab('📅', 'Juegos del día', `El mismo para todos · #${n}`, `<span class="jx-cta${jugados === 4 ? ' ok' : ''}">${jugados === 4 ? '✓ Todos' : jugados + ' de 4'}</span>`)}
+      <div class="jx-g2">
+        ${tile('palabra', '#ffb020', '🔤', 'Palabra ' + med('palabra'), pw ? (pw.ok ? `La adivinaste en ${plural(pw.t, 'intento')}` : 'Hoy se escapó') : '5 letras, 6 intentos', { ok: pw && pw.ok })}
+        ${tile('sudoku', '#a07cff', '🧩', 'Sudoku ' + med('sudoku'), sd ? (sd.ok ? `Resuelto en ${fmtT(sd.t)}` : 'En curso, sigue donde ibas') : 'Nivel medio', { ok: sd && sd.ok })}
+        ${tile('acueducto', '#4cc3ff', '🚰', 'Acueducto ' + med('acueducto'), hAcu && hAcu.ok ? `Listo en ${fmtT(hAcu.t)}` : 'Lleva el agua a todas las casas', { ok: hAcu && hAcu.ok })}
+        ${tile('fruteria', '#ff7ac6', '🍓', 'Frutería ' + med('fruteria'), hFr && hFr.ok ? `Listo en ${fmtT(hFr.t)}` : 'Ordena las frutas por vaso', { ok: hFr && hFr.ok })}
+      </div>
+      <details class="cardx j-retos"${R.hechos.length < 3 ? ' open' : ''}><summary class="lbl"><span>🎯 Retos de hoy</span><span class="faint">${R.hechos.length} de 3 · +50 XP c/u</span></summary>
+        ${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="j-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span>${ok ? '' : '<i>›</i>'}</button>`; }).join('')}
+        <div class="j-retos-pie">${R.hechos.length === 3 ? '¡Día completo! Ganaste el trofeo de hoy.' : 'Completa los tres y gana el trofeo del día (+100 XP).'}</div></details>
+    </section>
+    <section class="jx-sec" id="jx-svivo" style="--k:#34e0b4">
+      ${cab('⚡', 'En vivo contra otros', 'Una persona real al otro lado, cada uno en su teléfono')}
+      <div class="jx-g2">
+        ${tile('ajv', '#e8c48a', '♞', 'Ajedrez', sv.j ? `${plural(sv.g, 'victoria')} de ${sv.j}` : 'Con reloj · rival o amigo', { tag: vivoTag })}
+        ${tile('c4v', '#34e0b4', '<span class="c4i"><i></i><i></i><i></i><i></i></span>', 'Conecta 4', cv.j ? `${plural(cv.g, 'victoria')} de ${cv.j}` : '45 segundos por jugada', { tag: vivoTag })}
+      </div>
+      ${ligaPortada()}
+    </section>
+    <section class="jx-sec" id="jx-spuz" style="--k:#4cc3ff">
+      ${cab('🧩', 'Rompecabezas', 'Sin límite, a tu ritmo')}
+      <button class="reto jx-big" data-a="bloques"><span class="jx-arte" aria-hidden="true">${[3, 3, 0, 1, 3, 0, 1, 1, 2].map((c, i) => `<i class="${c ? 'c' + [0, 1, 4, 2][c] : ''}"></i>`).join('')}</span><div class="tag">Bloques ${med('bloques')}</div><h3>Encaja, completa líneas y encadena combos</h3>
+        <div class="fila"><span class="rach">${rec('bloques') ? 'Récord: ' + nf(rec('bloques'), 0) : 'Sin récord todavía'}</span><span class="btn pri">${bq ? 'Continuar' : 'Jugar'}</span></div></button>
+      <div class="jx-g3">
+        ${tile('acueductol', '#4cc3ff', '🚰', 'Acueducto', 'Tableros libres')}
+        ${tile('fruterial', '#ff7ac6', '🍓', 'Frutería', 'Tableros libres')}
+        ${tile('sudokul', '#a07cff', '🔢', 'Sudoku', store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Fácil a difícil')}
+      </div>
+    </section>
+    <section class="jx-sec" id="jx-smaq" style="--k:#e8c48a">
+      ${cab('♟️', 'Contra la máquina', 'Clásicos de mesa: tú eliges qué tan difícil')}
+      <div class="jx-g2">
+        ${tile('ajedrez', '#e8c48a', '♞', 'Ajedrez ' + med('ajedrez'), sa.j ? `Tú ${sa.g} – ${sa.p} Máquina` : 'Aprende jugando, con ayudas', { tag: sa.j || sv.j ? '' : '<i class="jt-nuevo">Nuevo</i>' })}
+        ${tile('c4', '#ff4757', '<span class="c4i"><i></i><i></i><i></i><i></i></span>', 'Conecta 4 ' + med('c4'), sc.j ? `Tú ${sc.g} – ${sc.p} Máquina` : 'Alinea cuatro antes que ella')}
+      </div>
+    </section>`;
   el.onclick = e => {
     if (e.target.closest('[data-lg-ap]')) { ligaApodo().then(y => { if (y) pintarJuegos(); }); return; }
     if (e.target.closest('[data-lg-rk]')) { ligaRanking(); return; }
     if (e.target.closest('[data-lg-sem]')) { ligaRanking(null, false, 'semana'); return; }
+    const ir = e.target.closest('[data-ir]'); if (ir) { const sec = el.querySelector('#' + ir.dataset.ir); if (sec) { sec.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'start' }); sonar('tic'); setTimeout(() => brinco(sec.querySelector('.jx-hi'), 1.25), 380); } return; }
     const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
@@ -567,8 +633,10 @@ function pintarJuegos() {
     else if (a === 'fruterial') hojaJuego('Frutería', 'fruteria', jFruteriaMenu);
     else if (a === 'c4') hojaJuego('Conecta 4', 'c4', jC4Menu);
     else if (a === 'ajedrez') abrirAjedrez(jAjedrezMenuF);
+    else if (a === 'c4v') hojaJuego('Conecta 4 en vivo', 'c4', () => { jC4Menu(); irAVivo(); });
+    else if (a === 'ajv') abrirAjedrez(() => { jAjedrezMenu(); irAVivo(); }, 'Ajedrez en vivo');
   };
-  $('#jStats').textContent = `Nivel ${lv.n} · ${R.hechos.length}/3 retos hoy`;
+  $('#jStats').textContent = `Nivel ${lv.n} · ${jugados}/4 del día`;
   pulsar(el);
   // La barra de XP se llena a la vista; si ganaste XP desde la última vez, se nota.
   const barra = el.querySelector('.j-xp-b i'), pct = Math.min(100, (lv.xp - lv.desde) / (lv.hasta - lv.desde) * 100);
