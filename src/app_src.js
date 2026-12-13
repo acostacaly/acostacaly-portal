@@ -1418,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 71;
+const VER = 72;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1938,11 +1938,11 @@ function cargarCicRes(forzar) {
   }).catch(() => { cicErr = Date.now(); }).finally(() => { cicCargando = null; if (depDep === 'ciclismo') pintarOtro(); });
   return cicCargando;
 }
-const MEDALLA = ['🥇', '🥈', '🥉'];
+const PODIO_EMO = ['🥇', '🥈', '🥉'];
 function filaCic(r) {
   const band = x => x.iso && PAIS_BANDERA && /^[A-Z]{2}$/.test(x.iso) ? banderaDe(x.iso) + ' ' : '';
   return `<div class="cic res"><span class="cic-k">${esc(fCorta(diaLocal(r.f)))}</span><span><b>${esc(r.n)}${r.fem ? ' <em class="cic-fem">Femenino</em>' : ''}</b>
-    <span class="cic-pod">${r.p.map(x => `<i class="${x.pos === 1 ? 'g' : ''}">${MEDALLA[x.pos - 1]} ${band(x)}${esc(x.n)}</i>`).join('')}</span></span></div>`;
+    <span class="cic-pod">${r.p.map(x => `<i class="${x.pos === 1 ? 'g' : ''}">${PODIO_EMO[x.pos - 1]} ${band(x)}${esc(x.n)}</i>`).join('')}</span></span></div>`;
 }
 function htmlCicRes() {
   const L = cicRes.l;
