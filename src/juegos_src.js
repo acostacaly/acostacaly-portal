@@ -316,9 +316,11 @@ const tensoJ = (() => {
 .bq .bq-hud small{font-size:10.5px}.bq .bq-hud b{font-size:19px}
 .bq .bq-hud .bq-meta{display:block;flex:1;width:auto;margin:0;height:24px}
 .bq .bq-hud .bq-meta span{font-size:12px;line-height:24px}
+.bq .bq-hud .bq-meta b{font-family:inherit;font-size:12px;font-weight:700}
 .bq .bq-combo{position:absolute;left:0;right:0;top:100%;text-align:center;pointer-events:none;z-index:3;text-shadow:0 2px 8px rgba(0,0,0,.6)}
 /* Rival fantasma compacto: título en una línea y las dos barras lado a lado */
 .bq .lg-rv{width:100%;max-width:420px;margin:0 0 8px;padding:6px 10px;gap:4px 12px;font-size:12px;grid-template-columns:1fr 1fr}
+.bq .lg-rv{text-align:left}
 .bq .lg-rv-t{grid-column:1/-1;flex-wrap:nowrap}
 .bq .lg-rv-t>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bq .lg-rv-t>span+span{white-space:nowrap}.bq .lg-rv-t small{display:none}
