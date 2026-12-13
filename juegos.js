@@ -305,10 +305,26 @@ const tensoJ = (() => {
 .juego:has(>.pl){padding-top:4px}
 /* Bloques: el tablero se encoge en pantallas bajas para que la bandeja de fichas quede lejos del borde inferior (zona de gestos del sistema) */
 .juego:has(>.bq){padding-top:4px;justify-content:flex-start}
-.hoja-c:has(.bq){padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));overscroll-behavior:none}
-.bq .bq-tab,.bq .bq-meta,.bq .bq-bandeja{width:min(100%,400px,var(--bqw,400px))}
-.bq .bq-bandeja{height:112px;margin-top:12px;padding:0 6px}
-.bq .bq-nuevo{margin-top:10px}
+.hoja-c:has(.bq){padding-bottom:calc(14px + env(safe-area-inset-bottom,0px));overscroll-behavior:none}
+.bq .bq-tab,.bq .bq-bandeja{width:min(100%,420px,var(--bqw,420px))}
+.bq .bq-bandeja{height:100px;margin-top:10px;padding:0 6px}
+.bq .bq-nuevo{margin-top:4px}
+.bq .j-cab{margin-bottom:4px}
+/* Puntos, medalla y récord en una sola fila */
+.bq .bq-hud{position:relative;gap:10px;margin-bottom:8px;max-width:420px}
+.bq .bq-hud>div:not(.bq-combo):not(.bq-meta){min-width:58px}
+.bq .bq-hud small{font-size:10.5px}.bq .bq-hud b{font-size:19px}
+.bq .bq-hud .bq-meta{display:block;flex:1;width:auto;margin:0;height:24px}
+.bq .bq-hud .bq-meta span{font-size:12px;line-height:24px}
+.bq .bq-combo{position:absolute;left:0;right:0;top:100%;text-align:center;pointer-events:none;z-index:3;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+/* Rival fantasma compacto: título en una línea y las dos barras lado a lado */
+.bq .lg-rv{width:100%;max-width:420px;margin:0 0 8px;padding:6px 10px;gap:4px 12px;font-size:12px;grid-template-columns:1fr 1fr}
+.bq .lg-rv-t{grid-column:1/-1;flex-wrap:nowrap}
+.bq .lg-rv-t>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bq .lg-rv-t>span+span{white-space:nowrap}.bq .lg-rv-t small{display:none}
+.bq .lg-rv-l{grid-template-columns:minmax(0,52px) 1fr auto;gap:6px;font-size:11px}
+.bq .lg-rv-l em{font-size:10.5px}.bq .lg-rv-b{height:6px}
+.bq .lg-rv-x{width:20px;height:20px;flex:none}
 /* mientras se arrastra una ficha, la página no se mueve ni toma el gesto */
 .hoja-c.bq-quieta{overflow:hidden;touch-action:none}
 body.bq-quieta{overscroll-behavior:none;touch-action:none}
@@ -768,14 +784,13 @@ function jBloques() {
   const algunLugar = f => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (cabe(f, r, c)) return true; return false; };
   const guardar = () => { if (!enReto) store.set('bqJuego', S); };
   guardar();
-  J.innerHTML = `<div class="bq">${cabecera('bloques')}<div class="bq-hud"><div><small>Puntos</small><b id="bqP">0</b></div><div class="bq-combo" id="bqC"></div><div><small>Récord</small><b id="bqR">0</b></div></div>
-    <div class="bq-meta" id="bqM"></div>
+  J.innerHTML = `<div class="bq">${cabecera('bloques')}<div class="bq-hud"><div><small>Puntos</small><b id="bqP">0</b></div><div class="bq-meta" id="bqM"></div><div><small>Récord</small><b id="bqR">0</b></div><div class="bq-combo" id="bqC"></div></div>
     <div class="bq-tab" id="bqT">${Array(N * N).fill(0).map((_, i) => `<i data-i="${i}"></i>`).join('')}</div>
     <div class="bq-bandeja" id="bqB"></div><button class="link-b bq-nuevo" id="bqNuevo">Empezar de nuevo</button></div>`;
   conectarCabecera('bloques'); ligaRival(S.lg, J.querySelector('.bq'));
   const tab = $('#bqT'), celdas = [...tab.children], band = $('#bqB');
   const meta = () => { const p = S.pts, m = p >= 3000 ? null : p >= 1500 ? [3000, 'oro'] : p >= 500 ? [1500, 'plata'] : [500, 'bronce'];
-    $('#bqM').innerHTML = m ? `<span>Próxima medalla: <b style="color:${MEDALLA[m[1]][1]}">${MEDALLA[m[1]][0]}</b> a ${nf(m[0], 0)}</span><i style="width:${Math.min(100, p / m[0] * 100)}%"></i>` : '<span><b style="color:#ffc94d">¡Medalla de Oro asegurada!</b></span><i style="width:100%"></i>'; };
+    $('#bqM').innerHTML = m ? `<span><b style="color:${MEDALLA[m[1]][1]}">★ ${MEDALLA[m[1]][0]}</b> a ${nf(m[0], 0)}</span><i style="width:${Math.min(100, p / m[0] * 100)}%"></i>` : '<span><b style="color:#ffc94d">★ Oro asegurado</b></span><i style="width:100%"></i>'; };
   let nuevas = true;   // piezas recién repartidas: entran saltando a la bandeja
   const pinta = () => {
     celdas.forEach((el, i) => { el.className = S.g[i] ? 'c' + S.g[i] : ''; });
@@ -869,7 +884,7 @@ function jBloques() {
   const bqEl = J.querySelector('.bq');
   const ajusta = () => { if (!hc || !bqEl.isConnected) return; const cs = getComputedStyle(hc), jc = getComputedStyle(J);
     const libre = hc.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - parseFloat(jc.paddingTop) - parseFloat(jc.paddingBottom);
-    const resto = bqEl.offsetHeight - tab.offsetHeight, w = Math.round(Math.max(220, Math.min(400, libre - resto)));
+    const resto = bqEl.offsetHeight - tab.offsetHeight, w = Math.round(Math.max(240, Math.min(420, libre - resto)));
     if (Math.abs((parseFloat(bqEl.style.getPropertyValue('--bqw')) || 0) - w) > 1) bqEl.style.setProperty('--bqw', w + 'px'); };
   const ro = window.ResizeObserver ? new ResizeObserver(() => requestAnimationFrame(ajusta)) : null;
   if (ro) { ro.observe(hc || J); ro.observe(bqEl); } else window.addEventListener('resize', ajusta);
