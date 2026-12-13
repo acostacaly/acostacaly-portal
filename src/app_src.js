@@ -1029,11 +1029,12 @@ function abrirLector(x, lista, idx) {
       // Pide el texto largo; si este medio no da más, y la nota no trae resumen, muestra el de otro medio con la misma historia.
       pinta.vez = (pinta.vez || 0) + 1; const vez = pinta.vez, txt = c.querySelector('.l-txt'), av = c.querySelector('.lector .aviso');
       (async () => {
-        let t = await extLector.pedir(x), de = x;
-        if (!t && !x.summary) { const g = grupoDe.get(x.link); for (const y of ((g && g.items) || [])) { if (y.link === x.link || y.src === x.src) continue; t = await extLector.pedir(y) || y.summary; if (t) { de = y; break; } } }
+        let t = await extLector.pedir(x), de = x; const corto = String(x.summary || '');
+        // Medios que solo dan una línea (o nada): se suma el texto de otro medio que cuenta la misma historia, con su crédito.
+        if (!t && corto.length < 200) { const g = grupoDe.get(x.link); for (const y of ((g && g.items) || [])) { if (y.link === x.link || y.src === x.src) continue; const ty = await extLector.pedir(y) || (String(y.summary || '').length > corto.length + 60 ? y.summary : ''); if (ty) { t = ty; de = y; break; } } }
         if (!t || vez !== pinta.vez || !txt.isConnected) return;
-        txt.innerHTML = extLector.html(t) + (de !== x ? `<small class="l-de">Así lo resume ${esc(de.src)}</small>` : '');
-        if (av) av.textContent = de !== x ? `Texto publicado por ${de.src}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`;
+        txt.innerHTML = de === x ? extLector.html(t) : `${corto ? `<p>${esc(corto)}</p>` : ''}<small class="l-de">${corto ? 'Más contexto, según' : 'Así lo cuenta'} ${esc(de.src)}</small>${extLector.html(t)}`;
+        if (av) av.textContent = de !== x ? `${corto ? `Resumen de ${x.src}; contexto publicado por ${de.src}` : `Texto publicado por ${de.src}`}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`;
       })();
       const om = otrosMedios.l || []; c.querySelectorAll('.om-i').forEach(b => b.onclick = () => { metrica('otros_medios'); const y = om[+b.dataset.om], k = lista ? lista.indexOf(y) : -1; pinta(y, k >= 0 ? k : i); c.scrollTop = 0; });
     };
@@ -1472,7 +1473,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 77;
+const VER = 78;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
