@@ -1415,7 +1415,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 37;
+const VER = 38;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1577,11 +1577,44 @@ const pais = n => { let suf = ''; const m = /\s+(?:U-?|Sub-?)(\d{2})$/i.exec(n |
 // Compacta un partido de ESPN
 function compactaPartido(e) {
   const c = (e.competitions || [])[0] || {}; let loc = null, vis = null;
-  const eq = k => ({ n: k.team.shortDisplayName || k.team.displayName, full: k.team.displayName, ab: k.team.abbreviation, logo: k.team.logo || '', g: k.score === undefined || k.score === '' ? null : k.score, win: !!k.winner });
+  const eq = k => ({ n: k.team.shortDisplayName || k.team.displayName, full: k.team.displayName, ab: k.team.abbreviation, logo: k.team.logo || '', g: k.score === undefined || k.score === '' ? null : k.score, win: !!k.winner,
+    pe: k.shootoutScore === undefined || k.shootoutScore === null || k.shootoutScore === '' ? null : +k.shootoutScore });
   (c.competitors || []).forEach(k => { if (k.homeAway === 'home') loc = eq(k); else vis = eq(k); });
   if (!loc || !vis) return null;
   const ty = (e.status || {}).type || {};
-  return { id: e.id, f: e.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: (e.status || {}).displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '' };
+  // def: cómo se definió el partido (pen = penales, aet = tiempo extra), según el estado de ESPN
+  const def = /PEN|SHOOTOUT/i.test(ty.name || '') ? 'pen' : /AET|EXTRA/i.test(ty.name || '') ? 'aet' : '';
+  return { id: e.id, f: e.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: (e.status || {}).displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '', def };
+}
+// Partidos definidos por penales, tiempo extra o global (v38).
+// ESPN escribe las notas en inglés ("River Plate win 4-2 on penalties"); aquí se pasan a español.
+function notaEs(t) {
+  t = String(t || '').trim(); let m;
+  if ((m = /^(.+?) (win|won|wins|advance|advances|advanced) (\d+)-(\d+) on penalties\.?$/i.exec(t))) return `${m[1]} ${/^adv/i.test(m[2]) ? 'avanza' : 'ganó'} ${m[3]}-${m[4]} en penales`;
+  if ((m = /^(.+?) (win|won|wins|advance|advances|advanced) (\d+)-(\d+) on aggregate\.?$/i.exec(t))) return `${m[1]} ${/^adv/i.test(m[2]) ? 'avanza' : 'ganó'} ${m[3]}-${m[4]} en el global`;
+  if ((m = /^(.+?) (?:win|won|wins|advance|advances|advanced) on away goals\.?$/i.exec(t))) return `${m[1]} avanza por gol de visitante`;
+  if ((m = /^(.+?) (?:win|won|wins) (?:after|in) extra[- ]time\.?$/i.exec(t))) return `${m[1]} ganó en tiempo extra`;
+  if ((m = /^(.+?) (?:advance|advances|advanced)\.?$/i.exec(t))) return `${m[1]} avanza`;
+  if ((m = /^(.+?) leads? (\d+)-(\d+) on aggregate\.?$/i.exec(t))) return `${m[1]} gana ${m[2]}-${m[3]} en el global`;
+  if ((m = /^aggregate(?: score)?:? (\d+)-(\d+)\.?$/i.exec(t)) || (m = /^(?:tied|level) (\d+)-(\d+) on aggregate\.?$/i.exec(t))) return `Global ${m[1]}-${m[2]}`;
+  if (/^(1st|first) leg$|leg 1 of 2/i.test(t)) return 'Partido de ida';
+  if (/^(2nd|second) leg$|leg 2 of 2/i.test(t)) return 'Partido de vuelta';
+  return t;
+}
+// Nota que dice quién pasó o ganó (va destacada); las demás (ida, vuelta) quedan en gris
+const notaDefine = t => /on (penalties|aggregate|away goals)|extra[- ]time|advances?d?\.?$/i.test(t || '');
+// Penales del partido: { l, v } con lo que convirtió cada uno, desde ESPN o, si faltan, desde la nota
+function penales(p) {
+  if (p.loc.pe !== null && p.loc.pe !== undefined && p.vis.pe !== null && p.vis.pe !== undefined) return { l: p.loc.pe, v: p.vis.pe };
+  const m = /^(.+?) (?:win|won|wins|advance|advances|advanced) (\d+)-(\d+) on penalties/i.exec(p.nota || ''); if (!m) return null;
+  const quien = sinTilde(m[1]), es = t => [t.n, t.full, t.ab].some(x => x && sinTilde(x) === quien);
+  const gLoc = es(p.loc) || (!es(p.vis) && p.loc.win);
+  return gLoc ? { l: +m[2], v: +m[3] } : { l: +m[3], v: +m[2] };
+}
+function defPartido(p) {
+  const pen = p.def === 'pen' || /pen|shootout/i.test(p.det) || /on penalties/i.test(p.nota || '');
+  const aet = !pen && (p.def === 'aet' || /\bAET\b|\bET\b/.test(p.det));
+  return { pen, aet, pe: pen ? penales(p) : null };
 }
 // Reparte los eventos de ESPN en nuestras competiciones (y detecta a la Selección)
 function reparte(eventos, ligaFija) {
@@ -1666,13 +1699,25 @@ function etiquetaDia(d) {
   return cap(fechaCorta(d));
 }
 function filaPartido(p, conLiga) {
-  const eq = (t, otro) => `<div class="pt-eq${p.st === 'post' && t.win ? ' gana' : ''}${p.st === 'post' && otro.win ? ' pierde' : ''}">
-      ${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i></i>'}<span>${esc(t.n)}</span><b>${p.st === 'pre' || t.g === null ? '' : esc(t.g)}</b></div>`;
-  const estado = p.st === 'in' ? `<span class="vivo">EN VIVO</span><small>${esc(p.min || p.det)}</small>`
-    : p.st === 'post' ? `<span class="fin">${/pen|AET|ET/i.test(p.det) ? esc(p.det) : 'Final'}</span>`
+  const d = defPartido(p), pe = d.pe;
+  // Ganador por penales aunque ESPN no marque winner (datos viejos guardados)
+  const ganaPen = pe && pe.l !== pe.v ? (pe.l > pe.v ? 'loc' : 'vis') : null;
+  const eq = (t, otro, lado) => { const gana = p.st === 'post' && (ganaPen ? ganaPen === lado : t.win), pierde = p.st === 'post' && (ganaPen ? ganaPen !== lado : otro.win);
+    return `<div class="pt-eq${gana ? ' gana' : ''}${pierde ? ' pierde' : ''}${pe ? ' con-pe' : ''}">
+      ${t.logo ? `<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i></i>'}<span>${esc(t.n)}</span>${pe ? `<em class="pe" title="Penales">${esc(pe[lado === 'loc' ? 'l' : 'v'])}</em>` : ''}<b>${p.st === 'pre' || t.g === null ? '' : esc(t.g)}</b></div>`; };
+  const estado = p.st === 'in' ? `<span class="vivo">EN VIVO</span><small>${d.pen ? 'Penales' : esc(p.min || p.det)}</small>`
+    : p.st === 'post' ? `<span class="fin">Final</span>${d.pen ? '<span class="def-b pen">Penales</span>' : d.aet ? '<span class="def-b">Tiempo extra</span>' : ''}`
     : `<span class="hora">${esc(horaCorta(p.f))}</span>${/postp|aplaz|susp|canc/i.test(p.det) ? `<small class="aviso">${esc(p.det)}</small>` : ''}`;
-  return `<div class="pt${p.st === 'in' ? ' en-vivo' : ''}"><div class="pt-est">${estado}</div><div class="pt-eqs">${eq(p.loc, p.vis)}${eq(p.vis, p.loc)}</div>
-    ${conLiga || p.nota || p.comp ? `<div class="pt-nota">${esc([conLiga ? nomLiga(conLiga) : '', p.comp || '', p.nota].filter(Boolean).join(' · '))}</div>` : ''}</div>`;
+  // Línea destacada: quién ganó y cómo se definió
+  let defin = '';
+  if (p.st === 'post' && pe && ganaPen) { const g = p[ganaPen], w = Math.max(pe.l, pe.v), l = Math.min(pe.l, pe.v);
+    defin = `<b>${esc(g.n)}</b> ganó ${w}-${l} en penales`; }
+  else if (p.st === 'post' && notaDefine(p.nota)) defin = esc(notaEs(p.nota)).replace(/^(.+?) (ganó|avanza)/, '<b>$1</b> $2');
+  const nota = defin && notaDefine(p.nota) ? '' : notaEs(p.nota);
+  const pie = [conLiga ? nomLiga(conLiga) : '', p.comp || '', nota].filter(Boolean).join(' · ');
+  return `<div class="pt${p.st === 'in' ? ' en-vivo' : ''}${d.pen && p.st !== 'pre' ? ' def-pen' : ''}"><div class="pt-est">${estado}</div><div class="pt-eqs">${eq(p.loc, p.vis, 'loc')}${eq(p.vis, p.loc, 'vis')}</div>
+    ${defin ? `<div class="pt-def"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 12v4M8 20h8M9.5 16h5l.5 4h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><span>${defin}</span></div>` : ''}
+    ${pie ? `<div class="pt-nota">${esc(pie)}</div>` : ''}</div>`;
 }
 function grupoPorDia(lista, conLiga) {
   let html = '', dia = '';
@@ -1947,7 +1992,8 @@ function enCuanto(f) {
 function htmlEquipo(t, d, mio) {
   const riv = x => d.loc(x.p) ? x.p.vis : x.p.loc;
   const res = x => { const p = x.p, m = d.loc(p) ? p.loc : p.vis, o = riv(x), r = +m.g > +o.g ? 'G' : +m.g < +o.g ? 'P' : 'E';
-    return `<span class="me-r r${r}">${r}</span><span class="me-mar">${esc(m.g)}–${esc(o.g)}</span><span class="me-rv">${o.logo ? `<img src="${esc(o.logo)}" alt="" loading="lazy">` : ''}${d.loc(p) ? 'vs.' : 'en'} ${esc(o.n)}</span>`; };
+    const pe = defPartido(p).pe, mp = pe && (d.loc(p) ? pe.l : pe.v), op = pe && (d.loc(p) ? pe.v : pe.l);
+    return `<span class="me-r r${r}">${r}</span><span class="me-mar">${esc(m.g)}–${esc(o.g)}${pe ? ` <small class="me-pen${mp > op ? ' gano' : ''}">${mp > op ? 'ganó' : 'perdió'} ${mp}-${op} en penales</small>` : ''}</span><span class="me-rv">${o.logo ? `<img src="${esc(o.logo)}" alt="" loading="lazy">` : ''}${d.loc(p) ? 'vs.' : 'en'} ${esc(o.n)}</span>`; };
   return `<div class="me-top">${t.logo ? `<img src="${esc(t.logo)}" alt="">` : ''}<div class="me-id"><b>${esc(t.n)}</b><small class="me-pos" data-liga="${esc(d.liga || '')}">${esc(nomLiga(d.liga) || '')}</small></div>
       ${d.forma.length ? `<div class="me-forma" title="Últimos ${d.forma.length} partidos (el más reciente a la derecha)">${d.forma.map(r => `<i class="r${r}">${r}</i>`).join('')}</div>` : ''}</div>
     ${d.vivo ? `<div class="me-vivo"><span class="pv"></span><b>EN VIVO ${esc(d.vivo.p.min || '')}</b><span>${esc(d.vivo.p.loc.n)} ${esc(d.vivo.p.loc.g ?? '')} – ${esc(d.vivo.p.vis.g ?? '')} ${esc(d.vivo.p.vis.n)}</span></div>` : ''}
