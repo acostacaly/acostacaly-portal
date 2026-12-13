@@ -100,8 +100,9 @@ function corta($s, $n) {
 }
 /** Texto en párrafos a partir del HTML del feed. */
 function parrafos($html, $titulo) {
-    $h = preg_replace('/<(script|style|figure|figcaption|iframe|table)\b[^>]*>.*?<\/\1>/is', ' ', (string) $html);
-    $h = preg_replace('/<\/(p|div|li|h[1-6]|blockquote)>|<br\s*\/?>/i', "\n\n", $h);
+    // Fuera: publicaciones incrustadas de redes (van en blockquote), fotos, videos y tablas.
+    $h = preg_replace('/<(script|style|figure|figcaption|iframe|table|blockquote)\b[^>]*>.*?<\/\1>/is', ' ', (string) $html);
+    $h = preg_replace('/<\/(p|div|li|h[1-6])>|<br\s*\/?>/i', "\n\n", $h);
     $t = html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $out = []; $nt = mb_strtolower($titulo, 'UTF-8');
     foreach (preg_split('/\n\s*\n/u', $t) as $p) {
@@ -110,6 +111,8 @@ function parrafos($html, $titulo) {
         if (mb_strlen($p, 'UTF-8') < 40 || mb_strtolower($p, 'UTF-8') === $nt) continue;
         if (preg_match('/^(the post|la entrada|el artículo|lea también|lee también|le puede interesar|te puede interesar|siga leyendo|sigue leyendo|continúa leyendo|continuar leyendo|leer más|haga clic|suscr|vea también|mira también|también le puede|recomendado|en video|ver video)\b/iu', $p)) continue;
         if (preg_match('/appeared first on|apareció primero en|se publicó primero en/iu', $p)) continue;
+        if (preg_match('/pic\.twitter\.com|https?:\/\/t\.co\/|\(@\w+\)\s*\w+ \d/iu', $p)) continue;
+        $le = preg_match_all('/\p{L}/u', $p); if ($le && preg_match_all('/\p{Lu}/u', $p) / $le > 0.6) continue;   // gritos en mayúsculas
         $out[] = $p;
     }
     return $out;
