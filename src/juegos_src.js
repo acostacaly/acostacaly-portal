@@ -1160,9 +1160,10 @@ function jC4Menu() {
   const st = store.get('c4Stats', { g: 0, p: 0, e: 0, j: 0 });
   J.innerHTML = `<div class="j-intro">${cabecera('c4')}${arte('c4')}<div class="tag">Conecta 4</div><h3>Alinea cuatro antes que la máquina</h3><p>Tú juegas con las fichas verdes y empiezas. Elige qué tan difícil quieres a tu rival.</p>
     <div class="sd-niv">${Object.entries(C4_NIV).map(([k, v]) => `<button class="btn${k === 'normal' ? ' pri' : ''}" data-n="${k}">${v[0]}<small style="display:block;font-size:11px;opacity:.8">medalla ${MEDALLA[v[2]][0].toLowerCase()}</small></button>`).join('')}</div>
-    <div class="rec">${st.j ? `Marcador: Tú ${st.g} – ${st.p} Máquina · empates ${st.e}` : 'Aún no has jugado'}</div></div>`;
+    <div class="rec">${st.j ? `Marcador: Tú ${st.g} – ${st.p} Máquina · empates ${st.e}` : 'Aún no has jugado'}</div>${ligaC4Menu()}</div>`;
   conectarCabecera('c4');
   J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jC4(b.dataset.n); };
+  J.querySelector('.lg-c4m').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) ligaDuelo(b.dataset.lv); };
 }
 function jC4(niv) {
   limpiar(); limpiar = () => {};

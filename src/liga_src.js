@@ -376,12 +376,150 @@ async function ligaAbrirReto(c) {
   else if (R.juego === 'fruteria') hojaJuego(delDia && !yaDia ? `Frutería del día #${nJuego()}` : titulo, 'fruteria', () => jFruteria(delDia && !yaDia, op.nivel));
   else if (R.juego === 'palabra') hojaJuego(delDia ? `Palabra del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
 }
+/* ---------- Fase 5: Conecta 4 en vivo, uno contra uno ----------
+   El servidor guarda la sala y valida cada jugada; el teléfono solo pinta lo que el servidor dice.
+   Tus fichas siempre se ven verdes y las del rival rojas, sin importar quién creó la sala. */
+function ligaC4Menu() {
+  const s = store.get('c4Vivo', { g: 0, p: 0, e: 0, j: 0 });
+  return `<div class="lg-c4m"><div class="lg-c4m-t">⚡ En vivo contra otra persona</div>
+    <div class="lg-c4m-b"><button class="btn pri" data-lv="buscar">Buscar rival</button><button class="btn" data-lv="invitar">Invitar a un amigo</button></div>
+    <small>${s.j ? `En vivo: ${plural(s.g, 'victoria')}, ${plural(s.p, 'derrota')}${s.e ? `, ${plural(s.e, 'empate')}` : ''}` : 'Juegan los dos al mismo tiempo, con 45 segundos por jugada.'}</small></div>`;
+}
+let LG_DU = 0;
+async function ligaDuelo(modo, cod) {
+  const y = await conApodo('Elige un apodo para que tu rival sepa contra quién juega.'); if (!y || !J) return;
+  limpiar(); limpiar = () => {};
+  const R = J, turnoN = ++LG_DU, C = 7, $d = s => R.querySelector(s);
+  let c = '', rev = null, gen = 0, V = null, tm = 0, tq = 0, vivo = true, mando = false, cerrado = false, q0 = 0, qv = 0, ultVista = -1, sigVisto = '';
+  const activo = () => vivo && turnoN === LG_DU && R.isConnected;
+  const parar = () => { vivo = false; clearTimeout(tm); clearInterval(tq); };
+  limpiar = () => { if (c && V && V.estado !== 'fin') ligaApi('rendirse', { c }).catch(() => {}); parar(); };
+  const nom = () => V && V.rival ? esc(V.rival.apodo) : 'tu rival';
+  const marco = () => {
+    R.innerHTML = `<div class="c4 lg-du">${cabecera('c4')}
+      <div class="lg-du-j"><span class="yo"><i class="p1"></i><b>${esc(y.apodo)}</b></span><span class="vs">vs</span><span class="el"><b id="duR">…</b><i class="p2"></i></span></div>
+      <div class="c4-msg" id="c4M">Conectando…</div>
+      <div class="lg-du-q" id="duQ"><i></i></div>
+      <div class="c4-t" id="c4T">${Array(42).fill(0).map((_, i) => `<i data-c="${i % C}" data-r="${Math.floor(i / C)}"></i>`).join('')}</div>
+      <div class="lg-du-e" id="duE" hidden></div>
+      <div class="c4-acc" id="c4A"></div></div>`;
+    conectarCabecera('c4');
+    $d('#c4T').onclick = e => { const b = e.target.closest('[data-c]'); if (b) jugar(+b.dataset.c); };
+    const marca = e => { const b = e.target.closest && e.target.closest('[data-c]'), k = b && miTurno() ? +b.dataset.c : -1; [...$d('#c4T').children].forEach((el, i) => el.classList.toggle('mira', i % C === k)); };
+    $d('#c4T').addEventListener('pointermove', marca); $d('#c4T').addEventListener('pointerleave', () => [...$d('#c4T').children].forEach(el => el.classList.remove('mira')));
+  };
+  const miTurno = () => V && V.estado === 'juego' && V.turno === V.soy && !mando;
+  const mio = v => v === V.soy ? 1 : v ? 2 : 0;
+  const acc = html => { const a = $d('#c4A'); if (a) a.innerHTML = html; };
+  const espera = txt => { const e = $d('#duE'), t = $d('#c4T'); if (!e) return; e.hidden = !txt; e.innerHTML = txt || ''; t.hidden = !!txt; $d('#duQ').hidden = !!txt; };
+  const pintaT = linea => { const cs = [...$d('#c4T').children];
+    cs.forEach((el, i) => { el.className = (mio(V.tablero[i]) ? 'p' + mio(V.tablero[i]) : '') + (linea && linea.includes(i) ? ' gan' : ''); });
+    if (V.ultima >= 0 && V.tablero[V.ultima] && V.ultima !== ultVista) { const el = cs[V.ultima]; el.style.setProperty('--d', Math.floor(V.ultima / C) + 1); void el.offsetWidth; el.classList.add('cae');
+      if (ultVista >= 0 || V.movidas === 1) setTimeout(() => { sonar('pon', mio(V.tablero[V.ultima]) === 1 ? 1 : 0); vibrar(8); }, QUIETO ? 0 : 335); ultVista = V.ultima; } };
+  const reloj = () => { const q = Math.max(0, qv - (Date.now() - q0) / 1000), b = $d('#duQ i'), m = $d('#c4M');
+    if (b) { b.style.width = (q / 45 * 100) + '%'; b.parentNode.classList.toggle('poco', q <= 10); }
+    if (m && V && V.estado === 'juego') m.textContent = (miTurno() ? 'Tu turno' : mando ? 'Enviando…' : `Turno de ${V.rival ? V.rival.apodo : 'tu rival'}`) + ` · ${Math.ceil(q)} s`; };
+  const aplicar = v => {
+    if (!activo()) return; const antes = V; V = v; c = v.codigo;
+    const r = $d('#duR'); if (r) r.innerHTML = v.rival ? `${esc(v.rival.apodo)}${v.rival.ciudad ? ` <small>${esc(v.rival.ciudad)}</small>` : ''}` : '…';
+    if (v.estado === 'espera') {
+      const enlace = `${location.origin}/juegos/?duelo=${v.codigo}`;
+      espera(v.publica ? `<div class="lg-busca"><span class="lg-rad"></span><b>Buscando rival…</b><small>Si nadie aparece en un rato, invita a un amigo con un enlace.</small></div>`
+        : rev ? `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que ${esc(rev.apodo)} acepte la revancha</b><small>Si no la acepta en unos minutos, la sala se cierra sola.</small></div>`
+        : `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que tu amigo entre</b><small>El enlace sirve durante 10 minutos. Si sales de esta pantalla, la sala se cierra.</small><code>${esc(v.codigo)}</code></div>`);
+      const m = $d('#c4M'); if (m) m.textContent = 'Conecta 4 en vivo';
+      acc(rev ? `<button class="btn" data-du="cancelar">Cancelar</button>` : v.publica ? `<button class="btn" data-du="cancelar">Cancelar</button><button class="btn" data-du="invitar">Invitar a un amigo</button>`
+        : `<button class="btn pri" data-du="compartir">Compartir enlace</button><button class="btn" data-du="cancelar">Cancelar</button>`);
+      R.querySelector('#c4A').dataset.url = enlace; return;
+    }
+    espera('');
+    if (!antes || antes.estado === 'espera') { ultVista = -1; if (v.estado === 'juego') { sonar('inicio'); vibrar([10, 40, 14]); metrica('liga:duelo:empieza');
+      toast(v.turno === v.soy ? `Te tocó empezar contra ${v.rival.apodo}` : `Empieza ${v.rival.apodo}`); } }
+    if (v.estado === 'juego') { q0 = Date.now(); qv = v.quedan ?? 45; pintaT(); reloj(); acc(`<button class="btn" data-du="rendirse">Abandonar</button>`);
+      $d('#c4T').classList.toggle('lg-du-mio', v.turno === v.soy); tensoJ.fijar(v.tablero.filter(Boolean).length / 42 * 1.1); return; }
+    if (v.estado === 'fin') terminar(antes);
+  };
+  const terminar = antes => {
+    const v = V, primera = !cerrado; cerrado = true; clearInterval(tq); $d('#duQ').hidden = true; $d('#c4T').classList.remove('lg-du-mio');
+    if (v.motivo === 'nadie') { espera(`<div class="lg-busca"><b>${v.publica ? 'Nadie apareció esta vez' : 'Tu amigo no alcanzó a entrar'}</b><small>Puedes intentarlo de nuevo o jugar contra la máquina.</small></div>`);
+      $d('#c4M').textContent = 'Sala cerrada'; acc(`<button class="btn pri" data-du="buscar">Buscar rival</button><button class="btn" data-du="menu">Volver</button>`); return; }
+    pintaT(v.linea);
+    const res = v.ganador === 0 ? 'e' : v.ganador === v.soy ? 'g' : 'p', n = v.rival ? v.rival.apodo : 'Tu rival';
+    const txt = { linea: res === 'g' ? '¡Ganaste!' : `Ganó ${n}`, empate: 'Empate, se llenó el tablero',
+      tiempo: res === 'g' ? `A ${n} se le acabó el tiempo. ¡Ganaste!` : 'Se te acabó el tiempo',
+      salio: res === 'g' ? `${n} se desconectó. Ganaste` : 'Se perdió tu conexión y la partida se cerró',
+      rindio: res === 'g' ? `${n} abandonó. Ganaste` : 'Abandonaste la partida' }[v.motivo] || 'Partida terminada';
+    $d('#c4M').textContent = txt;
+    if (primera) {
+      const st = store.get('c4Vivo', { g: 0, p: 0, e: 0, j: 0 }); st.j++; st[res]++; store.set('c4Vivo', st);
+      metrica('liga:duelo:' + res); sumarXP({ g: 60, e: 25, p: 10 }[res], 'c4 en vivo'); tensoJ.calma();
+      const cs = [...$d('#c4T').children];
+      if (v.linea) setTimeout(() => v.linea.forEach((i, k) => setTimeout(() => chispasEn(cs[i], res === 'g' ? ['#34e0b4', '#9cf5dc', '#fff'] : ['#ff4757', '#ffb0b8'], 7), k * 70)), 380);
+      if (res === 'g') { setTimeout(() => flotarEn($d('#c4T'), elogio(), 'grande'), 420); sonar('gana'); } else if (res === 'p') { setTimeout(() => sacudir($d('#c4T'), 7), 380); sonar('pierde'); } else sonar('ok');
+      const m = $d('#c4M'); m.insertAdjacentHTML('afterend', `<div class="lg-du-xp">+${{ g: 60, e: 25, p: 10 }[res]} XP</div>`);
+    }
+    botonesFin();
+    if (primera) { const sondea = async k => { if (!activo() || k > 40 || V.sig) return; try { const w = await ligaApi('estado', { c }); if (!activo()) return; V = w; if (w.sig) return botonesFin(); } catch {} tm = setTimeout(() => sondea(k + 1), 2500); };
+      tm = setTimeout(() => sondea(0), 2500); }
+  };
+  const botonesFin = () => {
+    if (V.sig && V.sig !== sigVisto) { sigVisto = V.sig; sonar('alerta'); vibrar([30, 60, 30]); }
+    acc(V.sig ? `<button class="btn pri" data-du="aceptar">${esc(V.rival ? V.rival.apodo : 'Tu rival')} pide revancha</button><button class="btn" data-du="menu">Salir</button>`
+      : `<button class="btn pri" data-du="revancha">Revancha</button><button class="btn" data-du="buscar">Otro rival</button><button class="btn" data-du="menu">Salir</button>`);
+  };
+  const ciclo = async () => {
+    if (!activo() || !c || (V && V.estado === 'fin')) return;
+    try { const g0 = gen, w = await ligaApi('estado', { c }); if (!mando && g0 === gen) aplicar(w); }
+    catch (e) { if (e.code === 404 || e.code === 403) { toast(e.message); return jC4Menu(); } }
+    if (activo() && V && V.estado !== 'fin') tm = setTimeout(ciclo, V.estado === 'espera' ? 1500 : 1100);
+  };
+  const entrar = async (accion, d = {}) => {
+    clearTimeout(tm); V = null; cerrado = false; ultVista = -1; marco(); espera(`<div class="lg-busca"><span class="lg-rad"></span><b>${accion === 'buscar' ? 'Buscando rival…' : 'Conectando…'}</b></div>`); acc('');
+    try {
+      let k = d.c; if (!k) k = (await ligaApi(accion, d)).codigo;
+      c = k; aplicar(await ligaApi('unirse', { c: k }));
+      if (accion === 'sala') ligaInvitar(c);
+      clearInterval(tq); tq = setInterval(() => activo() ? reloj() : clearInterval(tq), 250);
+      tm = setTimeout(ciclo, 1100);
+    } catch (e) {
+      if (!activo()) return;
+      espera(`<div class="lg-busca"><b>${esc(e.code === 409 ? 'Esa partida ya empezó o terminó.' : e.message)}</b><small>Puedes buscar otro rival o jugar contra la máquina.</small></div>`);
+      acc(`<button class="btn pri" data-du="buscar">Buscar rival</button><button class="btn" data-du="menu">Volver</button>`);
+    }
+  };
+  const jugar = async col => {
+    if (!miTurno()) { if (V && V.estado === 'juego') { sacudir($d('#c4T'), 3); sonar('mal'); } return; }
+    let r = -1; for (let f = 5; f >= 0; f--) if (!V.tablero[f * C + col]) { r = f; break; }
+    if (r < 0) { sacudir($d('#c4T').children[col], 4); sonar('mal'); return; }
+    mando = true; gen++; const prev = V; V = { ...V, tablero: V.tablero.slice(), ultima: r * C + col, turno: 3 - V.soy, movidas: V.movidas + 1 }; V.tablero[r * C + col] = V.soy; pintaT(); reloj();
+    try { const w = await ligaApi('mover', { c, col }); mando = false; aplicar(w); }
+    catch (e) { mando = false; V = prev; ultVista = prev.ultima; if (activo()) { pintaT(); toast(e.message); } }
+  };
+  R.onclick = async e => {
+    const b = e.target.closest('[data-du]'); if (!b || !activo()) return; const k = b.dataset.du;
+    if (k === 'compartir') ligaInvitar(c);
+    else if (k === 'cancelar' || k === 'menu') { if (c && V && V.estado !== 'fin') ligaApi('rendirse', { c }).catch(() => {}); parar(); limpiar = () => {}; jC4Menu(); }
+    else if (k === 'rendirse') { if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = 'Toca otra vez para abandonar'; b.classList.add('lg-du-ojo'); setTimeout(() => { if (b.isConnected) { delete b.dataset.ok; b.textContent = 'Abandonar'; b.classList.remove('lg-du-ojo'); } }, 3000); return; } try { aplicar(await ligaApi('rendirse', { c })); } catch (er) { toast(er.message); } }
+    else if (k === 'invitar') { rev = null; if (c && V && V.estado === 'espera') ligaApi('rendirse', { c }).catch(() => {}); entrar('sala'); }
+    else if (k === 'buscar') { rev = null; entrar('buscar'); }
+    else if (k === 'aceptar') { rev = null; entrar('unirse', { c: V.sig }); }
+    else if (k === 'revancha') { b.disabled = true; try { const { codigo } = await ligaApi('revancha', { c }); rev = V.rival; entrar('unirse', { c: codigo }); } catch (er) { b.disabled = false; toast(er.message); } }
+  };
+  marco();
+  if (modo === 'unir') entrar('unirse', { c: cod }); else entrar(modo === 'invitar' ? 'sala' : 'buscar');
+}
+function ligaInvitar(c) {
+  metrica('liga:duelo:invitar');
+  compartir(`🟢 Te reto a Conecta 4 en vivo en Hoy. Entra y jugamos ya, cada uno desde su teléfono.\n${location.origin}/juegos/?duelo=${c}`);
+}
 // El enlace se lee una sola vez y se quita de la barra de direcciones, para que recargar no lo vuelva a abrir.
 (() => {
-  const q = new URLSearchParams(location.search), c = (q.get('reto') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
-  if (!c) return;
-  q.delete('reto'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-  setTimeout(() => ligaAbrirReto(c), 350);
+  const q = new URLSearchParams(location.search), lee = k => (q.get(k) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+  const c = lee('reto'), du = lee('duelo');
+  if (!c && !du) return;
+  q.delete('reto'); q.delete('duelo'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  if (c) setTimeout(() => ligaAbrirReto(c), 350);
+  else setTimeout(() => hojaJuego('Conecta 4 en vivo', 'c4', () => ligaDuelo('unir', du)), 350);
 })();
 
 /* Estilos de la liga */
@@ -437,4 +575,21 @@ async function ligaAbrirReto(c) {
 .lg-reglas{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}.lg-reglas b{display:block;color:var(--text,inherit);font-size:13px;margin-bottom:3px}.lg-reglas p{margin:0;font-size:12.5px!important;line-height:1.45}
 .lg-port-rk+.lg-port-rk{margin-top:6px}
 .lg-premio{text-align:center}.lg-premio-ic{font-size:64px;line-height:1;animation:jfIc .7s cubic-bezier(.34,1.56,.64,1) backwards}
+.lg-c4m{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,#34e0b4 7%,transparent);display:grid;gap:8px;text-align:center}
+.lg-c4m-t{font-weight:700;font-size:14px}.lg-c4m-b{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.lg-c4m small{color:var(--muted);font-size:12px}
+.lg-du-j{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,400px);font-size:14px;margin-bottom:6px}
+.lg-du-j>span{display:flex;align-items:center;gap:6px;min-width:0}.lg-du-j b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}.lg-du-j small{color:var(--muted);font-size:11px;font-weight:400}
+.lg-du-j i{flex:none;width:14px;height:14px;border-radius:50%}.lg-du-j i.p1{background:#34e0b4}.lg-du-j i.p2{background:#ff4757}
+.lg-du-j .vs{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.lg-du-q{width:min(100%,400px);height:5px;border-radius:4px;background:var(--line);overflow:hidden;margin:2px 0 8px}.lg-du-q[hidden]{display:none}
+.lg-du-q i{display:block;height:100%;width:100%;background:#34e0b4;transition:width .25s linear}.lg-du-q.poco i{background:#ff4757}
+.lg-du .c4-t:not(.lg-du-mio){cursor:default}.lg-du .c4-t[hidden]{display:none}
+.lg-du-e{width:min(100%,400px);min-height:220px;display:grid;place-items:center}.lg-du-e[hidden]{display:none}
+.lg-busca{display:grid;gap:8px;justify-items:center;text-align:center}.lg-busca b{font-size:16px}.lg-busca small{color:var(--muted);font-size:12.5px;max-width:280px;line-height:1.4}
+.lg-busca code{font-size:20px;letter-spacing:.2em;padding:4px 12px;border:1px dashed var(--line);border-radius:10px}
+.lg-rad{width:54px;height:54px;border-radius:50%;background:#34e0b4;opacity:.85;animation:lgRad 1.4s ease-out infinite}
+@keyframes lgRad{0%{box-shadow:0 0 0 0 rgba(52,224,180,.55);transform:scale(.85)}70%{box-shadow:0 0 0 22px rgba(52,224,180,0);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(52,224,180,0);transform:scale(.85)}}
+.lg-du-xp{font-weight:800;color:#34e0b4;font-size:13px;margin:-2px 0 6px}
+.lg-du .c4-acc{flex-wrap:wrap;justify-content:center}.lg-du-ojo{border-color:#ff4757!important;color:#ff4757!important}
+@media (prefers-reduced-motion:reduce){.lg-rad{animation:none}}
 `; document.head.appendChild(st); })();
