@@ -1,0 +1,273 @@
+
+/* =========================================================
+   LIGA (v42): apodo, reto por enlace, rival del reto y ranking del día.
+   Habla con /liga.php. Sin registro: solo un apodo y, si la persona quiere, su ciudad.
+   ========================================================= */
+const LIGA_URL = '/liga.php';
+const JNOM = { bloques: 'Bloques', sudoku: 'Sudoku', acueducto: 'Acueducto', fruteria: 'Frutería', palabra: 'Palabra' };
+const JEMO = { bloques: '🧱', sudoku: '🧩', acueducto: '💧', fruteria: '🍓', palabra: '🔤' };
+let JOP = null;   // opciones del próximo juego que se abre (un reto que llegó por enlace)
+const tomarOp = () => { const o = JOP; JOP = null; return o; };
+const semAzar = () => 1 + Math.floor(Math.random() * 2e9);
+const ligaYo = () => store.get('ligaYo', null);
+
+async function ligaApi(a, d = {}) {
+  const y = ligaYo(), cuerpo = { a, ...d }; if (y) { cuerpo.id = y.id; cuerpo.token = y.token; }
+  let r, j = {};
+  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); }
+  catch { const e = new Error('Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
+  try { j = await r.json(); } catch {}
+  if (!r.ok || j.error) {
+    if (r.status === 401 && y) store.set('ligaYo', null);   // el apodo de este teléfono ya no existe en el servidor
+    const e = new Error(j.error || 'El servidor no respondió. Inténtalo de nuevo.'); e.code = r.status; throw e;
+  }
+  return j;
+}
+
+/* ---------- Partida en línea: ficha de inicio, curva para el rival y envío del resultado ---------- */
+// Lo que está en camino vive fuera del objeto de la partida, porque ese objeto se guarda en el teléfono.
+const LG_PIDE = new WeakSet(), LG_ENVIA = new WeakMap();
+function ligaFicha(lg) {
+  if (!lg || lg.tk || LG_PIDE.has(lg) || lg.x) return;
+  LG_PIDE.add(lg);
+  ligaApi('inicio', { juego: lg.j, semilla: lg.s }).then(r => { lg.tk = r.tk; }).catch(() => {}).finally(() => LG_PIDE.delete(lg));
+}
+// Una partida nueva. modo: 'dia' (cuenta para el ranking de hoy), 'libre' o 'reto'.
+function ligaNueva(j, modo, s, n, op) {
+  const lg = { j, m: modo, s, n: n || '', t0: Date.now(), c: [], v: -1 };
+  if (op && op.reto) { lg.r = op.reto; lg.rv = op.rival; if (modo !== 'dia') lg.m = 'reto'; }
+  ligaFicha(lg); return lg;
+}
+// Partida guardada que se retoma: si no traía datos de la liga (de antes de la v42), no cuenta.
+function ligaSigue(S, j, modo, s, n, op) {
+  if (!S.lg) { S.lg = ligaNueva(j, modo, s, n, null); if ((S.t || 0) > 0 || S.mov || S.pz) S.lg.x = 1; }
+  if (op && op.reto && !S.ok && !S.lg.r) { S.lg.r = op.reto; S.lg.rv = op.rival; }
+  ligaFicha(S.lg); return S.lg;
+}
+const ligaReloj = lg => lg.reloj ? lg.reloj() : (Date.now() - lg.t0) / 1000;
+// Guarda cómo avanza la partida (para que otra persona pueda correr contra ella) y mueve la barra del rival.
+function ligaMarca(lg, v) {
+  if (!lg || v === lg.v) return;
+  lg.v = v; lg.c.push([Math.round(ligaReloj(lg) * 10) / 10, v]);
+  if (lg.c.length > 360) lg.c = lg.c.filter((_, i) => i % 2 === 0 || i === lg.c.length - 1);
+  if (lg.pintaRival) lg.pintaRival();
+}
+
+/* ---------- Barra del rival: cómo iba la otra persona en el mismo punto de la partida ---------- */
+const PROG = {
+  bloques: (v, tot) => `${nf(v, 0)} pts`,
+  sudoku: (v, tot) => `${v} de ${tot} casillas`,
+  acueducto: (v, tot) => `${v} de ${tot} casas`,
+  fruteria: (v, tot) => `${v} de ${tot} jugos`,
+};
+function valorEn(curva, t) { let v = 0; for (const [ti, vi] of curva || []) { if (ti > t) break; v = vi; } return v; }
+function ligaRival(lg, cont, total) {
+  if (!lg || !lg.rv || !cont) return;
+  const rv = lg.rv, cv = Array.isArray(rv.curva) ? rv.curva : [], fin = cv.length ? cv[cv.length - 1][0] : 0;
+  const caja = document.createElement('div'); caja.className = 'lg-rv';
+  const cab = cont.querySelector('.j-cab'); if (cab) cab.after(caja); else cont.prepend(caja);
+  if (lg.j === 'palabra') {
+    const i = rv.info || {};
+    caja.innerHTML = `<div class="lg-rv-t"><span>⚔️ Reto de <b>${esc(rv.apodo)}</b></span><span>${i.ok ? `la adivinó en ${plural(i.intentos, 'intento')}` : 'no la adivinó'}${i.t ? ' · ' + fmtT(i.t) : ''}</span></div>`;
+    return;
+  }
+  caja.innerHTML = `<div class="lg-rv-t"><span>⚔️ Reto de <b>${esc(rv.apodo)}</b></span><span class="lg-rv-m">${ligaMeta(lg.j, rv)}</span></div>
+    <div class="lg-rv-l"><span>${esc(rv.apodo)}</span><div class="lg-rv-b el"><i></i></div><em data-el></em></div>
+    <div class="lg-rv-l"><span>Tú</span><div class="lg-rv-b tu"><i></i></div><em data-tu></em></div>`;
+  const bE = caja.querySelector('.el i'), bT = caja.querySelector('.tu i'), tE = caja.querySelector('[data-el]'), tT = caja.querySelector('[data-tu]');
+  const pinta = () => {
+    if (!caja.isConnected) { clearInterval(iv); lg.pintaRival = null; return; }
+    const t = ligaReloj(lg), ve = valorEn(cv, t), vt = Math.max(0, lg.v);
+    const tot = lg.j === 'bloques' ? Math.max(rv.valor || 0, vt, 1) : total;
+    bE.style.width = Math.min(100, ve / tot * 100) + '%'; bT.style.width = Math.min(100, vt / tot * 100) + '%';
+    tE.textContent = lg.j === 'bloques' ? (t >= fin && fin ? `${nf(rv.valor, 0)} final` : PROG.bloques(ve)) : t >= fin && fin ? `¡listo en ${fmtT(Math.round(fin))}!` : PROG[lg.j](ve, tot);
+    tT.textContent = PROG[lg.j](vt, tot);
+    caja.classList.toggle('gana', vt > ve); caja.classList.toggle('pierde', vt < ve);
+  };
+  const iv = setInterval(pinta, 700); lg.pintaRival = pinta; pinta();
+}
+// La marca que hay que superar, en palabras.
+function ligaMeta(j, f) {
+  const i = f.info || {};
+  if (j === 'bloques') return `a superar: ${nf(i.pts ?? f.valor, 0)} pts`;
+  return `a superar: ${fmtT(i.t || 0)}${ligaCastigo(j, i)}`;
+}
+function ligaCastigo(j, i) {
+  const p = [];
+  if (j === 'sudoku' && (i.err || i.pistas)) p.push(plural((i.err || 0) + (i.pistas || 0), 'fallo'));
+  if (j === 'acueducto' && i.pistas) p.push(plural(i.pistas, 'pista'));
+  if (j === 'fruteria') { if (i.desh) p.push(plural(i.desh, 'deshecha')); if (i.can) p.push('canasta'); }
+  return p.length ? ' · ' + p.join(' · ') : '';
+}
+function ligaRes(j, i, v) {
+  i = i || {};
+  if (j === 'bloques') return `${nf(i.pts ?? v, 0)} pts`;
+  if (j === 'palabra') return `${i.ok ? i.intentos + '/6' : 'X/6'}${i.t ? ' · ' + fmtT(i.t) : ''}`;
+  return fmtT(i.t || 0) + ligaCastigo(j, i);
+}
+
+/* ---------- Apodo (y ciudad opcional) ---------- */
+async function ligaCiudades() {
+  const c = store.get('ligaCiudades', null); if (c && c.length) return c;
+  try { const r = await ligaApi('ciudades'); store.set('ligaCiudades', r.ciudades); return r.ciudades; } catch { return ['Otra ciudad']; }
+}
+function ligaApodo(motivo) {
+  return new Promise(listo => {
+    const y = ligaYo(), ov = document.createElement('div'); ov.className = 'lg-modal';
+    ov.innerHTML = `<form class="lg-modal-c" novalidate><div class="lg-modal-ic">🎮</div><h3>${y ? 'Tu apodo' : 'Elige tu apodo'}</h3><p class="faint">${motivo || 'Así te verán en los retos y en el ranking.'}</p>
+      <label>Apodo<input name="ap" maxlength="16" autocomplete="nickname" autocapitalize="words" placeholder="Ej: La Profe de Caucasia" value="${esc(y ? y.apodo : '')}" required></label>
+      <label>Ciudad <span class="faint">(opcional, para el ranking de tu ciudad)</span><select name="ci"><option value="">Prefiero no decir</option></select></label>
+      <p class="lg-err" hidden></p><p class="lg-priv">Solo guardamos el apodo y la ciudad que elijas. Nada de correos, teléfonos ni contraseñas.</p>
+      <div class="acc2"><button class="btn pri" type="submit">${y ? 'Guardar' : 'Listo, a jugar'}</button><button class="btn" type="button" data-no>Ahora no</button></div></form>`;
+    document.body.appendChild(ov);
+    const fm = ov.querySelector('form'), sel = fm.querySelector('[name=ci]'), err = ov.querySelector('.lg-err'), inp = fm.querySelector('[name=ap]');
+    ligaCiudades().then(cs => { sel.innerHTML += cs.map(c => `<option${y && y.ciudad === c ? ' selected' : ''}>${esc(c)}</option>`).join(''); });
+    setTimeout(() => inp.focus(), 60);
+    const cerrar = v => { ov.remove(); listo(v); };
+    ov.querySelector('[data-no]').onclick = () => cerrar(null);
+    ov.addEventListener('click', e => { if (e.target === ov) cerrar(null); });
+    fm.onsubmit = async e => {
+      e.preventDefault(); err.hidden = true;
+      const ap = inp.value.trim().replace(/\s+/g, ' ');
+      if (ap.length < 3) { err.textContent = 'El apodo debe tener al menos 3 letras.'; err.hidden = false; return; }
+      const b = fm.querySelector('[type=submit]'); b.disabled = true; b.textContent = 'Guardando…';
+      try {
+        const r = await ligaApi('apodo', { apodo: ap, ciudad: sel.value });
+        store.set('ligaYo', { id: r.id, token: r.token || (y && y.token), apodo: r.apodo, ciudad: r.ciudad });
+        metrica('liga:apodo'); toast(`¡Hola, ${r.apodo}!`); cerrar(ligaYo());
+      } catch (x) { err.textContent = x.message; err.hidden = false; b.disabled = false; b.textContent = y ? 'Guardar' : 'Listo, a jugar'; }
+    };
+  });
+}
+const conApodo = async motivo => ligaYo() || await ligaApodo(motivo);
+
+/* ---------- Enviar el resultado (una sola vez por partida) ---------- */
+function ligaEnviar(lg, info, modo) {
+  modo = modo || lg.m;
+  lg.env = lg.env || {};
+  if (lg.env[modo]) return Promise.resolve(lg.env[modo]);
+  const enCamino = LG_ENVIA.get(lg) || {}; LG_ENVIA.set(lg, enCamino);
+  if (enCamino[modo]) return enCamino[modo];
+  if (!lg.tk) return Promise.reject(new Error('Esta partida empezó sin conexión, así que no entra a la liga.'));
+  const d = { juego: lg.j, modo, semilla: lg.s, nivel: lg.n, tk: lg.tk, info, curva: lg.c };
+  if (modo === 'reto') d.reto = lg.r;
+  return enCamino[modo] = ligaApi('resultado', d).then(r => { lg.env[modo] = r; delete enCamino[modo]; return r; }, e => { delete enCamino[modo]; throw e; });
+}
+async function ligaRetar(lg, info) {
+  const y = await conApodo('Elige un apodo para que tu amigo sepa a quién le está ganando.'); if (!y) return;
+  try {
+    const r = lg.env && (lg.env.dia || lg.env.reto || lg.env.libre) || await ligaEnviar(lg, info, lg.m);
+    const { codigo } = await ligaApi('retar', { partida: r.partida });
+    const nom = JNOM[lg.j] + (lg.n && lg.j !== 'bloques' ? ` (${{ facil: 'fácil', medio: 'medio', dificil: 'difícil' }[lg.n] || lg.n})` : '');
+    const marca = lg.j === 'bloques' ? `hice ${nf(info.pts, 0)} puntos` : lg.j === 'palabra' ? (info.ok ? `la adiviné en ${plural(info.intentos, 'intento')}` : 'no la adiviné, a ver tú') : `lo resolví en ${fmtT(info.t)}`;
+    metrica('liga:retar:' + lg.j);
+    compartir(`${JEMO[lg.j]} Te reto en ${nom} de Hoy.: ${marca}. Mismo tablero para los dos. ¿Me ganas?\n${location.origin}/juegos/?reto=${codigo}`);
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- La caja de la liga en el resumen de fin de partida ---------- */
+function ligaFin(card, o) {
+  const { lg, info } = o || {}; if (!card || !lg) return;
+  let box = card.querySelector('.lg-fin'); if (!box) { box = document.createElement('div'); box.className = 'lg-fin'; const a = card.querySelector('.acc2'); if (a) a.before(box); else card.appendChild(box); }
+  if (lg.x) { if (lg.m === 'dia') box.innerHTML = '<p class="faint">Esta partida empezó antes de que existiera la liga. La próxima ya cuenta para el ranking.</p>'; else box.remove(); return; }
+  const retar = `<button class="btn lg-retar" data-retar>⚔️ Retar a un amigo</button>`;
+  const conectar = () => { const b = box.querySelector('[data-retar]'); if (b) b.onclick = () => ligaRetar(lg, info); };
+  const yo = ligaYo();
+  // Partida libre: no se publica nada hasta que la persona decide retar a alguien.
+  if (lg.m === 'libre') { if (!lg.tk) { box.remove(); return; } box.innerHTML = `<p class="lg-cta">Reta a alguien con este mismo tablero y mira quién gana.</p>${retar}`; conectar(); return; }
+  const rv = lg.r && lg.rv ? lg.rv : null;
+  if (!yo) {
+    box.innerHTML = `<p class="lg-cta">${rv ? `Guarda tu resultado en el reto de <b>${esc(rv.apodo)}</b>.` : '¿Cómo te fue frente a Colombia? Entra al ranking de hoy con un apodo.'}</p><button class="btn pri" data-ap>${rv ? 'Guardar mi resultado' : 'Entrar al ranking'}</button>`;
+    box.querySelector('[data-ap]').onclick = async () => { if (await ligaApodo()) ligaFin(card, o); };
+    return;
+  }
+  box.innerHTML = '<p class="faint lg-carga">Registrando tu resultado…</p>';
+  const pend = [];
+  if (lg.m === 'dia') pend.push(ligaEnviar(lg, info, 'dia'));
+  if (lg.r) pend.push(ligaEnviar(lg, info, 'reto').then(() => ligaApi('reto', { c: lg.r })));
+  Promise.all(pend).then(rs => {
+    if (!box.isConnected) return;
+    let h = '';
+    if (lg.m === 'dia') { const r = rs[0];
+      h += `<div class="lg-pos"><span>🏆</span><div><b>Puesto ${r.pos} de ${r.total}</b> hoy en Colombia${r.posC ? `<br><small>${r.posC} de ${r.totalC} en ${esc(yo.ciudad)}</small>` : ''}${lg.j === 'bloques' && !r.nuevo && !r.mejoro ? '<br><small>En el ranking queda tu mejor partida de hoy.</small>' : ''}</div></div>`; }
+    if (lg.r) h += ligaTablaReto(rs[rs.length - 1], yo);
+    box.innerHTML = h + retar; conectar();
+    if (lg.r) { const t = box.querySelector('.lg-tab .yo'); if (t) brinco(t, 1.06, 320); }
+  }).catch(e => { if (box.isConnected) { box.innerHTML = `<p class="faint">No entró a la liga: ${esc(e.message)}</p>`; if (lg.tk) { box.innerHTML += retar; conectar(); } } });
+}
+function ligaTablaReto(R, yo) {
+  const t = R.tabla || [], i = t.findIndex(f => f.jid === yo.id), a = R.autor;
+  let titular = '';
+  if (a.jid === yo.id) titular = t.length > 1 ? `${plural(t.length - 1, 'persona')} aceptaron tu reto` : 'Nadie ha aceptado tu reto todavía';
+  else if (i >= 0) { const mio = t[i], gane = R.menor ? mio.valor < a.valor : mio.valor > a.valor, igual = mio.valor === a.valor;
+    titular = igual ? `Empataste con ${esc(a.apodo)}` : gane ? `¡Le ganaste a ${esc(a.apodo)}!` : `${esc(a.apodo)} te ganó esta vez`; }
+  const filas = t.slice(0, 6).map((f, k) => `<li class="${f.jid === yo.id ? 'yo' : ''}"><span>${k + 1}</span><b>${esc(f.apodo)}</b><em>${ligaRes(R.juego, f.info, f.valor)}</em></li>`).join('');
+  const extra = i >= 6 ? `<li class="yo"><span>${i + 1}</span><b>${esc(t[i].apodo)}</b><em>${ligaRes(R.juego, t[i].info, t[i].valor)}</em></li>` : '';
+  return `<div class="lg-reto"><b>${titular}</b><ol class="lg-tab">${filas}${extra}</ol></div>`;
+}
+
+/* ---------- En la portada de juegos: tu apodo y cómo retar ---------- */
+function ligaPortada() {
+  const y = ligaYo();
+  return `<div class="cardx lg-port"><div class="lg-port-t"><span>⚔️</span><div><b>${y ? esc(y.apodo) : 'Juega contra tus amigos'}</b><small>${y ? (y.ciudad ? esc(y.ciudad) + ' · ' : '') + 'al terminar una partida, toca «Retar a un amigo»' : 'Elige un apodo, entra al ranking de hoy y reta a quien quieras por WhatsApp'}</small></div>
+    <button class="btn${y ? '' : ' pri'}" data-lg-ap>${y ? 'Cambiar' : 'Elegir apodo'}</button></div></div>`;
+}
+
+/* ---------- Abrir un reto que llegó por enlace (/juegos/?reto=CODIGO) ---------- */
+async function ligaAbrirReto(c) {
+  toast('Cargando el reto…');
+  let R; try { R = await ligaApi('reto', { c }); } catch (e) { toast(e.message); return; }
+  metrica('liga:abrir_reto:' + R.juego);
+  const f = ymd(hoy0()), semD = { sudoku: semillaJ() * 7 + 3, acueducto: semillaJ() * 13 + 5, fruteria: semillaJ() * 7 + 3, palabra: semillaJ() * 13 + 1 }[R.juego];
+  const hist = { sudoku: 'sudHist', acueducto: 'acuHist', fruteria: 'frHist', palabra: 'palHist' }[R.juego];
+  const op = { modo: 'reto', reto: R.codigo, semilla: R.semilla, nivel: R.nivel || 'medio', rival: R.autor };
+  // Si el reto es el tablero de hoy y todavía no lo has jugado, se juega como tu partida del día (cuenta para los dos).
+  const delDia = semD && R.semilla === semD && R.nivel === (R.juego === 'palabra' ? '' : 'medio');
+  const yaDia = delDia && store.get(hist, {})[f];
+  if (R.juego === 'palabra' && yaDia) { toast('Ese reto es la Palabra de hoy y ya la jugaste'); hojaJuego(`Palabra del día #${nJuego()}`, 'palabra', () => jPalabra(true)); return; }
+  const titulo = `Reto de ${R.autor.apodo}`;
+  JOP = op;
+  if (R.juego === 'bloques') hojaJuego(titulo, 'bloques', jBloques);
+  else if (R.juego === 'sudoku') hojaJuego(delDia && !yaDia ? `Sudoku del día #${nJuego()}` : titulo, 'sudoku', () => jSudoku(delDia && !yaDia, op.nivel));
+  else if (R.juego === 'acueducto') hojaJuego(delDia && !yaDia ? `Acueducto del día #${nJuego()}` : titulo, 'acueducto', () => jAcueducto(delDia && !yaDia, op.nivel));
+  else if (R.juego === 'fruteria') hojaJuego(delDia && !yaDia ? `Frutería del día #${nJuego()}` : titulo, 'fruteria', () => jFruteria(delDia && !yaDia, op.nivel));
+  else if (R.juego === 'palabra') hojaJuego(delDia ? `Palabra del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
+}
+// El enlace se lee una sola vez y se quita de la barra de direcciones, para que recargar no lo vuelva a abrir.
+(() => {
+  const q = new URLSearchParams(location.search), c = (q.get('reto') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+  if (!c) return;
+  q.delete('reto'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  setTimeout(() => ligaAbrirReto(c), 350);
+})();
+
+/* Estilos de la liga */
+(() => { if (document.getElementById('lgCss')) return; const st = document.createElement('style'); st.id = 'lgCss'; st.textContent = `
+.j-fin{overflow-y:auto;place-items:safe center}
+.lg-fin{margin:14px 0 2px;padding:12px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--accent) 6%,transparent);text-align:left;display:grid;gap:10px}
+.lg-fin p{margin:0;font-size:13.5px;line-height:1.4}.lg-fin .btn{justify-self:stretch}
+.lg-cta{color:var(--muted)}.lg-cta b{color:var(--text,inherit)}
+.lg-pos{display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.35}.lg-pos>span{font-size:26px}.lg-pos small{color:var(--muted)}
+.lg-reto>b{display:block;font-size:15px;margin-bottom:6px}
+.lg-tab{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.lg-tab li{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;font-size:13.5px}
+.lg-tab li span{font-family:var(--mono);color:var(--muted);font-size:12px}.lg-tab li em{font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.lg-tab li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.lg-tab li.yo{background:color-mix(in srgb,var(--accent) 16%,transparent)}.lg-tab li.yo em{color:inherit}
+.lg-rv{margin:2px 0 10px;padding:9px 11px;border:1px solid var(--line);border-radius:14px;background:var(--card);display:grid;gap:5px;font-size:12.5px}
+.lg-rv-t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.lg-rv-t span:last-child{color:var(--muted)}
+.lg-rv-l{display:grid;grid-template-columns:minmax(40px,84px) 1fr minmax(70px,auto);gap:8px;align-items:center}
+.lg-rv-l>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}.lg-rv-l em{font-style:normal;font-family:var(--mono);font-size:11.5px;text-align:right}
+.lg-rv-b{height:7px;border-radius:9px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
+.lg-rv-b i{display:block;height:100%;width:0;border-radius:9px;transition:width .5s ease}.lg-rv-b.el i{background:#ff7ac6}.lg-rv-b.tu i{background:var(--accent)}
+.lg-rv.gana{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.lg-rv.pierde{border-color:color-mix(in srgb,#ff7ac6 55%,var(--line))}
+.lg-port{padding:12px 14px}.lg-port-t{display:flex;gap:10px;align-items:center}.lg-port-t>span{font-size:24px}.lg-port-t>div{flex:1;min-width:0;display:grid;gap:2px}
+.lg-port-t small{color:var(--muted);font-size:12.5px;line-height:1.35}.lg-port-t .btn{flex:none}
+.lg-modal{position:fixed;inset:0;z-index:400;display:grid;place-items:safe center;overflow-y:auto;padding:16px;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:rotaIn .25s ease}
+.lg-modal-c{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px 20px;display:grid;gap:12px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.lg-modal-c h3{margin:0;font-size:22px}.lg-modal-c p{margin:0;font-size:14px}.lg-modal-ic{font-size:34px}
+.lg-modal-c label{display:grid;gap:6px;font-size:13px;font-weight:600}
+.lg-modal-c input,.lg-modal-c select{font:inherit;font-size:16px;font-weight:400;padding:11px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit;width:100%;box-sizing:border-box}
+.lg-err{color:#ff4d6d}.lg-priv{color:var(--faint,var(--muted));font-size:12px!important}
+.lg-modal-c .acc2{display:flex;gap:8px;flex-wrap:wrap}.lg-modal-c .acc2 .btn{flex:1}
+`; document.head.appendChild(st); })();

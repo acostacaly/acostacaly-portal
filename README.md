@@ -5,6 +5,7 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 ## Estructura
 - Raíz: archivos que se publican en `public_html` (HTML, JS, PHP, íconos, `.htaccess`).
 - `src/`: código fuente. `python3 src/build.py` genera `app.js` en la raíz. La carpeta está bloqueada para el público con `.htaccess`.
+- `juegos.js` es `src/juegos_src.js` seguido de `src/liga_src.js` (la liga en línea). Si solo cambian los juegos, basta con unir esos dos archivos; no hace falta correr `build.py`, que también rehace `app.js`.
 - `cache/` lo crean los PHP en el servidor; no va al repositorio.
 
 ## Publicar
@@ -45,6 +46,12 @@ Arriba de todo pone lo relacionado con Colombia. Las 366 fechas están en `sitem
 - Los datos (noticias, TRM, clima, partidos, social) los guarda la app en `localStorage` cada vez que llegan; sin señal se muestran esos y arriba sale el aviso "Sin conexión" con la hora de lo guardado. Al volver la señal se actualiza todo solo.
 - Sin señal, una foto que no carga no se marca como mala.
 - `__reparar` (en `index.html`) solo borra la copia guardada si el servidor responde (`probe.php`); sin señal muestra "Sin conexión" y no borra nada.
+
+## Liga de los juegos (en línea)
+`liga.php` guarda los apodos, los retos por enlace (`/juegos/?reto=CÓDIGO`), el ranking del día, las partidas grabadas para correr contra ellas, el torneo semanal y los duelos en vivo de Conecta 4. Usa SQLite en `../hoy-datos/liga.sqlite`, fuera de `public_html`, así que la base nunca se puede descargar y no hay contraseñas en el repositorio (el secreto para firmar las partidas se crea solo en `../hoy-datos/secreto.txt`). Si esa carpeta no se puede crear, usa `cache/liga/`, que `.htaccess` ya bloquea.
+- Solo se guarda un apodo y, si la persona quiere, su ciudad. Los apodos groseros se rechazan.
+- El puntaje lo calcula el servidor a partir de la partida, con una ficha firmada de inicio para comprobar que el tiempo cuadra, y hay límites por persona y por IP.
+- El cliente está en `src/liga_src.js`. Cada partida lleva `lg` (modo, semilla, nivel, ficha y curva) dentro de su estado guardado.
 
 ## Netflix (sección Social)
 `social.php` arma desde TMDB (región Colombia, disponible en Netflix) varias listas: lo más visto, estrenos de los últimos 4 meses, en español, para reír, suspenso, acción, en familia, terror, documentales y joyas (mejor calificadas). Todo va en un solo `pool` (`nf` en la respuesta) y se renueva cada 6 horas en `cache/netflix3.json`; si TMDB falla, queda la copia anterior. `netflix` sigue saliendo como lista simple de lo más visto para versiones viejas de la app.

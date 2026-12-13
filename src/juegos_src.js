@@ -434,7 +434,7 @@ const FIN_TONO = { bloques: '#ffb020', sudoku: '#a07cff', palabra: '#ffb020', ac
 const FIN_ICONO = { bloques: '🧱', sudoku: '🧩', palabra: '🔤', acueducto: '💧', fruteria: '🍓', c4: '🔴' };
 /* Resumen de fin de partida (v41): veredicto claro, cuánto faltó para el récord, la escalera de medallas,
    el avance de nivel y un reto concreto para la siguiente. Todo entra animado y en orden. */
-function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio }) {
+function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio, online }) {
   tensoJ.calma();
   const ov = document.createElement('div'); ov.className = 'j-fin';
   const m = medalla && MEDALLA[medalla], tono = FIN_TONO[id] || '#4cc3ff';
@@ -474,6 +474,7 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, v
     <div class="acc2">${acciones.map((a, i) => `<button class="btn${i === 0 ? ' pri' : ''}" data-ac="${i}">${a[0]}</button>`).join('')}</div></div>`;
   J.appendChild(ov);
   ov.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => acciones[+b.dataset.ac][1](ov));
+  if (online && online.lg) ligaFin(ov.querySelector('.jf'), online);   // puesto en el ranking, reto por enlace
   pulsar(ov);
   // Barras: arrancan después de que entra la tarjeta.
   setTimeout(() => ov.querySelectorAll('.jf-bar i[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; }), QUIETO ? 0 : 900);
@@ -508,6 +509,7 @@ function pintarJuegos() {
     <div class="j-perfil"><div class="j-niv"><span>Nivel</span><b>${lv.n}</b></div>
       <div class="j-xp"><div class="j-xp-t"><span>${nf(lv.xp - lv.desde, 0)} / ${nf(lv.hasta - lv.desde, 0)} XP</span><span>🏆 ${store.get('trofeos', 0)} · 🔥 ${rachaVig}</span></div><div class="j-xp-b"><i style="width:${Math.min(100, (lv.xp - lv.desde) / (lv.hasta - lv.desde) * 100)}%"></i></div></div>
       <button class="j-ic" data-son aria-label="Sonido">${conSonido() ? '🔊' : '🔈'}</button></div>
+    ${ligaPortada()}
     <div class="cardx j-retos"><div class="lbl"><span>Retos de hoy</span><span class="faint">${R.hechos.length} de 3 · +50 XP c/u</span></div>
       ${R.ids.map(id => { const r = RETOS.find(x => x.id === id), ok = R.hechos.includes(id); return `<button class="j-reto${ok ? ' ok' : ''}" data-a="${r.j}"><span class="chk">${ok ? '✓' : ''}</span><span>${r.t}</span>${ok ? '' : '<i>›</i>'}</button>`; }).join('')}
       <div class="j-retos-pie">${R.hechos.length === 3 ? '¡Día completo! Ganaste el trofeo de hoy.' : 'Completa los tres y gana el trofeo del día (+100 XP).'}</div></div>
@@ -526,6 +528,7 @@ function pintarJuegos() {
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
   el.onclick = e => {
+    if (e.target.closest('[data-lg-ap]')) { ligaApodo().then(y => { if (y) pintarJuegos(); }); return; }
     const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
@@ -566,19 +569,24 @@ const BQ_COL = 7;
 const BQ_HEX = ['#34e0b4', '#4cc3ff', '#ff4757', '#ffb020', '#a07cff', '#ff7ac6', '#7bd34f'];
 function jBloques() {
   limpiar(); limpiar = () => {};
-  const N = 8; let S = store.get('bqJuego', null);
-  const nuevaPieza = () => { const pesos = BQ_FORMAS.map((f, i) => i === 10 ? .5 : f.length >= 5 ? .8 : 1); let r = Math.random() * pesos.reduce((a, b) => a + b), i = 0; while ((r -= pesos[i]) > 0) i++; return { f: BQ_FORMAS[i], c: 1 + Math.floor(Math.random() * BQ_COL) }; };
-  const nuevo = () => ({ g: Array(N * N).fill(0), p: [nuevaPieza(), nuevaPieza(), nuevaPieza()], pts: 0, combo: 0 });
-  if (!S) S = nuevo();
+  const N = 8, op = tomarOp(); let enReto = !!(op && op.reto), S = enReto ? null : store.get('bqJuego', null);
+  // Las piezas salen de una semilla: con la misma semilla, dos personas reciben las mismas piezas en el mismo orden (para los retos).
+  const azar = T => T.sem ? mulberry32(T.sem * 977 + (T.nr = (T.nr || 0) + 1))() : Math.random();
+  const nuevaPieza = T => { const pesos = BQ_FORMAS.map((f, i) => i === 10 ? .5 : f.length >= 5 ? .8 : 1); let r = azar(T) * pesos.reduce((a, b) => a + b), i = 0; while ((r -= pesos[i]) > 0) i++; return { f: BQ_FORMAS[i], c: 1 + Math.floor(azar(T) * BQ_COL) }; };
+  const nuevo = (o = enReto ? op : null) => { const sem = o ? o.semilla : semAzar(), T = { g: Array(N * N).fill(0), p: [], pts: 0, combo: 0, sem, nr: 0 };
+    T.p = [nuevaPieza(T), nuevaPieza(T), nuevaPieza(T)]; T.lg = ligaNueva('bloques', 'dia', sem, '', o); return T; };
+  if (!S) S = nuevo(); else ligaSigue(S, 'bloques', 'dia', S.sem || 0, '', null);
+  const reloj = () => { S.lg.reloj = () => S.pz || 0; };   // el rival se compara pieza a pieza
+  reloj();
   const cabe = (f, r, c) => f.every(([y, x]) => r + y >= 0 && r + y < N && c + x >= 0 && c + x < N && !S.g[(r + y) * N + c + x]);
   const algunLugar = f => { for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (cabe(f, r, c)) return true; return false; };
-  const guardar = () => store.set('bqJuego', S);
+  const guardar = () => { if (!enReto) store.set('bqJuego', S); };
   guardar();
   J.innerHTML = `<div class="bq">${cabecera('bloques')}<div class="bq-hud"><div><small>Puntos</small><b id="bqP">0</b></div><div class="bq-combo" id="bqC"></div><div><small>Récord</small><b id="bqR">0</b></div></div>
     <div class="bq-meta" id="bqM"></div>
     <div class="bq-tab" id="bqT">${Array(N * N).fill(0).map((_, i) => `<i data-i="${i}"></i>`).join('')}</div>
     <div class="bq-bandeja" id="bqB"></div><button class="link-b bq-nuevo" id="bqNuevo">Empezar de nuevo</button></div>`;
-  conectarCabecera('bloques');
+  conectarCabecera('bloques'); ligaRival(S.lg, J.querySelector('.bq'));
   const tab = $('#bqT'), celdas = [...tab.children], band = $('#bqB');
   const meta = () => { const p = S.pts, m = p >= 3000 ? null : p >= 1500 ? [3000, 'oro'] : p >= 500 ? [1500, 'plata'] : [500, 'bronce'];
     $('#bqM').innerHTML = m ? `<span>Próxima medalla: <b style="color:${MEDALLA[m[1]][1]}">${MEDALLA[m[1]][0]}</b> a ${nf(m[0], 0)}</span><i style="width:${Math.min(100, p / m[0] * 100)}%"></i>` : '<span><b style="color:#ffc94d">¡Medalla de Oro asegurada!</b></span><i style="width:100%"></i>'; };
@@ -586,6 +594,7 @@ function jBloques() {
   const pinta = () => {
     celdas.forEach((el, i) => { el.className = S.g[i] ? 'c' + S.g[i] : ''; });
     tensoJ.fijar((S.g.filter(Boolean).length / (N * N) - .35) / .4);
+    ligaMarca(S.lg, S.pts);
     $('#bqP').textContent = nf(S.pts, 0); $('#bqR').textContent = nf(Math.max(store.get('rec:bloques', 0), S.pts), 0); meta();
     band.innerHTML = S.p.map((p, k) => { if (!p) return '<div class="bq-pz vacio"></div>';
       const h = Math.max(...p.f.map(a => a[0])) + 1, w = Math.max(...p.f.map(a => a[1])) + 1, ok = algunLugar(p.f);
@@ -598,15 +607,17 @@ function jBloques() {
     if (!on && el.getAnimations) el.getAnimations().forEach(a => a.cancel()); });
   const fin = () => {
     apagado(true); sonar('pierde'); tensoJ.calma();
-    const rec = store.get('rec:bloques', 0), nuevoRec = S.pts > rec; if (nuevoRec) store.set('rec:bloques', S.pts); store.set('bqJuego', null);
+    const rec = store.get('rec:bloques', 0), nuevoRec = S.pts > rec; if (nuevoRec) store.set('rec:bloques', S.pts); if (!enReto) store.set('bqJuego', null);
+    const lgFin = S.lg, rivalFin = enReto && S.lg.rv;
     const medalla = S.pts >= 3000 ? 'oro' : S.pts >= 1500 ? 'plata' : S.pts >= 500 ? 'bronce' : null;
     evento('bloques_pts', { pts: S.pts }); const xp = sumarXP(10 + Math.floor(S.pts / 100) + (nuevoRec ? 20 : 0));
     metrica('juego_fin:bloques');
     const proximo = Math.max(rec, S.pts), reto = !rec || nuevoRec ? `Pasa de ${nf(Math.ceil(proximo * 1.15 / 50) * 50, 0)} puntos` : S.pts >= rec * .85 ? `Rompe tu récord: ${nf(rec + 1, 0)} puntos` : (S.mc || 0) < 3 ? 'Encadena un combo ×3' : `Llega a ${nf(Math.ceil(S.pts * 1.3 / 50) * 50, 0)} puntos`;
-    setTimeout(() => finJuego({ id: 'bloques', titulo: 'No quedan jugadas', valor: nf(S.pts, 0), medalla, record: nuevoRec && rec > 0, xp,
+    setTimeout(() => finJuego({ id: 'bloques', titulo: rivalFin ? `Reto de ${esc(rivalFin.apodo)}` : 'No quedan jugadas', valor: nf(S.pts, 0), medalla, record: nuevoRec && rec > 0, xp,
+      online: { lg: lgFin, info: { pts: S.pts, pz: S.pz || 0, lin: S.lin || 0, mc: S.mc || 0 } },
       vsRec: { actual: S.pts, antes: rec, unidad: ' pts' }, stats: [['🧱', S.pz || 0, 'piezas'], ['✨', S.lin || 0, 'líneas'], ['🔥', '×' + (S.mc || 0), 'mejor combo']],
       escalera: [['bronce', '500 puntos'], ['plata', '1.500 puntos'], ['oro', '3.000 puntos']], reto,
-      acciones: [['Otra partida', ov => { S = nuevo(); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
+      acciones: [['Otra partida', ov => { if (enReto) { enReto = false; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); } S = nuevo(); reloj(); ov.remove(); apagado(false); nuevas = true; guardar(); pinta(); cascada(celdas, N, 14); }], ['Compartir', () => compartir(`Hice ${nf(S.pts, 0)} puntos en Bloques en Hoy.${medalla ? ' Medalla de ' + MEDALLA[medalla][0] + '.' : ''}\n${location.origin}/#juegos`)]] }), 650);
   };
   const colocar = (k, r, c) => {
     const p = S.p[k]; p.f.forEach(([y, x], j) => { const i = (r + y) * N + c + x; S.g[i] = p.c; celdas[i].className = 'c' + p.c;
@@ -627,7 +638,7 @@ function jBloques() {
     evento('bloques_pts', { pts: S.pts });
     setTimeout(() => {
       borrar.forEach(i => { S.g[i] = 0; });
-      if (S.p.every(x => !x)) { S.p = [nuevaPieza(), nuevaPieza(), nuevaPieza()]; nuevas = true; }
+      if (S.p.every(x => !x)) { S.p = [nuevaPieza(S), nuevaPieza(S), nuevaPieza(S)]; nuevas = true; }
       guardar(); pinta();
       if (!S.p.some(p => p && algunLugar(p.f))) setTimeout(fin, 400);
     }, lineas ? 280 : 0);
@@ -657,7 +668,7 @@ function jBloques() {
     pz.classList.add('arr'); mover(e); anima(g, [{ scale: .55 }, { scale: 1.06 }], { duration: 200, fill: 'forwards' }); sonar('tic');
     document.addEventListener('pointermove', mover, { passive: false }); document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
   });
-  $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); S = nuevo(); guardar(); pinta(); };
+  $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; guardar(); pinta(); };
   limpiar = () => { if (arr) { arr.g.remove(); arr = null; } };
   pinta(); entrada(J.querySelector('.bq-tab')); cascada(celdas, N, 14);
   if (!S.p.some(p => p && algunLugar(p.f))) fin();
@@ -695,13 +706,16 @@ function jSudokuMenu() {
 }
 function jSudoku(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), hist = store.get('sudHist', {});
+  const f = ymd(hoy0()), hist = store.get('sudHist', {}), op = tomarOp(), semD = semillaJ() * 7 + 3;
+  if (op && !diaria) nivel = op.nivel || nivel;
   let S = diaria ? store.get('sudDia', null) : null;
   if (!S || S.f !== f) {
-    const { puz, sol } = sudGenerar(diaria ? mulberry32(semillaJ() * 7 + 3) : Math.random, SUD_NIV[nivel][1]);
-    S = { f, puz, sol, val: puz.slice(), notas: {}, err: 0, pistas: 0, t: 0, niv: nivel };
+    const sem = diaria ? semD : op ? op.semilla : semAzar(), { puz, sol } = sudGenerar(mulberry32(sem), SUD_NIV[diaria ? 'medio' : nivel][1]);
+    S = { f, puz, sol, val: puz.slice(), notas: {}, err: 0, pistas: 0, t: 0, niv: diaria ? 'medio' : nivel, lg: ligaNueva('sudoku', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
     if (diaria) store.set('sudDia', S);
-  }
+  } else ligaSigue(S, 'sudoku', 'dia', semD, 'medio', op);
+  S.lg.reloj = () => S.t;
+  const rival = S.lg.m === 'reto' && S.lg.rv;
   let sel = -1, notas = false, iv = null; const fijo = i => S.puz[i] !== 0;
   const guardar = () => { if (diaria) store.set('sudDia', S); };
   const terminado = () => S.val.every((v, i) => v === S.sol[i]);
@@ -714,9 +728,11 @@ function jSudoku(diaria, nivel = 'medio') {
     const cuenta = n => S.val.filter((v, i) => v === n && v === S.sol[i]).length;
     $('#sdN').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-n="${n}" ${cuenta(n) >= 9 ? 'class="lleno"' : ''}>${n}<small>${9 - cuenta(n) || ''}</small></button>`).join('');
     $('#sdV').innerHTML = S.sinLimite ? '<span class="faint">sin límite</span>' : [0, 1, 2].map(k => `<span class="vida${k < 3 - S.err ? '' : ' fue'}">♥</span>`).join('');
+    ligaMarca(S.lg, llenas());
     $('#sdNt').classList.toggle('on', notas); $('#sdP').textContent = `💡 Pista (${3 - S.pistas})`; $('#sdP').disabled = S.pistas >= 3;
   };
   const medallaDe = () => S.sinLimite ? null : S.err + S.pistas === 0 ? 'oro' : S.err + S.pistas <= 1 ? 'plata' : 'bronce';
+  const vacias = S.puz.filter(x => !x).length, llenas = () => S.val.filter((v, i) => !fijo(i) && v === S.sol[i]).length;
   const final = () => {
     clearInterval(iv); S.ok = true; guardar();
     const medalla = medallaDe(), nuevo = diaria ? !hist[f] : true;
@@ -726,7 +742,8 @@ function jSudoku(diaria, nivel = 'medio') {
     metrica('juego_fin:sudoku');
     const kr = 'sudRec:' + (S.niv || 'medio'), rec = store.get(kr, 0), record = !!rec && S.t < rec; if (!rec || S.t < rec) store.set(kr, S.t);
     const racha = diaria ? rachaDe('sudHist') : 0;
-    finJuego({ id: 'sudoku', titulo: diaria ? `Sudoku del día #${nJuego()}` : 'Sudoku ' + SUD_NIV[S.niv][0], valor: fmtT(S.t), medalla, xp, record,
+    finJuego({ id: 'sudoku', titulo: diaria ? `Sudoku del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Sudoku ' + SUD_NIV[S.niv][0], valor: fmtT(S.t), medalla, xp, record,
+      online: { lg: S.lg, info: { t: S.t, err: S.err, pistas: S.pistas, sl: S.sinLimite ? 1 : 0 } },
       vsRec: { actual: S.t, antes: rec, menor: true, fmt: fmtT }, stats: [['❌', S.err, S.err === 1 ? 'error' : 'errores'], ['💡', S.pistas, S.pistas === 1 ? 'pista' : 'pistas'], diaria ? ['🔥', racha, racha === 1 ? 'día seguido' : 'días seguidos'] : ['🎚️', SUD_NIV[S.niv][0], 'nivel']],
       escalera: [['bronce', 'resuélvelo'], ['plata', 'máximo un error o pista'], ['oro', 'sin errores ni pistas']],
       reto: medalla !== 'oro' ? 'Resuélvelo sin errores ni pistas para el oro' : diaria ? 'Vuelve mañana y alarga tu racha' : `Baja de ${fmtT(Math.max(30, Math.floor(Math.min(S.t, rec || S.t) * .9)))} en nivel ${SUD_NIV[S.niv][0].toLowerCase()}`,
@@ -742,9 +759,9 @@ function jSudoku(diaria, nivel = 'medio') {
     ov.querySelector('[data-s]').onclick = () => { S.sinLimite = true; guardar(); ov.remove(); pinta(); };
     ov.querySelector('[data-r]').onclick = () => { if (diaria) history.back(); else jSudokuMenu(); };
   };
-  J.innerHTML = `<div class="sd">${cabecera('sudoku', `<span class="sd-v" id="sdV"></span>`)}<div class="sd-hud"><span>${diaria ? 'Del día · medio' : SUD_NIV[S.niv][0]}</span><span id="sdR">${fmtT(S.t)}</span></div>
+  J.innerHTML = `<div class="sd">${cabecera('sudoku', `<span class="sd-v" id="sdV"></span>`)}<div class="sd-hud"><span>${diaria ? 'Del día · medio' : rival ? 'Reto · ' + SUD_NIV[S.niv][0] : SUD_NIV[S.niv][0]}</span><span id="sdR">${fmtT(S.t)}</span></div>
     <div class="sd-t" id="sdT"></div><div class="sd-acc"><button class="btn" id="sdNt">✎ Notas</button><button class="btn" id="sdP">💡 Pista</button><button class="btn" id="sdB">⌫ Borrar</button></div><div class="sd-n" id="sdN"></div></div>`;
-  conectarCabecera('sudoku');
+  conectarCabecera('sudoku'); ligaRival(S.lg, J.querySelector('.sd'), vacias);
   const celda = i => $(`#sdT [data-i="${i}"]`);
   // Fila, columna o caja completa: una ola de luz que sale de la casilla que la cerró.
   const celebrar = i => { const listos = grupos(i).filter(g => g.every(k => S.val[k] === S.sol[k])); if (!listos.length) return;
@@ -848,15 +865,19 @@ function jAcueductoMenu() {
 }
 function jAcueducto(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), hist = store.get('acuHist', {});
-  let S = diaria ? store.get('acuDia', null) : store.get('acuLibre', null);
+  const f = ymd(hoy0()), hist = store.get('acuHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 5;
+  if (op && !diaria) nivel = op.nivel || nivel;
+  let S = diaria ? store.get('acuDia', null) : op ? null : store.get('acuLibre', null);
   if (diaria && (!S || S.f !== f)) S = null;
   if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
   if (!S) {
-    const n = diaria ? 7 : AC_NIV[nivel][1], g = acGenerar(n, diaria ? mulberry32(semillaJ() * 13 + 5) : Math.random);
-    S = { f, niv: diaria ? 'medio' : nivel, ...g, giros: Array(n * n).fill(0), fijas: [], mov: 0, pistas: 0, t: 0, ok: false };
-  }
-  const n = S.n, guardar = () => store.set(diaria ? 'acuDia' : 'acuLibre', S);
+    const sem = diaria ? semD : op ? op.semilla : semAzar(), n = diaria ? 7 : AC_NIV[nivel][1], g = acGenerar(n, mulberry32(sem));
+    S = { f, niv: diaria ? 'medio' : nivel, ...g, giros: Array(n * n).fill(0), fijas: [], mov: 0, pistas: 0, t: 0, ok: false, lg: ligaNueva('acueducto', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
+  } else ligaSigue(S, 'acueducto', diaria ? 'dia' : 'libre', diaria ? semD : 0, S.niv, op);
+  S.lg.reloj = () => S.t;
+  // En un reto (o el del día) el tablero no cambia: "empezar de nuevo" vuelve al inicio del mismo tablero.
+  const rival = S.lg.m === 'reto' && S.lg.rv, unico = diaria || !!rival;
+  const n = S.n, guardar = () => { if (!rival) store.set(diaria ? 'acuDia' : 'acuLibre', S); };
   let iv = null, A = acAgua(S);
   const casas = () => S.sol.map((m, i) => i !== S.src && [AC_U, AC_R, AC_D, AC_L].filter(b => m & b).length === 1 ? i : -1).filter(i => i >= 0);
   const CASAS = casas();
@@ -866,12 +887,13 @@ function jAcueducto(diaria, nivel = 'medio') {
     <div class="ac-t" id="acTab" style="--n:${n}">${S.base.map((m, i) => `<button class="ac-c" data-i="${i}" aria-label="Tubo ${Math.floor(i / n) + 1}-${i % n + 1}"><span class="ac-p" style="transform:rotate(${S.giros[i] * 90}deg)">${acSvg(m)}</span>${i === S.src ? `<span class="ac-o ac-tq">${AC_TANQUE}</span>` : CASAS.includes(i) ? `<span class="ac-o ac-ca">${AC_CASA}</span>` : ''}</button>`).join('')}</div>
     <p class="faint ac-ay">Toca para girar. Mantén presionado para fijar una pieza que ya está bien.</p>
     <div class="sd-acc"><button class="btn" id="acP">💡 Pista</button><button class="btn" id="acR">↺ Revolver de nuevo</button></div></div>`;
-  conectarCabecera('acueducto');
+  conectarCabecera('acueducto'); ligaRival(S.lg, J.querySelector('.ac'), CASAS.length);
   const tab = $('#acTab'), celdas = [...tab.children];
   const pinta = () => {
     A = acAgua(S);
     celdas.forEach((b, i) => { b.classList.toggle('agua', A.con[i]); b.classList.toggle('fija', S.fijas.includes(i)); });
     const llenas = CASAS.filter(i => A.con[i]).length, m = medallaDe();
+    ligaMarca(S.lg, llenas);
     $('#acG').textContent = S.mov;
     $('#acM').innerHTML = `<span>Casas con agua: <b>${llenas} de ${CASAS.length}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${llenas / CASAS.length * 100}%"></i>`;
     $('#acP').textContent = `💡 Pista (${3 - S.pistas})`; $('#acP').disabled = S.pistas >= 3 || S.ok;
@@ -890,7 +912,8 @@ function jAcueducto(diaria, nivel = 'medio') {
     const xp = nuevo ? sumarXP({ 5: 20, 7: 35, 9: 55 }[n] + (medalla === 'oro' ? 20 : 0)) : 0;
     metrica('juego_fin:acueducto');
     const oroMov = Math.ceil(S.par * 1.25) + 2;
-    setTimeout(() => finJuego({ id: 'acueducto', titulo: diaria ? `Acueducto del día #${nJuego()}` : `Acueducto ${AC_NIV[S.niv][0]} · ${n}×${n}`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+    setTimeout(() => finJuego({ id: 'acueducto', titulo: diaria ? `Acueducto del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : `Acueducto ${AC_NIV[S.niv][0]} · ${n}×${n}`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+      online: { lg: S.lg, info: { t: S.t, pistas: Math.max(S.pistas, S.pt || 0), mov: S.mov } },
       vsRec: { actual: S.t, antes: rec, menor: true, fmt: fmtT }, stats: [['🔄', S.mov, 'giros'], ['🎯', S.par, 'ideal'], ['💡', S.pistas, S.pistas === 1 ? 'pista' : 'pistas']],
       escalera: [['bronce', 'lleva el agua a todas las casas'], ['plata', `máximo una pista y ${S.par * 2 + 4} giros`], ['oro', `sin pistas y en ${oroMov} giros o menos`]],
       reto: medalla !== 'oro' ? `Hazlo en ${oroMov} giros o menos, sin pistas` : `Baja de ${fmtT(Math.max(10, Math.floor(Math.min(S.t, rec || S.t) * .85)))}`,
@@ -929,16 +952,16 @@ function jAcueducto(diaria, nivel = 'medio') {
     if (!mal.length) return;
     const cerca = mal.filter(i => { const r = Math.floor(i / n), c = i % n; return AC_DIRS.some(([, dr, dc]) => { const rr = r + dr, cc = c + dc; return rr >= 0 && rr < n && cc >= 0 && cc < n && A.con[rr * n + cc]; }); });
     const i = (cerca.length ? cerca : mal)[0]; let k = 0; while (acRotN(S.base[i], S.giros[i] + k) !== S.sol[i]) k++;
-    S.giros[i] += k; S.pistas++; if (!S.fijas.includes(i)) S.fijas.push(i);
+    S.giros[i] += k; S.pistas++; S.pt = Math.max(S.pt || 0, S.pistas); if (!S.fijas.includes(i)) S.fijas.push(i);
     celdas[i].firstChild.style.transform = `rotate(${S.giros[i] * 90}deg)`; celdas[i].classList.add('pista'); setTimeout(() => celdas[i].classList.remove('pista'), 900);
     if (!iv) arrancar(); sonar('ok'); pinta(); guardar(); if (A.listo) final();
   };
   $('#acR').onclick = () => {
-    if (diaria && !S.ok) { S.giros = S.giros.map(() => 0); S.fijas = []; S.mov = 0; S.pistas = 0; celdas.forEach(b => { b.firstChild.style.transform = 'rotate(0deg)'; }); pinta(); guardar(); toast('Volviste al tablero inicial'); return; }
-    if (diaria) { jAcueductoMenu(); return; }
+    if (unico && !S.ok) { S.giros = S.giros.map(() => 0); S.fijas = []; S.mov = 0; S.pistas = 0; celdas.forEach(b => { b.firstChild.style.transform = 'rotate(0deg)'; }); pinta(); guardar(); toast('Volviste al tablero inicial'); return; }
+    if (unico) { jAcueductoMenu(); return; }
     store.set('acuLibre', null); jAcueducto(false, S.niv);
   };
-  $('#acR').textContent = diaria ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
+  $('#acR').textContent = unico ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#acT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
   if (S.ok) tab.classList.add('lleno'); else if (S.mov) arrancar();
   guardar(); pinta(); entrada(tab); cascada(celdas, n, 26);
@@ -1007,16 +1030,19 @@ function jFruteriaMenu() {
 }
 function jFruteria(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), hist = store.get('frHist', {});
-  let S = diaria ? store.get('frDia', null) : store.get('frLibre', null);
+  const f = ymd(hoy0()), hist = store.get('frHist', {}), op = tomarOp(), semD = semillaJ() * 7 + 3;
+  if (op && !diaria) nivel = op.nivel || nivel;
+  let S = diaria ? store.get('frDia', null) : op ? null : store.get('frLibre', null);
   if (diaria && (!S || S.f !== f)) S = null;
   if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
   if (!S) {
-    const k = diaria ? 7 : FR_NIV[nivel][1], rng = diaria ? mulberry32(semillaJ() * 7 + 3) : Math.random;
+    const sem = diaria ? semD : op ? op.semilla : semAzar(), k = diaria ? 7 : FR_NIV[nivel][1], rng = mulberry32(sem);
     const V = frGenerar(k, rng), orden = shuffle(FR_FRUTAS.map((_, i) => i), rng).slice(0, k);   // qué frutas salen hoy
-    S = { f, niv: diaria ? 'medio' : nivel, ini: V, V: V.map(v => v.slice()), fr: orden, can: [], usoCan: false, desh: 0, mov: 0, t: 0, ok: false, hist: [] };
-  }
-  const guardar = () => store.set(diaria ? 'frDia' : 'frLibre', S);
+    S = { f, niv: diaria ? 'medio' : nivel, ini: V, V: V.map(v => v.slice()), fr: orden, can: [], usoCan: false, desh: 0, mov: 0, t: 0, ok: false, hist: [], lg: ligaNueva('fruteria', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
+  } else ligaSigue(S, 'fruteria', diaria ? 'dia' : 'libre', diaria ? semD : 0, S.niv, op);
+  S.lg.reloj = () => S.t;
+  const rival = S.lg.m === 'reto' && S.lg.rv, unico = diaria || !!rival;
+  const guardar = () => { if (!rival) store.set(diaria ? 'frDia' : 'frLibre', S); };
   const FR = i => FR_FRUTAS[S.fr[i]];
   let iv = null, sel = null;   // sel: índice del vaso elegido, o 'c' para la canasta
   const medallaDe = () => !S.usoCan && S.desh === 0 ? 'oro' : S.desh <= 3 ? 'plata' : 'bronce';
@@ -1025,7 +1051,7 @@ function jFruteria(diaria, nivel = 'medio') {
     <div class="fr-mesa" id="frMesa"></div>
     <div class="fr-can-w"><button class="fr-can" id="frCan" aria-label="Canasta"><span class="fr-can-t">Canasta</span><span class="fr-can-h" id="frCanH"></span></button><p class="faint">Guarda una fruta cuando te trabes. Usarla quita el oro.</p></div>
     <div class="sd-acc"><button class="btn" id="frD">↶ Deshacer</button><button class="btn" id="frR">↺ Empezar de nuevo</button></div></div>`;
-  conectarCabecera('fruteria');
+  conectarCabecera('fruteria'); ligaRival(S.lg, J.querySelector('.fr'), S.fr.length);
   const mesa = $('#frMesa');
   const pieza = (x, cls = '') => `<i class="fr-p${cls}" style="--c:${FR(x)[2]}">${FR(x)[1]}</i>`;
   const pinta = (nuevos = null) => {
@@ -1038,6 +1064,7 @@ function jFruteria(diaria, nivel = 'medio') {
     }).join('');
     $('#frCanH').innerHTML = S.can.length ? pieza(S.can[0], (sel === 'c' ? ' alza' : '') + (nuevos && nuevos.v === 'c' ? ' cae' : '')) : '';
     $('#frCan').classList.toggle('sel', sel === 'c');
+    ligaMarca(S.lg, jugos);
     $('#frMv').textContent = S.mov; $('#frJ').textContent = `${jugos}/${total}`;
     $('#frM').innerHTML = `<span>Jugos listos: <b>${jugos} de ${total}</b>${S.ok ? '' : ` · vas por medalla de <b style="color:${MEDALLA[m][1]}">${MEDALLA[m][0].toLowerCase()}</b>`}</span><i style="width:${jugos / total * 100}%"></i>`;
     $('#frD').disabled = !S.hist.length || S.ok;
@@ -1056,7 +1083,8 @@ function jFruteria(diaria, nivel = 'medio') {
     if (nuevo) evento(diaria ? 'fr_dia' : 'fr_libre', { med: medalla, k });
     const xp = nuevo ? sumarXP({ 5: 20, 7: 35, 9: 55 }[k] + (medalla === 'oro' ? 20 : 0)) : 0;
     metrica('juego_fin:fruteria');
-    setTimeout(() => finJuego({ id: 'fruteria', titulo: diaria ? `Frutería del día #${nJuego()}` : `Frutería ${FR_NIV[S.niv][0]} · ${k} frutas`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+    setTimeout(() => finJuego({ id: 'fruteria', titulo: diaria ? `Frutería del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : `Frutería ${FR_NIV[S.niv][0]} · ${k} frutas`, valor: fmtT(S.t), medalla, record: record && rec > 0, xp,
+      online: { lg: S.lg, info: { t: S.t, desh: Math.max(S.desh, S.dt || 0), can: S.usoCan || S.uc ? 1 : 0, mov: S.mov } },
       vsRec: { actual: S.t, antes: rec, menor: true, fmt: fmtT }, stats: [['🍹', k, 'jugos'], ['👆', S.mov, 'movidas'], ['↩️', S.desh, S.desh === 1 ? 'deshacer' : 'deshechas'], ['🧺', S.usoCan ? 'Sí' : 'No', 'canasta']],
       escalera: [['bronce', 'prepara todos los jugos'], ['plata', 'deshaz máximo 3 veces'], ['oro', 'sin deshacer y sin canasta']],
       reto: medalla !== 'oro' ? 'Prepara todos los jugos sin deshacer ni usar la canasta' : `Baja de ${fmtT(Math.max(10, Math.floor(Math.min(S.t, rec || S.t) * .85)))}`,
@@ -1086,7 +1114,7 @@ function jFruteria(diaria, nivel = 'medio') {
     const n = frMover(T, ia, ib, cap);
     // Dónde estaban las frutas que se van a mover, para que vuelen de un vaso al otro.
     const desde = [...vaso(de).querySelectorAll('.fr-p')].slice(-n).reverse().map(e => e.getBoundingClientRect());
-    if (d === 'c') S.usoCan = true;
+    if (d === 'c') S.usoCan = S.uc = true;
     S.mov++; sel = null; if (!iv) arrancar();
     const ahora = S.V.filter(frLleno).length;
     guardar(); pinta({ v: d, n });
@@ -1109,13 +1137,13 @@ function jFruteria(diaria, nivel = 'medio') {
   };
   mesa.onclick = e => { const b = e.target.closest('[data-v]'); if (b) tocar(+b.dataset.v); };
   $('#frCan').onclick = () => tocar('c');
-  $('#frD').onclick = () => { const h = S.hist.pop(); if (!h || S.ok) return; S.V = h.V; S.can = h.can; S.usoCan = h.uso; S.desh++; S.mov++; sel = null; sonar('tic'); guardar(); pinta(); };
+  $('#frD').onclick = () => { const h = S.hist.pop(); if (!h || S.ok) return; S.V = h.V; S.can = h.can; S.usoCan = h.uso; S.desh++; S.dt = Math.max(S.dt || 0, S.desh); S.mov++; sel = null; sonar('tic'); guardar(); pinta(); };
   $('#frR').onclick = () => {
-    if (diaria && !S.ok) { S.V = S.ini.map(v => v.slice()); S.can = []; S.hist = []; S.mov = 0; S.desh = 0; S.usoCan = false; sel = null; guardar(); pinta(); toast('Volviste al tablero inicial'); return; }
-    if (diaria) { jFruteriaMenu(); return; }
+    if (unico && !S.ok) { S.V = S.ini.map(v => v.slice()); S.can = []; S.hist = []; S.mov = 0; S.desh = 0; S.usoCan = false; sel = null; guardar(); pinta(); toast('Volviste al tablero inicial'); return; }
+    if (unico) { jFruteriaMenu(); return; }
     store.set('frLibre', null); jFruteria(false, S.niv);
   };
-  $('#frR').textContent = diaria ? (S.ok ? 'Jugar una libre' : '↺ Empezar de nuevo') : '↺ Otra tanda';
+  $('#frR').textContent = unico ? (S.ok ? 'Jugar una libre' : '↺ Empezar de nuevo') : '↺ Otra tanda';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#frT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
   if (!S.ok && S.mov) arrancar();
   guardar(); pinta(); entrada(mesa); [...mesa.children].forEach((g, i) => aparece(g, 60 + i * 50));
@@ -1198,9 +1226,15 @@ function jC4(niv) {
    ========================================================= */
 function jPalabra(diaria) {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {});
-  const sol = diaria ? PALABRAS[Math.floor(mulberry32(semillaJ() * 13 + 1)() * PALABRAS.length)] : PALABRAS[Math.floor(Math.random() * PALABRAS.length)];
-  const prog = store.get('palProg', null);
+  const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 1;
+  const sem = diaria ? semD : op ? op.semilla : semAzar(), sol = PALABRAS[Math.floor(mulberry32(sem)() * PALABRAS.length)];
+  const prog = store.get('palProg', null), enProg = diaria && prog && prog.fecha === f && prog.p === sol;
+  // Datos de la liga de esta partida (la del día se guarda con su progreso para no perder la ficha de inicio).
+  let lg = diaria && hist[f] ? hist[f].lg || null : enProg ? prog.lg || null : null;
+  if (!lg && !(diaria && hist[f])) { lg = ligaNueva('palabra', diaria ? 'dia' : 'libre', sem, '', op); if (enProg && prog.f.length) lg.x = 1; }
+  else if (lg && op && op.reto && !lg.r && !(diaria && hist[f])) { lg.r = op.reto; lg.rv = op.rival; }
+  if (lg) ligaFicha(lg);
+  const rival = lg && lg.m === 'reto' && lg.rv;
   let filas = diaria && hist[f] ? hist[f].f.slice() : diaria && prog && prog.fecha === f && prog.p === sol ? prog.f.slice() : [], act = '', fin = diaria && !!hist[f], girar = -1, sacude = false, letra = false, primera = true;
   const eval_ = g => { const r = Array(5).fill('n'), q = sol.split(''); for (let k = 0; k < 5; k++) if (g[k] === q[k]) { r[k] = 'v'; q[k] = null; }
     for (let k = 0; k < 5; k++) if (r[k] !== 'v') { const j = q.indexOf(g[k]); if (j >= 0) { r[k] = 'a'; q[j] = null; } } return r; };
@@ -1219,6 +1253,8 @@ function jPalabra(diaria) {
         ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otra' : 'Otra palabra'}</button></div></div>`
       : `<div class="pl-t">${TEC.map(r => `<div>${[...r].map(l => `<button data-l="${l}" class="${l === '⏎' || l === '⌫' ? 'esp' : ''} ${est[l] ? 'e-' + est[l] : ''}">${l === '⏎' ? 'Enviar' : l}</button>`).join('')}</div>`).join('')}</div>`}</div>`;
     conectarCabecera('palabra'); sacude = false;
+    if (lg && !fin) ligaRival(lg, J.querySelector('.pl'));
+    if (lg && fin && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
     const F = J.querySelectorAll('.pl-f');
     if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j, e[j]); }, j * 130 + 250)); }
     if (letra && F[filas.length]) brinco(F[filas.length].children[act.length - 1], 1.2, 220); letra = false;
@@ -1233,19 +1269,21 @@ function jPalabra(diaria) {
     if (l === '⌫') { if (act) sonar('borra'); act = act.slice(0, -1); }
     else if (l === '⏎') {
       if (act.length < 5) { sacude = true; sonar('mal'); toast('Faltan letras'); pinta(); return; }
-      filas.push(act); act = ''; girar = filas.length - 1; sonar('envia');
+      filas.push(act); act = ''; girar = filas.length - 1; sonar('envia'); ligaMarca(lg, filas.length);
       const gano = filas[filas.length - 1] === sol;
       if (gano || filas.length === 6) {
         pinta(); girar = -1;
         if (gano) setTimeout(() => { const fila = J.querySelectorAll('.pl-f')[filas.length - 1]; if (fila) { [...fila.children].forEach((el, j) => saltito(el, 20, j * 80)); flotarEn(fila, elogio(), 'grande'); } }, 5 * 130 + 350);
         setTimeout(() => {
           fin = true; metrica('juego:palabra' + (diaria ? '_dia' : ''));
-          if (diaria) { hist[f] = { ok: gano, t: filas.length, f: filas, p: sol }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: gano, t: filas.length }); }
+          if (lg) lg.ti = { t: Math.round((Date.now() - lg.t0) / 1000), intentos: filas.length, ok: gano ? 1 : 0, filas: filas.map(g => eval_(g).join('')) };
+          if (diaria) { hist[f] = { ok: gano, t: filas.length, f: filas, p: sol, lg }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: gano, t: filas.length }); }
           pinta();
           const medalla = gano ? (filas.length <= 2 ? 'oro' : filas.length <= 4 ? 'plata' : 'bronce') : null;
           const xp = sumarXP(gano ? (diaria ? 30 : 10) + (7 - filas.length) * 5 : 3);
           const rp = diaria ? rachaDe('palHist') : 0, gp = Object.values(hist).filter(h => h.ok).length;
-          if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : 'Palabra libre', valor: sol, medalla, xp,
+          if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Palabra libre', valor: sol, medalla, xp,
+            online: lg && { lg, info: lg.ti },
             veredicto: filas.length === 1 ? '¡A la primera!' : undefined,
             stats: [['🎯', `${filas.length}/6`, 'intentos'], diaria ? ['🔥', rp, rp === 1 ? 'día seguido' : 'días seguidos'] : ['🔤', 5, 'letras'], ['🏅', gp, gp === 1 ? 'ganada' : 'ganadas']],
             escalera: [['bronce', 'adivínala'], ['plata', 'en 4 intentos o menos'], ['oro', 'en 2 intentos o menos']],
@@ -1256,7 +1294,7 @@ function jPalabra(diaria) {
         return;
       }
       setTimeout(() => tensoJ.fijar(filas.length >= 5 ? .95 : filas.length * .15), 5 * 130 + 300);
-      if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas });
+      if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas, lg });
     } else if (act.length < 5) { act += l; letra = true; sonar('tic'); }
     pinta(); girar = -1;
   };
