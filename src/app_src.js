@@ -97,6 +97,7 @@ const deYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date
 const diaN = d => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 const addD = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const hoy0 = () => { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); };
+const hoyCO = () => { try { const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number); return new Date(y, m - 1, d); } catch { return hoy0(); } };
 const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 const MES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const DIA_C = ['dom','lun','mar','mié','jue','vie','sáb'];
@@ -1417,7 +1418,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 53;
+const VER = 54;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2470,8 +2471,12 @@ const feedPortada = (() => {
   const raiz = $('#nFeed'); if (!raiz) return { datos() {}, reiniciar() {} };
   const lista = raiz.querySelector('.fd-lista'), cola = raiz.querySelector('.fd-fin');
   const MAX = 80, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let hist, usados, cur, acc, unicos, terminado;
-  function empezar() { hist = []; usados = new Set(); cur = { nf: 0, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0 }; acc = []; unicos = new Set(); terminado = false; }
+  let hist, usados, cur, acc, unicos, terminado, ocio;
+  // Viernes, sábado, domingo y festivos (hora de Colombia): el scroll trae más series, música y videos.
+  function modoOcio() { const d = hoyCO(), w = d.getDay(); let f = ''; try { f = festivoDe(d) || ''; } catch {} if (f) return { k: 'festivo', n: f }; if (w === 5 || w === 6 || w === 0) return { k: 'finde', n: ['domingo', '', '', '', '', 'viernes', 'sábado'][w] }; return null; }
+  function empezar() { hist = []; usados = new Set(); cur = { nf: 0, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0, mus: 0, yt: 0 }; acc = []; unicos = new Set(); terminado = false; ocio = modoOcio();
+    const sm = raiz.querySelector('.fd-sep small'); if (sm) sm.textContent = !ocio ? 'se mezcla distinto cada vez que entras' : ocio.k === 'festivo' ? 'hoy es festivo: más series, música y videos' : `es ${ocio.n}: más series, música y videos`;
+    raiz.classList.toggle('fd-ocio', !!ocio); }
   empezar();
   const act = fn => { acc.push(fn); return acc.length - 1; };
   const btnVer = (txt, fn) => `<button class="fd-ver" data-fa="${act(fn)}">${txt} <span aria-hidden="true">›</span></button>`;
@@ -2587,13 +2592,19 @@ const feedPortada = (() => {
     return { html: `${cab('Virales y redes', btnVer('Más en Social', irSeccion('p-social')), '#ff7eb6')}<div class="so-car fd-car">${V.map((x, i) => `<button class="fd-ct fd-v" data-fa="${a}" data-i="${i}">${capa(x, '#ff7eb6')}<span><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 95))}</b></span></button>`).join('')}</div>` };
   }
   function bMusica() {
-    const M = (social && social.musica || []).slice(0, 5); if (M.length < 3) return null;
-    return { unico: 1, html: `${cab('Lo que suena en Colombia', btnVer('Más música', irSeccion('p-social')), '#1db954')}
+    const i = cur.mus, M = (social && social.musica || []).slice(i * 5, i * 5 + 5); if (M.length < 3) return null; cur.mus++;
+    return { unico: ocio ? 0 : 1, html: `${cab(i ? 'Más de lo que suena' : 'Lo que suena en Colombia', btnVer('Más música', irSeccion('p-social')), '#1db954')}
       <div class="cardx fd-mus">${M.map(m => `<a href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="fd-mus-n">${m.p}</span><span class="fd-mus-im"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}></span><span class="fd-ft"><b>${esc(m.t)}</b><small>${esc(m.a)}</small></span></a>`).join('')}</div>` };
   }
   function bYoutube() {
-    const Y = (social && social.yt || []).slice(0, 6); if (Y.length < 3) return null;
-    return { unico: 1, html: `${cab('En YouTube Colombia', '', '#ff0033')}<div class="so-car fd-car">${Y.map(v => `<a class="fd-yt" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
+    const i = cur.yt, Y = (social && social.yt || []).slice(i * 6, i * 6 + 6); if (Y.length < 3) return null; cur.yt++;
+    return { unico: ocio ? 0 : 1, html: `${cab(i ? 'Más tendencias en YouTube' : 'En YouTube Colombia', '', '#ff0033')}<div class="so-car fd-car">${Y.map(v => `<a class="fd-yt" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
+  }
+  function bPlaylist() {
+    const P = shuffle((social && social.playlists || []).filter(p => p.id && !usados.has('pl:' + p.id))).slice(0, 5); if (P.length < 3) return null;
+    P.forEach(p => usados.add('pl:' + p.id));
+    const a = act((b, i) => { const p = P[i]; metrica('feed_playlist'); abrirHoja(p.t, c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(p.id)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(p.id)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); });
+    return { html: `${cab(ocio && ocio.k === 'festivo' ? 'Música para el festivo' : 'Música para el fin de semana', btnVer('Más música', irSeccion('p-social')), '#1db954')}<div class="so-car fd-car">${P.map((p, i) => `<button class="fd-pl" data-fa="${a}" data-i="${i}"><span${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g || 'Spotify')}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` };
   }
   function bX() {
     const X = (social && social.x || []).filter(x => x.t && x.t.length < 40).slice(0, 10); if (X.length < 4) return null;
@@ -2623,19 +2634,24 @@ const feedPortada = (() => {
   const TIPOS = {
     tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], futbol: [2, 99, bFutbol, 1], netflix: [2, 7, bNetflix],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
-    x: [1, 99, bX, 1], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
+    x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
   };
+  // modo ocio: [multiplicador o peso nuevo, separación mínima, ¿puede repetirse?]
+  const OCIO = { netflix: [3, 3, 1], musica: [4, 4, 1], youtube: [4, 4, 1], playlist: [0, 5, 1], virales: [1.5, 5, 1] };
   function siguiente() {
     const n = hist.length, prev = n ? hist[n - 1].t : '', prev2 = n > 1 ? hist[n - 2].t : '';
     const fuera = new Set();
     for (let intento = 0; intento < 20; intento++) {
       const cand = [];
       for (const t in TIPOS) {
-        const [peso, sep, , uno] = TIPOS[t];
+        let [peso, sep, , uno] = TIPOS[t];
+        if (ocio && OCIO[t]) { const [m, s2, rep] = OCIO[t]; peso = t === 'playlist' ? 3 : peso * m; sep = s2; if (rep) uno = 0; }
+        if (!(peso > 0)) continue;
         if (fuera.has(t) || t === prev || (uno && unicos.has(t))) continue;
         const ultVez = hist.map(h => h.t).lastIndexOf(t); if (ultVez >= 0 && n - ultVez <= sep) continue;
         let w = peso;
-        if (t === 'tema') w = prev2 === 'tema' ? peso * 2 : peso * 4;       // más o menos un bloque de noticias de cada dos
+        if (t === 'tema') w = ocio ? (prev2 === 'tema' ? peso : peso * 2.5) : prev2 === 'tema' ? peso * 2 : peso * 4;       // entre semana, más o menos un bloque de noticias de cada dos
+        if (ocio && t === 'netflix' && n >= 1 && n <= 4 && !hist.some(h => h.t === 'netflix')) w = 60;   // el fin de semana, una serie o película sale entre los primeros
         if (t === 'contado' && n < 3) w = n === 2 ? 999 : 4;                // "lo que todos están contando" sale entre los primeros
         cand.push([t, w]);
       }
