@@ -1704,6 +1704,15 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 .tarj h3{-webkit-line-clamp:5}
 @media (max-height:700px){#p-noticias .mazo{min-height:430px}}
 @media (min-width:820px) and (min-height:620px){#p-noticias .mazo{max-height:none;min-height:520px}}
+
+/* modo fin de semana: playlists en el scroll */
+.fd-pl{flex:none;width:min(42vw,170px);display:flex;flex-direction:column;gap:6px;scroll-snap-align:start;text-align:left;background:none;border:0;padding:0;color:inherit;cursor:pointer}
+.fd-pl span{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:14px;background:linear-gradient(135deg,#1db954,#0d3a22) center/cover}
+.fd-pl em{position:absolute;left:8px;top:8px;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;background:rgba(0,0,0,.55);color:#fff;padding:3px 8px;border-radius:99px}
+.fd-pl i{font-style:normal;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#1db954;color:#06140c;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.fd-pl b{font-size:13px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fd-pl small{font-size:11.5px;color:var(--muted)}
+.fd-ocio .fd-sep small{color:var(--a3)}
 </style>
 </head>
 <body>
@@ -1886,7 +1895,7 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=53" defer onerror="__reparar()"></script>
+<script src="app.js?v=54" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
