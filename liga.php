@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS premios(jugador INTEGER NOT NULL, semana TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS salas(codigo TEXT PRIMARY KEY, juego TEXT NOT NULL, publica INTEGER DEFAULT 0, j1 INTEGER, j2 INTEGER, v1 INTEGER, v2 INTEGER, inicia INTEGER, turno INTEGER, tablero TEXT, ultima INTEGER DEFAULT -1, ganador INTEGER, motivo TEXT, linea TEXT, movidas INTEGER DEFAULT 0, sig TEXT, desde INTEGER, actualizado INTEGER, creado INTEGER);
 CREATE INDEX IF NOT EXISTS s_pub ON salas(publica, j2, creado);
+CREATE TABLE IF NOT EXISTS ajpartidas(codigo TEXT PRIMARY KEY, publica INTEGER DEFAULT 0, ritmo TEXT NOT NULL, j1 INTEGER, j2 INTEGER, blancas INTEGER, color1 TEXT, fen TEXT NOT NULL, jugadas TEXT NOT NULL DEFAULT '', claves TEXT NOT NULL DEFAULT '', rb INTEGER, rn INTEGER, desde INTEGER, inicio INTEGER, ganador TEXT, motivo TEXT, tablas TEXT NOT NULL DEFAULT '', v1 INTEGER, v2 INTEGER, sig TEXT, ver INTEGER DEFAULT 1, creado INTEGER, actualizado INTEGER);
+CREATE INDEX IF NOT EXISTS aj_pub ON ajpartidas(publica, ritmo, j2, creado);
 SQL);
 
 /* ---------- Utilidades ---------- */
@@ -243,6 +245,73 @@ function entrarSala(array $s, int $j2): void {
     global $AHORA; $inicia = random_int(1, 2);   // quién arranca se sortea
     q('UPDATE salas SET j2 = ?, v2 = ?, v1 = ?, inicia = ?, turno = ?, desde = ?, actualizado = ? WHERE codigo = ? AND j2 IS NULL', [$j2, $AHORA, $AHORA, $inicia, $inicia, $AHORA, $AHORA, $s['codigo']]);
 }
+
+
+/* ---------- Ajedrez en vivo ----------
+   Las reglas están en lib/ajedrez.php y se cargan solo cuando se juega ajedrez. El servidor guarda la posición,
+   las jugadas y los dos relojes (en milisegundos); el teléfono solo pinta lo que el servidor confirma. */
+const AJ_RITMOS = ['5+0' => [300000, 0], '10+0' => [600000, 0], '15+10' => [900000, 10000]];
+const AJ_PRIMERA = 30, AJ_SALIO = 40, AJ_ESPERA = 600, AJ_LAG = 300;
+function ajMs(): int { return (int) round(microtime(true) * 1000); }
+function ajReglas(): void { if (!function_exists('ajLeer')) { define('HOY_LIGA', 1); require __DIR__ . '/lib/ajedrez.php'; } }
+function ajCod(): string { global $IN; return strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($IN['c'] ?? ''))); }
+function ajFila(string $c): ?array { return uno('SELECT * FROM ajpartidas WHERE codigo = ?', [$c]); }
+function ajColorDe(array $p, int $yo): string { return !$p['j2'] ? ((int) $p['j1'] === $yo ? 'w' : '') : ((int) $p['blancas'] === $yo ? 'w' : (((int) $p['j1'] === $yo || (int) $p['j2'] === $yo) ? 'b' : '')); }
+function ajMovidas(array $p): int { return $p['jugadas'] === '' ? 0 : substr_count($p['jugadas'], ' ') + 1; }
+// Cuánto le queda a cada uno en este momento (el reloj del que mueve corre desde 'desde'; antes de la primera jugada de cada uno no corre).
+function ajRelojes(array $p, int $ahora): array {
+    $rb = (int) $p['rb']; $rn = (int) $p['rn'];
+    if ($p['ganador'] === null && $p['j2'] && ajMovidas($p) >= 2) { $turno = ajMovidas($p) % 2 ? 'b' : 'w'; $gast = max(0, $ahora - (int) $p['desde']); if ($turno === 'w') $rb -= $gast; else $rn -= $gast; }
+    return [max(0, $rb), max(0, $rn)];
+}
+function ajTerminar(array $p, string $gan, string $motivo): array {
+    global $AHORA; $ms = ajMs(); [$rb, $rn] = ajRelojes($p, $ms);
+    q('UPDATE ajpartidas SET ganador = ?, motivo = ?, rb = ?, rn = ?, tablas = \'\', ver = ver + 1, actualizado = ? WHERE codigo = ? AND ganador IS NULL', [$gan, $motivo, $rb, $rn, $AHORA, $p['codigo']]);
+    return ajFila($p['codigo']);
+}
+// Gana el otro, salvo que con lo que le queda no pueda dar mate: entonces son tablas (regla oficial para el tiempo).
+function ajPierde(array $p, string $quien, string $motivo): array {
+    ajReglas(); $e = ajLeer($p['fen']); $otro = $quien === 'w' ? 'b' : 'w';
+    return ajTerminar($p, ajPuedeGanar($e['t'], $otro) ? $otro : '=', ajPuedeGanar($e['t'], $otro) ? $motivo : $motivo . '_tablas');
+}
+// Revisa los tiempos: reloj en cero, primera jugada que no llega, alguien que se desconectó o sala sin rival.
+function ajVencida(array $p): array {
+    global $AHORA;
+    if ($p['ganador'] !== null) return $p;
+    if (!$p['j2']) { if ($AHORA - (int) $p['creado'] > AJ_ESPERA) return ajTerminar($p, 'x', 'nadie'); return $p; }
+    $mov = ajMovidas($p); $ms = ajMs(); $turno = $mov % 2 ? 'b' : 'w';
+    if ($mov < 2) { if ($ms - (int) $p['desde'] > AJ_PRIMERA * 1000) return ajTerminar($p, 'x', 'anulada'); }
+    else { [$rb, $rn] = ajRelojes($p, $ms); if (($turno === 'w' ? $rb : $rn) <= 0) return ajPierde($p, $turno, 'tiempo'); }
+    foreach ([1, 2] as $k) if ($AHORA - (int) $p['v' . $k] > AJ_SALIO) {
+        $quien = ((int) $p['j' . $k] === (int) $p['blancas']) ? 'w' : 'b';
+        return $mov < 2 ? ajTerminar($p, 'x', 'anulada') : ajPierde($p, $quien, 'salio');
+    }
+    return $p;
+}
+function ajVista(array $p, int $yo, bool $corta = false): array {
+    $ms = ajMs(); [$rb, $rn] = ajRelojes($p, $ms); $mov = ajMovidas($p);
+    $estado = $p['ganador'] !== null ? 'fin' : ($p['j2'] ? 'juego' : 'espera');
+    $o = ['codigo' => $p['codigo'], 'n' => (int) $p['ver'], 'estado' => $estado, 'rb' => $rb, 'rn' => $rn, 'turno' => $mov % 2 ? 'b' : 'w',
+        'corre' => $estado === 'juego' && $mov >= 2, 'primera' => $estado === 'juego' && $mov < 2 ? max(0, AJ_PRIMERA - intdiv($ms - (int) $p['desde'], 1000)) : null, 'tablas' => $p['tablas'], 'sig' => $p['sig']];
+    if ($corta) return $o + ['igual' => 1];
+    $riv = (int) $p['j1'] === $yo ? $p['j2'] : $p['j1']; $rj = $riv ? uno('SELECT apodo, ciudad FROM jugadores WHERE id = ?', [$riv]) : null;
+    return $o + ['soy' => ajColorDe($p, $yo), 'rival' => $rj, 'fen' => $p['fen'], 'jugadas' => $p['jugadas'] === '' ? [] : explode(' ', $p['jugadas']),
+        'ritmo' => $p['ritmo'], 'ganador' => $p['ganador'], 'motivo' => $p['motivo'], 'publica' => (int) $p['publica']];
+}
+function ajNueva(int $j1, int $publica, string $ritmo, string $color1 = ''): string {
+    global $AHORA; ajReglas(); $c = codigo(6); [$base] = AJ_RITMOS[$ritmo];
+    q('INSERT INTO ajpartidas(codigo, publica, ritmo, j1, color1, fen, rb, rn, v1, desde, creado, actualizado) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [$c, $publica, $ritmo, $j1, $color1, AJ_INICIO, $base, $base, $AHORA, ajMs(), $AHORA, $AHORA]);
+    return $c;
+}
+// Entra el segundo jugador: los colores se sortean (en la revancha se invierten) y arranca el conteo de la primera jugada.
+function ajEntrar(array $p, int $j2): void {
+    global $AHORA; ajReglas();
+    $blancas = $p['color1'] === 'w' ? (int) $p['j1'] : ($p['color1'] === 'b' ? $j2 : (random_int(0, 1) ? (int) $p['j1'] : $j2));
+    q('UPDATE ajpartidas SET j2 = ?, v2 = ?, v1 = ?, blancas = ?, desde = ?, claves = ?, ver = ver + 1, actualizado = ? WHERE codigo = ? AND j2 IS NULL',
+        [$j2, $AHORA, $AHORA, $blancas, ajMs(), ajClave(ajLeer(AJ_INICIO)), $AHORA, $p['codigo']]);
+}
+function ajRitmo(): string { global $IN; $r = (string) ($IN['ritmo'] ?? '10+0'); if (!isset(AJ_RITMOS[$r])) falla('Ritmo no válido.'); return $r; }
 
 /* =========================================================
    Acciones
@@ -472,6 +541,107 @@ case 'revancha': {   // la primera persona que la pide abre una sala nueva; la o
     if (!$s || $s['ganador'] === null || !$s['j2'] || ((int) $s['j1'] !== (int) $me['id'] && (int) $s['j2'] !== (int) $me['id'])) { $db->rollBack(); falla('No se puede pedir revancha aquí.', 409); }
     if ($s['sig']) { $db->commit(); salir(['codigo' => $s['sig']]); }
     $n = nuevaSala((int) $me['id'], 0); q('UPDATE salas SET sig = ? WHERE codigo = ?', [$n, $c]); $db->commit();
+    salir(['codigo' => $n]);
+}
+/* ----- Duelo en vivo (ajedrez) ----- */
+case 'aj_sala': {   // sala privada para invitar por enlace
+    $me = yo(); limite('ajsala:' . $me['id'], 20, 600);
+    salir(['codigo' => ajNueva((int) $me['id'], 0, ajRitmo())]);
+}
+case 'aj_buscar': {   // emparejar con alguien que espere con el mismo ritmo, o abrir sala pública y esperar
+    $me = yo(); limite('ajbuscar:' . $me['id'], 30, 600); $r = ajRitmo();
+    $db->beginTransaction();
+    $p = uno('SELECT * FROM ajpartidas WHERE publica = 1 AND ritmo = ? AND j2 IS NULL AND ganador IS NULL AND j1 != ? AND v1 > ? ORDER BY creado LIMIT 1', [$r, $me['id'], $AHORA - 8]);
+    if ($p) { ajEntrar($p, (int) $me['id']); $db->commit(); salir(['codigo' => $p['codigo']]); }
+    $c = ajNueva((int) $me['id'], 1, $r); $db->commit(); salir(['codigo' => $c]);
+}
+case 'aj_unirse': {
+    $me = yo(); $c = ajCod();
+    $db->beginTransaction();
+    $p = ajFila($c); if (!$p) { $db->rollBack(); falla('Esa partida no existe.', 404); }
+    $p = ajVencida($p);
+    if ((int) $p['j1'] !== (int) $me['id'] && (int) $p['j2'] !== (int) $me['id']) {
+        if ($p['j2'] || $p['ganador'] !== null) { $db->rollBack(); falla('Esa partida ya empezó o terminó.', 409); }
+        ajEntrar($p, (int) $me['id']);
+    }
+    $db->commit();
+    salir(ajVista(ajFila($c), (int) $me['id']));
+}
+case 'aj_estado': {   // se consulta cada segundo; si nada cambió responde corto
+    $me = yo(); $c = ajCod(); $n = (int) ($IN['n'] ?? 0);
+    $p = ajFila($c); if (!$p) falla('Esa partida no existe.', 404);
+    $k = (int) $p['j1'] === (int) $me['id'] ? 'v1' : ((int) $p['j2'] === (int) $me['id'] ? 'v2' : null);
+    if (!$k) falla('No estás en esta partida.', 403);
+    if ($AHORA - (int) $p[$k] >= 8) { q("UPDATE ajpartidas SET $k = ? WHERE codigo = ?", [$AHORA, $c]); $p[$k] = $AHORA; }   // presencia: basta escribir cada 8 s
+    $p = ajVencida($p);
+    salir(ajVista($p, (int) $me['id'], $n === (int) $p['ver']));
+}
+case 'aj_mover': {
+    $me = yo(); limite('ajmover:' . $me['id'], 120, 60); ajReglas();
+    $c = ajCod(); $uci = strtolower((string) ($IN['m'] ?? ''));
+    $db->beginTransaction();
+    $p = ajFila($c); if (!$p) { $db->rollBack(); falla('Esa partida no existe.', 404); }
+    $p = ajVencida($p); $yo = ajColorDe($p, (int) $me['id']);
+    if (!$yo || !$p['j2'] || $p['ganador'] !== null) { $db->commit(); falla('La partida no está en juego.', 409); }
+    $mov = ajMovidas($p); $turno = $mov % 2 ? 'b' : 'w';
+    if ($turno !== $yo) { $db->rollBack(); falla('Espera tu turno.', 409); }
+    if (isset($IN['k']) && (int) $IN['k'] !== $mov) { $db->rollBack(); falla('La partida cambió. Mira el tablero de nuevo.', 409); }   // jugada pensada sobre una posición vieja
+    $e = ajLeer($p['fen']); $m = ajBuscar($e, $uci);
+    if (!$m) { $db->rollBack(); falla('Esa jugada no es válida.', 422); }
+    $ms = ajMs(); $rb = (int) $p['rb']; $rn = (int) $p['rn']; $inc = AJ_RITMOS[$p['ritmo']][1];
+    if ($mov >= 2) {   // el reloj solo corre después de la primera jugada de cada uno
+        $gast = max(0, $ms - (int) $p['desde'] - AJ_LAG);
+        if ($yo === 'w') $rb = $rb - $gast + $inc; else $rn = $rn - $gast + $inc;
+    }
+    $n = ajHacer($e, $m); $claves = $p['claves'] === '' ? [] : explode(' ', $p['claves']); $claves[] = ajClave($n);
+    $fin = ajFinal($n, $claves);
+    $tablas = $p['tablas'] !== '' && $p['tablas'] !== $yo ? '' : $p['tablas'];   // jugar en vez de aceptar rechaza las tablas ofrecidas
+    $vk = (int) $p['j1'] === (int) $me['id'] ? 'v1' : 'v2';
+    q("UPDATE ajpartidas SET fen = ?, jugadas = ?, claves = ?, rb = ?, rn = ?, desde = ?, ganador = ?, motivo = ?, tablas = ?, ver = ver + 1, actualizado = ?, $vk = ? WHERE codigo = ?",
+        [ajFen($n), ltrim($p['jugadas'] . ' ' . $uci), implode(' ', $claves), max(0, $rb), max(0, $rn), $ms, $fin[0] ?? null, $fin[1] ?? null, $fin ? '' : $tablas, $AHORA, $AHORA, $c]);
+    $db->commit();
+    salir(ajVista(ajFila($c), (int) $me['id']));
+}
+case 'aj_tablas': {   // ofrecer, aceptar o rechazar tablas
+    $me = yo(); $c = ajCod(); $op = (string) ($IN['op'] ?? '');
+    if ($op === 'ofrecer') limite('ajtab:' . $me['id'] . ':' . $c, 3, 7200);   // máximo 3 ofertas por partida
+    $db->beginTransaction();
+    $p = ajFila($c); if (!$p) { $db->rollBack(); falla('Esa partida no existe.', 404); }
+    $p = ajVencida($p); $yo = ajColorDe($p, (int) $me['id']);
+    if (!$yo || !$p['j2'] || $p['ganador'] !== null) { $db->commit(); falla('La partida no está en juego.', 409); }
+    if ($op === 'ofrecer') {
+        if ($p['tablas'] === '') { q("UPDATE ajpartidas SET tablas = ?, ver = ver + 1 WHERE codigo = ? AND ganador IS NULL", [$yo, $c]); }
+        elseif ($p['tablas'] !== $yo) { ajTerminar($p, '=', 'acuerdo'); }   // los dos las ofrecieron: hay acuerdo
+    } elseif ($op === 'aceptar') {
+        if ($p['tablas'] === '' || $p['tablas'] === $yo) { $db->rollBack(); falla('No hay tablas para aceptar.', 409); }
+        ajTerminar($p, '=', 'acuerdo');
+    } elseif ($op === 'rechazar') {
+        if ($p['tablas'] !== '' && $p['tablas'] !== $yo) q("UPDATE ajpartidas SET tablas = '', ver = ver + 1 WHERE codigo = ?", [$c]);
+    } else { $db->rollBack(); falla('Acción no válida.'); }
+    $db->commit();
+    salir(ajVista(ajFila($c), (int) $me['id']));
+}
+case 'aj_rendirse': {   // abandonar; si nadie ha jugado todavía, la partida se anula sin ganador
+    $me = yo(); $c = ajCod();
+    $db->beginTransaction();
+    $p = ajFila($c); if (!$p) { $db->rollBack(); falla('Esa partida no existe.', 404); }
+    $yo = ajColorDe($p, (int) $me['id']); if (!$yo) { $db->rollBack(); falla('No estás en esta partida.', 403); }
+    if ($p['ganador'] === null) {
+        if (!$p['j2']) ajTerminar($p, 'x', 'nadie');
+        elseif (ajMovidas($p) < 2) ajTerminar($p, 'x', 'anulada');
+        else ajTerminar($p, $yo === 'w' ? 'b' : 'w', 'rindio');
+    }
+    $db->commit();
+    salir(ajVista(ajFila($c), (int) $me['id']));
+}
+case 'aj_revancha': {   // la primera persona que la pide abre la sala, con los colores cambiados; la otra la ve en su próxima consulta
+    $me = yo(); $c = ajCod();
+    $db->beginTransaction();
+    $p = ajFila($c); $yo = $p ? ajColorDe($p, (int) $me['id']) : '';
+    if (!$p || $p['ganador'] === null || !$p['j2'] || !$yo) { $db->rollBack(); falla('No se puede pedir revancha aquí.', 409); }
+    if ($p['sig']) { $db->commit(); salir(['codigo' => $p['sig']]); }
+    $n = ajNueva((int) $me['id'], 0, $p['ritmo'], $yo === 'w' ? 'b' : 'w');
+    q('UPDATE ajpartidas SET sig = ?, ver = ver + 1 WHERE codigo = ?', [$n, $c]); $db->commit();
     salir(['codigo' => $n]);
 }
 }

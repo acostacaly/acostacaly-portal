@@ -1,0 +1,13 @@
+Ajedrez de Hoy. (acostacaly.com/juegos)
+
+Este juego usa software y dibujos de terceros, con sus licencias:
+
+- Stockfish.js (motor de ajedrez del rival automático): stockfish.js, stockfish.wasm y stockfish.asm.js.
+  Licencia GPL-3.0 (texto completo en COPYING.txt). Código fuente: https://github.com/nmrugg/stockfish.js
+  (versión 10.0.2 del paquete npm "stockfish") y https://github.com/official-stockfish/Stockfish
+  Se usa sin modificar.
+- chess.js 1.4.0 (reglas en el teléfono), licencia BSD-2-Clause, (c) Jeff Hlywa. https://github.com/jhlywa/chess.js
+  El aviso completo va al inicio de ajedrez.js.
+- Piezas: Wikimedia Commons, autores Cburnett y Rfc1394, licencia CC BY-SA 3.0
+  (https://creativecommons.org/licenses/by-sa/3.0/), adaptadas por shaack para cm-chessboard
+  (https://github.com/shaack/cm-chessboard). Las usamos sin otros cambios que el nombre de cada pieza.

@@ -174,6 +174,11 @@ const tensoJ = (() => {
 /* Estilos de la capa de diversión: van con este archivo para que la portada no cambie. */
 (() => { if (document.getElementById('jFun')) return; const st = document.createElement('style'); st.id = 'jFun'; st.textContent = `.j-fx{position:fixed;inset:0;pointer-events:none;z-index:310;overflow:hidden}
 .j-cab-d{display:flex;gap:8px}
+.jc.aj-jc{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px;background:linear-gradient(135deg,color-mix(in srgb,#e8c48a 16%,var(--card)),var(--card) 70%)}
+.jc.aj-jc .aj-ic{width:52px;height:52px;flex:none;font-size:34px;font-family:inherit;color:#e8c48a;background:repeating-conic-gradient(color-mix(in srgb,#e8c48a 22%,transparent) 0 25%,transparent 0 50%) 0 0/26px 26px}
+.aj-jc-t{display:flex;flex-direction:column;gap:4px;min-width:0}.aj-jc-t b{margin-top:0!important}
+.aj-nuevo{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:999px;background:#e8c48a;color:#1a1206;vertical-align:2px;margin-left:4px}
+.j-arte-ajedrez{color:#e8c48a}
 .j-fx i{position:absolute;border-radius:50%;will-change:transform,opacity}
 .j-flota{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:900;font-size:20px;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:.5px rgba(0,0,0,.25);text-shadow:0 2px 0 rgba(0,0,0,.25),0 4px 16px rgba(0,0,0,.45);animation:jFlota 1.25s cubic-bezier(.2,.9,.3,1) forwards}
 .j-flota.grande{font-size:30px;background:linear-gradient(135deg,#ffe066,#ffb020 45%,#ff7ac6);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:0;text-shadow:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25)) drop-shadow(0 6px 14px rgba(0,0,0,.35))}
@@ -411,6 +416,13 @@ const AYUDA = {
   fruteria: ['Frutería', [['Elige', 'Toca un vaso para tomar la fruta de arriba (y las iguales que estén debajo de ella).'], ['Sirve', 'Toca otro vaso para pasarlas. Solo caen sobre la misma fruta o en un vaso vacío, y cada vaso lleva 4.'], ['Licúa', 'Un vaso con 4 frutas iguales se vuelve jugo. Gana cuando todos los jugos estén listos.'], ['La canasta', 'Guarda una fruta suelta cuando te trabes. Te salva, pero quita el oro. También puedes deshacer.']], 'Medallas: oro sin canasta ni deshacer · plata hasta 3 deshacer · bronce al terminar'],
   sudoku: ['Sudoku', [['La regla', 'Cada fila, columna y caja de 3×3 lleva los números del 1 al 9 sin repetir.'], ['Cómo jugar', 'Toca una casilla vacía y luego el número.'], ['Notas', 'Con ✎ anotas posibles números en pequeño.'], ['Tienes 3 vidas', 'Cada número equivocado cuesta una vida. También tienes 3 pistas.']], 'Medallas: oro sin errores ni pistas · plata con 1 error o pista · bronce al terminar'],
   c4: ['Conecta 4', [['Tu turno', 'Toca una columna para soltar tu ficha verde. Cae hasta el fondo.'], ['Gana', 'Junta cuatro seguidas: horizontal, vertical o en diagonal.'], ['Defiende', 'Mira las jugadas de la máquina (rojas) y bloquea sus líneas de tres.']], 'Medallas: ganar en Fácil bronce · Normal plata · Difícil oro'],
+  ajedrez: ['Ajedrez', [['El objetivo', 'Dar jaque mate: atacar al rey rival de forma que no tenga cómo escapar. Las blancas mueven primero y luego se turnan.'],
+    ['Cómo mover', 'Toca una pieza tuya y verás puntos donde puede ir. Toca la casilla o arrastra la pieza. Si una jugada no vale, te explico por qué.'],
+    ['Las piezas', 'Peón: avanza 1 (o 2 al empezar) y captura en diagonal. Caballo: salta en L. Alfil: en diagonal. Torre: en línea recta. Dama: recta y diagonal. Rey: una casilla a cualquier lado.'],
+    ['Jaque', 'Si atacan a tu rey estás en jaque y debes salvarlo: muévelo, tapa el ataque o captura a quien ataca. Si no hay forma, es jaque mate.'],
+    ['Jugadas especiales', 'Enroque: arrastra el rey dos casillas hacia una torre y la torre salta a su lado. Coronación: el peón que llega al otro extremo se vuelve dama (u otra pieza). Al paso: si un peón rival avanza dos y queda junto al tuyo, puedes capturarlo en la siguiente jugada.'],
+    ['Tablas y reloj', 'Es empate si el que mueve no tiene jugadas y no está en jaque (ahogado), si no quedan piezas para dar mate, si la posición se repite 3 veces o por acuerdo. En vivo cada uno tiene su reloj: si se te acaba, pierdes.']],
+    'Medallas: ganarle a la máquina en Fácil bronce · Medio plata · Difícil oro. El botón 💡 activa o quita las explicaciones.'],
   palabra: ['Palabra', [['Adivina', 'Escribe una palabra de 5 letras y toca Enviar. Tienes 6 intentos.'], ['Pistas de color', 'Verde: letra en su lugar. Amarillo: está en la palabra, en otro lugar. Gris: no está.'], ['Todos igual', 'La Palabra del día es la misma para todos. Compara tu resultado.']], 'Medallas: 1-2 intentos oro · 3-4 plata · 5-6 bronce'],
 };
 function ayuda(id, alCerrar) {
@@ -427,11 +439,11 @@ function conectarCabecera(id) {
   J.querySelectorAll('[data-ay]').forEach(b => b.onclick = () => ayuda(id));
   J.querySelectorAll('[data-son]').forEach(b => b.onclick = () => { store.set('jSonido', !conSonido()); b.textContent = conSonido() ? '🔊' : '🔈'; if (!conSonido()) tensoJ.calma(); sonar('tic'); });
 }
-const ARTE = { sudoku: '🧩', acueducto: '💧', fruteria: '<span>🍍</span><span>🍓</span><span>🥭</span>', c4: '<i></i><i></i><i></i><i></i>' };
+const ARTE = { sudoku: '🧩', acueducto: '💧', fruteria: '<span>🍍</span><span>🍓</span><span>🥭</span>', c4: '<i></i><i></i><i></i><i></i>', ajedrez: '<span>♞</span><span>♛</span><span>♜</span>' };
 const arte = id => `<div class="j-arte j-arte-${id}" aria-hidden="true">${ARTE[id]}</div>`;
 const MEDALLA = { bronce: ['Bronce', '#d08a4c'], plata: ['Plata', '#c9d3e0'], oro: ['Oro', '#ffc94d'], diamante: ['Diamante', '#7fe8ff'] };
-const FIN_TONO = { bloques: '#ffb020', sudoku: '#a07cff', palabra: '#ffb020', acueducto: '#4cc3ff', fruteria: '#ff7ac6', c4: '#34e0b4' };
-const FIN_ICONO = { bloques: '🧱', sudoku: '🧩', palabra: '🔤', acueducto: '💧', fruteria: '🍓', c4: '🔴' };
+const FIN_TONO = { bloques: '#ffb020', sudoku: '#a07cff', palabra: '#ffb020', acueducto: '#4cc3ff', fruteria: '#ff7ac6', c4: '#34e0b4', ajedrez: '#e8c48a' };
+const FIN_ICONO = { bloques: '🧱', sudoku: '🧩', palabra: '🔤', acueducto: '💧', fruteria: '🍓', c4: '🔴', ajedrez: '♟️' };
 /* Resumen de fin de partida (v41): veredicto claro, cuánto faltó para el récord, la escalera de medallas,
    el avance de nivel y un reto concreto para la siguiente. Todo entra animado y en orden. */
 function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio, online }) {
@@ -498,6 +510,17 @@ function hojaJuego(titulo, id, fn) {
     () => { limpiar(); limpiar = () => {}; tensoJ.calma(); temaJ = ''; pintarJuegos(); });
 }
 
+/* El ajedrez vive en su propio archivo (/ajedrez/ajedrez.js) y se descarga solo la primera vez que alguien lo abre. */
+let ajedrezCarg = null;
+function cargarAjedrez() {
+  if (!ajedrezCarg) ajedrezCarg = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/ajedrez/ajedrez.js?v=' + VER; sc.onload = ok; sc.onerror = () => { ajedrezCarg = null; sc.remove(); no(); }; document.head.appendChild(sc); });
+  return ajedrezCarg;
+}
+const jAjedrezMenuF = () => jAjedrezMenu();
+function abrirAjedrez(fn, titulo = 'Ajedrez') {
+  cargarAjedrez().then(() => hojaJuego(titulo, 'ajedrez', fn)).catch(() => toast('No cargó el ajedrez. Revisa la conexión e inténtalo de nuevo.'));
+}
+
 /* ---------- Portada ---------- */
 function pintarJuegos() {
   const el = $('#jx'); if (!el) return;
@@ -525,6 +548,7 @@ function pintarJuegos() {
       <button class="jc" data-a="acueductol"><span class="ic ac-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M3 12h7v-7M10 12v7M10 12h11"/></svg></span><b>Acueducto ${med('acueducto')}</b><small>Gira los tubos y lleva el agua</small><span class="r">${(() => { const h = store.get('acuHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
       <button class="jc" data-a="fruterial"><span class="ic fr-ic">🍓</span><b>Frutería ${med('fruteria')}</b><small>Ordena frutas y prepara jugos</small><span class="r">${(() => { const h = store.get('frHist', {})[f]; return h && h.ok ? `Del día en ${fmtT(h.t)}` : `Tablero del día #${n}`; })()}</span></button>
       <button class="jc" data-a="c4"><span class="ic c4i"><i></i><i></i><i></i><i></i></span><b>Conecta 4 ${med('c4')}</b><small>Contra la máquina</small><span class="r">${(() => { const s = store.get('c4Stats', { g: 0, p: 0, j: 0 }); return s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Sin partidas'; })()}</span></button>
+      <button class="jc aj-jc" data-a="ajedrez"><span class="ic aj-ic">♞</span><span class="aj-jc-t"><b>Ajedrez ${med('ajedrez')} <em class="aj-nuevo">Nuevo</em></b><small>Contra la máquina o en vivo contra otra persona</small><span class="r">${(() => { const s = store.get('ajStats', { g: 0, p: 0, j: 0 }), v = store.get('ajVivo', { g: 0, p: 0, j: 0 }); return v.j ? `En vivo: ${v.g} ganadas de ${v.j}` : s.j ? `Tú ${s.g} – ${s.p} Máquina` : 'Aprende jugando, con ayudas'; })()}</span></span></button>
       <button class="jc" data-a="sudokul"><span class="ic">9×9</span><b>Sudoku libre</b><small>Fácil, medio o difícil</small><span class="r">${store.get('sudLibres', 0) ? plural(store.get('sudLibres'), 'resuelto') : 'Sin partidas'}</span></button>
     </div>`;
   el.onclick = e => {
@@ -542,6 +566,7 @@ function pintarJuegos() {
     else if (a === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
     else if (a === 'fruterial') hojaJuego('Frutería', 'fruteria', jFruteriaMenu);
     else if (a === 'c4') hojaJuego('Conecta 4', 'c4', jC4Menu);
+    else if (a === 'ajedrez') abrirAjedrez(jAjedrezMenuF);
   };
   $('#jStats').textContent = `Nivel ${lv.n} · ${R.hechos.length}/3 retos hoy`;
   pulsar(el);
@@ -1825,10 +1850,11 @@ function ligaInvitar(c) {
 // El enlace se lee una sola vez y se quita de la barra de direcciones, para que recargar no lo vuelva a abrir.
 (() => {
   const q = new URLSearchParams(location.search), lee = k => (q.get(k) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
-  const c = lee('reto'), du = lee('duelo');
-  if (!c && !du) return;
-  q.delete('reto'); q.delete('duelo'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  const c = lee('reto'), du = lee('duelo'), aj = lee('ajedrez');
+  if (!c && !du && !aj) return;
+  q.delete('reto'); q.delete('duelo'); q.delete('ajedrez'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
   if (c) setTimeout(() => ligaAbrirReto(c), 350);
+  else if (aj) setTimeout(() => abrirAjedrez(() => ajDuelo('unir', aj), 'Ajedrez en vivo'), 350);
   else setTimeout(() => hojaJuego('Conecta 4 en vivo', 'c4', () => ligaDuelo('unir', du)), 350);
 })();
 

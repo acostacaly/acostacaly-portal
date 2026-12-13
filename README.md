@@ -63,6 +63,13 @@ La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más de
 - El cliente está en `src/liga_src.js`. Cada partida lleva `lg` (modo, semilla, nivel, ficha y curva) dentro de su estado guardado.
 - Duelo en vivo de Conecta 4: desde el menú de Conecta 4 se busca rival (sala pública) o se invita con `/juegos/?duelo=CÓDIGO` (sala privada). El servidor guarda el tablero y valida cada jugada; cada teléfono consulta `estado` cada segundo. Hay 45 s por jugada; quien deja de responder 25 s pierde, y una sala sin rival se cierra a los 10 minutos.
 
+## Ajedrez
+- `ajedrez/ajedrez.js` lo arma `src/build.py` con `src/vendor/chess.js` (reglas en el teléfono, BSD-2), `src/vendor/piezas.svg` (piezas de Wikimedia, CC BY-SA 3.0) y `src/ajedrez_src.js`. Se descarga solo al abrir el ajedrez.
+- Contra la máquina: Stockfish 10 (`ajedrez/stockfish.js` + `.wasm`, y `.asm.js` para teléfonos sin WebAssembly) corre en el teléfono, en un Worker. Fácil, Medio y Difícil cambian la fuerza; si el motor no carga, juega un rival sencillo de reserva. Licencias en `ajedrez/LEEME.txt`.
+- En vivo: acciones `aj_*` de `liga.php`, tabla `ajpartidas`. El servidor valida cada jugada con `lib/ajedrez.php` (mismas reglas que chess.js: probado con `src/pruebas/ajedrez_vs_chessjs.js`, 0 diferencias en más de 50.000 posiciones) y lleva los relojes (5 min, 10 min o 15 min + 10 s). Cada uno tiene 30 s para su primera jugada; quien deja de consultar 40 s pierde. `aj_estado` responde corto si nada cambió y solo escribe la presencia cada 8 s.
+- Enlace de invitación: `/juegos/?ajedrez=CÓDIGO`.
+- Escala: sirve para cientos de partidas a la vez en el hosting compartido. Para miles, el paso natural es pasar el tiempo real a un servicio como Supabase Realtime.
+
 ## Netflix (sección Social)
 `social.php` arma desde TMDB (región Colombia, disponible en Netflix) varias listas: lo más visto, estrenos de los últimos 4 meses, en español, para reír, suspenso, acción, en familia, terror, documentales y joyas (mejor calificadas). Todo va en un solo `pool` (`nf` en la respuesta) y se renueva cada 6 horas en `cache/netflix3.json`; si TMDB falla, queda la copia anterior. `netflix` sigue saliendo como lista simple de lo más visto para versiones viejas de la app.
 
