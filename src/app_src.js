@@ -1216,7 +1216,7 @@ $('#tasas').addEventListener('click', e => {
   gPar = 'oro'; $$('#gPar button').forEach(x => x.classList.toggle('on', x.dataset.p === 'oro')); pintarGrafico();
   const g = $('#gSvg'); if (g) g.closest('.cardx, section, div').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
-// --- Calculadora (v82): cuentas + equivalencia en vivo en pesos, dólares, euros y gramos de oro ---
+// --- Calculadora (v82, v85 sin oro): cuentas + equivalencia en vivo en pesos, dólares y euros ---
 function calcEvaluar(ex) {
   // Analizador propio (sin eval): números, + − × ÷ y paréntesis implícitos por precedencia; % = dividir entre 100
   const t = ex.replace(/,/g, '.').match(/\d*\.?\d+%?|[+\-×÷]/g) || []; let i = 0;
@@ -1225,18 +1225,17 @@ function calcEvaluar(ex) {
   let v = term(); while (t[i] === '+' || t[i] === '-') { const o = t[i++], w = term(); v = o === '+' ? v + w : v - w; }
   if (i < t.length) throw 0; return v;
 }
-// Unidades por cada dólar, con las tasas que ya tiene la app (también sin señal, de lo guardado). El oro va en gramos.
+// Unidades por cada dólar, con las tasas que ya tiene la app (también sin señal, de lo guardado).
 function tasasCalc() {
   if (!fx || !fx.cop) return null;
   const r = { cop: fx.cop, usd: 1 }; if (fx.eur) r.eur = fx.eur;
-  const o = oroHoy(); if (o && o.gr > 0) r.oro = fx.cop / o.gr;   // gramos por dólar, con el mismo precio en pesos del gramo que muestra Finanzas
   return r;
 }
-const CALC_MON = { cop: ['COP', 'Pesos', '$'], usd: ['USD', 'Dólares', 'US$'], eur: ['EUR', 'Euros', '€'], oro: ['ORO', 'Gramos de oro', ''] };
-function calcMonto(k, v) {   // cifra con su símbolo: $ 12.500 · US$ 3,20 · € 2,75 · 1,250 g
+const CALC_MON = { cop: ['COP', 'Pesos', '$'], usd: ['USD', 'Dólares', 'US$'], eur: ['EUR', 'Euros', '€'] };
+function calcMonto(k, v) {   // cifra con su símbolo: $ 12.500 · US$ 3,20 · € 2,75
   if (!isFinite(v)) return '—';
-  const a = Math.abs(v), n = a && a < (k === 'oro' ? 0.001 : 0.01) ? nfAuto(v) : k === 'oro' ? nf(v, a >= 100 ? 1 : a >= 1 ? 2 : 3) : nf(v, k === 'cop' && a >= 100 ? 0 : 2);
-  return k === 'oro' ? n + ' g' : CALC_MON[k][2] + ' ' + n;
+  const a = Math.abs(v), n = a && a < 0.01 ? nfAuto(v) : nf(v, k === 'cop' && a >= 100 ? 0 : 2);
+  return CALC_MON[k][2] + ' ' + n;
 }
 function calcBonito(ex) {    // 1234567.5×3 → 1.234.567,5 × 3
   return ex.replace(/\d+(\.\d*)?%?/g, m => { const p = m.endsWith('%'), [e, d] = (p ? m.slice(0, -1) : m).split('.'); return e.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d !== undefined ? ',' + d : '') + (p ? '%' : ''); })
@@ -1245,15 +1244,16 @@ function calcBonito(ex) {    // 1234567.5×3 → 1.234.567,5 × 3
 function abrirCalculadora() {
   metrica('calculadora');
   let ex = '', ultimo = null, mon = store.get('calcMon', 'cop'), salto = false;
+  if (!(mon in CALC_MON)) mon = 'cop';   // quien la dejó en oro (v82–v84) vuelve a pesos
   abrirHoja('Calculadora', c => {
-    const fmt = v => {   // dinero con 2 decimales (o ninguno si es entero); cifras pequeñas con más; el oro hasta 3
+    const fmt = v => {   // dinero con 2 decimales (o ninguno si es entero); cifras pequeñas con más
       if (!isFinite(v)) return 'Error'; const a = Math.abs(v); if (a >= 1e15) return v.toExponential(6);
-      const max = mon === 'oro' ? (a < 1 ? 4 : 3) : a && a < 1 ? 6 : 2, min = mon === 'oro' || a < 1 || !(a % 1) || Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 2;
+      const max = a && a < 1 ? 6 : 2, min = a < 1 || !(a % 1) || Math.abs(v - Math.round(v)) < 1e-9 ? 0 : 2;
       return new Intl.NumberFormat('es-CO', { minimumFractionDigits: Math.min(min, max), maximumFractionDigits: max }).format(v);
     };
     const valor = () => { try { return ex ? calcEvaluar(ex.replace(/[+\-×÷]$/, '')) : 0; } catch { return null; } };
     const base = () => ultimo !== null && !ex ? ultimo : valor();
-    const hist = () => { const h = store.get('calcHist', []); return Array.isArray(h) ? h.filter(x => x && typeof x.e === 'string' && isFinite(x.r)) : []; };
+    const hist = () => { const h = store.get('calcHist', []); return Array.isArray(h) ? h.filter(x => x && typeof x.e === 'string' && isFinite(x.r) && (!x.m || x.m in CALC_MON)) : []; };
     c.innerHTML = `<div class="calc">
       <div class="calc-mon" role="tablist" aria-label="Moneda de la cuenta"></div>
       <div class="calc-pan">
@@ -1268,13 +1268,13 @@ function abrirCalculadora() {
     </div>`;
     const $c = s => c.querySelector(s);
     const pinta = () => {
-      const T = tasasCalc(); if (mon === 'oro' && !(T && T.oro)) mon = 'cop';
+      const T = tasasCalc();
       const ks = Object.keys(CALC_MON).filter(k => k === 'cop' || (T && T[k]));
-      $c('.calc-mon').innerHTML = ks.map(k => `<button type="button" role="tab" data-m="${k}" class="calc-m-${k}${k === mon ? ' on' : ''}" aria-selected="${k === mon}"><b>${CALC_MON[k][0]}</b><small>${k === 'oro' ? 'Oro (g)' : CALC_MON[k][1]}</small></button>`).join('');
+      $c('.calc-mon').innerHTML = ks.map(k => `<button type="button" role="tab" data-m="${k}" class="calc-m-${k}${k === mon ? ' on' : ''}" aria-selected="${k === mon}"><b>${CALC_MON[k][0]}</b><small>${CALC_MON[k][1]}</small></button>`).join('');
       const v = valor(), b = base(), fin = ultimo !== null && !ex;
       $c('.calc-chip').innerHTML = `<i class="calc-m-${mon}"></i>${CALC_MON[mon][1]}`;
       $c('.calc-exp').textContent = fin ? (c._ultEx ? calcBonito(c._ultEx) + ' =' : '') : calcBonito(ex);
-      const txt = v === null && !fin ? '…' : !isFinite(b) ? 'No se puede dividir entre 0' : (mon === 'oro' ? '' : CALC_MON[mon][2] + ' ') + fmt(b) + (mon === 'oro' ? ' g' : ''), r = $c('.calc-res');
+      const txt = v === null && !fin ? '…' : !isFinite(b) ? 'No se puede dividir entre 0' : CALC_MON[mon][2] + ' ' + fmt(b), r = $c('.calc-res');
       r.textContent = txt; r.style.setProperty('--fs', txt.length > 19 ? '22px' : txt.length > 15 ? '27px' : txt.length > 11 ? '33px' : '42px');
       if (salto) { r.classList.remove('salta'); void r.offsetWidth; r.classList.add('salta'); salto = false; }
       c.querySelectorAll('.calc-t .op').forEach(x => x.classList.toggle('on', ex.endsWith(x.dataset.k)));
@@ -1284,7 +1284,7 @@ function abrirCalculadora() {
       else {
         const usd = (b !== null && isFinite(b) ? b : 0) / T[mon];
         eq.innerHTML = `<div class="calc-eq-f">${ks.filter(k => k !== mon).map(k => `<button type="button" class="calc-eqv calc-m-${k}" data-eq="${k}" data-v="${usd * T[k]}"><small>${CALC_MON[k][1]}</small><b>${calcMonto(k, usd * T[k])}</b></button>`).join('')}</div>
-          <p class="calc-nota">TRM $ ${nf(T.cop)}${T.eur ? ` · euro ${calcMonto('cop', T.cop / T.eur)}` : ''}${T.oro ? ` · oro ${calcMonto('cop', T.cop / T.oro)} el gramo` : ''}. Toca una cifra para seguir la cuenta en esa moneda.</p>`;
+          <p class="calc-nota">TRM $ ${nf(T.cop)}${T.eur ? ` · euro ${calcMonto('cop', T.cop / T.eur)}` : ''}. Toca una cifra para seguir la cuenta en esa moneda.</p>`;
       }
       const h = hist();
       $c('.calc-his').innerHTML = h.length ? `<div class="calc-his-h"><span>Cuentas recientes</span><button type="button" data-hborrar>Borrar</button></div>`
@@ -1314,7 +1314,7 @@ function abrirCalculadora() {
       const b = e.target.closest('[data-k]'); if (b) { b.classList.remove('toca'); void b.offsetWidth; b.classList.add('toca'); return tecla(b.dataset.k); }
       const m = e.target.closest('[data-m]'); if (m) { mon = m.dataset.m; store.set('calcMon', mon); return pinta(); }
       const q = e.target.closest('[data-eq]');
-      if (q) { const v = +q.dataset.v; if (!isFinite(v)) return; mon = q.dataset.eq; store.set('calcMon', mon); const a = Math.abs(v), d = mon === 'oro' ? (a >= 100 ? 1 : a >= 1 ? 2 : 3) : mon === 'cop' && a >= 100 ? 0 : 2; ultimo = a && a < 0.01 && mon !== 'cop' ? +v.toPrecision(3) : Math.round(v * 10 ** d) / 10 ** d; c._ultEx = ''; ex = ''; salto = true; metrica('calc_convertir'); return pinta(); }
+      if (q) { const v = +q.dataset.v; if (!isFinite(v)) return; mon = q.dataset.eq; store.set('calcMon', mon); const a = Math.abs(v), d = mon === 'cop' && a >= 100 ? 0 : 2; ultimo = a && a < 0.01 && mon !== 'cop' ? +v.toPrecision(3) : Math.round(v * 10 ** d) / 10 ** d; c._ultEx = ''; ex = ''; salto = true; metrica('calc_convertir'); return pinta(); }
       const h = e.target.closest('[data-h]');
       if (h) { const x = hist()[+h.dataset.h]; if (!x) return; mon = x.m in CALC_MON ? x.m : 'cop'; ultimo = x.r; c._ultEx = x.e; ex = ''; salto = true; return pinta(); }
       if (e.target.closest('[data-hborrar]')) { store.set('calcHist', []); return pinta(); }
@@ -1535,7 +1535,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 84;
+const VER = 85;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -3081,15 +3081,15 @@ const feedPortada = (() => {
       <svg class="fd-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fdO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a526" stop-opacity=".35"/><stop offset="1" stop-color="#e0a526" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#fdO)"/><path d="${d}" fill="none" stroke="#e0a526" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
       <span class="fd-pie">Últimos ${v.length} días de mercado · Pesos con la TRM oficial <i>›</i></span></button>` };
   }
-  function bCalc() {   // v82: calculadora con equivalencias (pesos, dólares, euros, oro); muestra la última cuenta si hay
+  function bCalc() {   // v82: calculadora con equivalencias (pesos, dólares, euros); muestra la última cuenta si hay
     const T = tasasCalc(); if (!T) return null;
-    const H = store.get('calcHist', []), h = Array.isArray(H) ? H.find(x => x && typeof x.e === 'string' && isFinite(x.r)) : null, m = h && h.m in CALC_MON ? h.m : 'cop';
+    const H = store.get('calcHist', []), h = Array.isArray(H) ? H.find(x => x && typeof x.e === 'string' && isFinite(x.r) && (!x.m || x.m in CALC_MON)) : null, m = h && h.m in CALC_MON ? h.m : 'cop';
     const pesos = (k, n) => calcMonto('cop', n / T[k] * T.cop);
-    const lin = [`${calcMonto('usd', 100)} = ${pesos('usd', 100)}`, T.eur ? `${calcMonto('eur', 100)} = ${pesos('eur', 100)}` : '', T.oro ? `1 g de oro = ${pesos('oro', 1)}` : ''].filter(Boolean);
+    const lin = [`${calcMonto('usd', 100)} = ${pesos('usd', 100)}`, T.eur ? `${calcMonto('eur', 100)} = ${pesos('eur', 100)}` : ''].filter(Boolean);
     return { html: `<button class="cardx fd-calc" data-fa="${act(abrirCalculadora)}">
       <span class="fd-calc-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg></span>
       <span class="fd-calc-t"><small>${h ? 'Tu última cuenta' : 'Calculadora · ¿cuánto es en pesos?'}</small>
-        <b>${h ? `${esc(calcBonito(h.e))} = <span class="mono">${esc(calcMonto(m, h.r))}</span>` : 'Haz cuentas y míralas en dólares, euros y oro'}</b>
+        <b>${h ? `${esc(calcBonito(h.e))} = <span class="mono">${esc(calcMonto(m, h.r))}</span>` : 'Haz cuentas y míralas en dólares y euros'}</b>
         <em>${lin.map(esc).join(' · ')}</em></span><i aria-hidden="true">›</i></button>` };
   }
   function bFutbol() {
