@@ -530,6 +530,7 @@ function pintarJuegos() {
   el.onclick = e => {
     if (e.target.closest('[data-lg-ap]')) { ligaApodo().then(y => { if (y) pintarJuegos(); }); return; }
     if (e.target.closest('[data-lg-rk]')) { ligaRanking(); return; }
+    if (e.target.closest('[data-lg-sem]')) { ligaRanking(null, false, 'semana'); return; }
     const s = e.target.closest('[data-son]'); if (s) { store.set('jSonido', !conSonido()); s.textContent = conSonido() ? '🔊' : '🔈'; sonar('tic'); return; }
     const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a; metrica('juego:' + a);
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
@@ -1540,9 +1541,11 @@ function ligaTablaReto(R, yo) {
 function ligaPortada() {
   const y = ligaYo();
   setTimeout(ligaPortadaCuenta, 0);
-  return `<div class="cardx lg-port"><div class="lg-port-t"><span>⚔️</span><div><b>${y ? esc(y.apodo) : 'Juega contra tus amigos'}</b><small>${y ? (y.ciudad ? esc(y.ciudad) + ' · ' : '') + 'al terminar una partida, toca «Retar a un amigo»' : 'Elige un apodo, entra al ranking de hoy y reta a quien quieras por WhatsApp'}</small></div>
+  if (y) setTimeout(ligaPremios, 400);
+  return `<div class="cardx lg-port"><div class="lg-port-t"><span>⚔️</span><div><b>${y ? esc(y.apodo) + ligaMed(store.get('ligaMeds', null)) : 'Juega contra tus amigos'}</b><small>${y ? (y.ciudad ? esc(y.ciudad) + ' · ' : '') + 'al terminar una partida, toca «Retar a un amigo»' : 'Elige un apodo, entra al ranking de hoy y reta a quien quieras por WhatsApp'}</small></div>
     <button class="btn${y ? '' : ' pri'}" data-lg-ap>${y ? 'Cambiar' : 'Elegir apodo'}</button></div>
-    <button class="lg-port-rk" data-lg-rk><span>🏆</span><div><b>Ranking de hoy</b><small class="lg-port-n">Colombia${y && y.ciudad ? ' y ' + esc(y.ciudad) : ''}, juego por juego</small></div><i aria-hidden="true">›</i></button></div>`;
+    <button class="lg-port-rk" data-lg-rk><span>🏆</span><div><b>Ranking de hoy</b><small class="lg-port-n">Colombia${y && y.ciudad ? ' y ' + esc(y.ciudad) : ''}, juego por juego</small></div><i aria-hidden="true">›</i></button>
+    <button class="lg-port-rk" data-lg-sem><span>🏅</span><div><b>Torneo de la semana</b><small class="lg-port-s">Cada juego del día suma puntos · cierra el domingo</small></div><i aria-hidden="true">›</i></button></div>`;
 }
 // Cuántas personas jugaron hoy (se pinta después, sin frenar la portada).
 let LG_RES = null;
@@ -1553,7 +1556,36 @@ async function ligaPortadaCuenta() {
     const n = Object.values(LG_RES.r.jugaron || {}).reduce((a, b) => a + b, 0);
     if (n && el.isConnected) el.textContent = `${plural(n, 'partida')} del día en Colombia hasta ahora`;
   } catch {}
+  const es = document.querySelector('.lg-port-s'); if (!es) return;
+  try {
+    const W = await ligaApi('semana'); if (!es.isConnected) return;
+    es.textContent = W.yo ? `Vas de ${W.yo.pos} con ${nf(W.yo.puntos, 0)} puntos · cierra en ${ligaQueda(W.quedan)}` : `${W.total ? plural(W.total, 'persona') + ' compitiendo' : 'Arranca tú'} · cierra en ${ligaQueda(W.quedan)}`;
+  } catch {}
 }
+const ligaQueda = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return d ? `${plural(d, 'día')}${h ? ' y ' + h + ' h' : ''}` : h ? `${h} h` : `${Math.max(1, Math.round(s / 60))} min`; };
+const LG_PREMIO = { oro: ['🥇', 'oro'], plata: ['🥈', 'plata'], bronce: ['🥉', 'bronce'] };
+// Premios del torneo: se avisan una vez y se cobran como XP.
+let LG_PREMIOS_VISTO = false;
+async function ligaPremios() {
+  if (LG_PREMIOS_VISTO || !ligaYo()) return; LG_PREMIOS_VISTO = true;
+  let P; try { P = await ligaApi('premios'); } catch { return; }
+  store.set('ligaMeds', P.medallas && Object.keys(P.medallas).length ? P.medallas : null);
+  const p = (P.pendientes || [])[0]; if (!p) return;
+  const [ico, nom] = LG_PREMIO[p.medalla] || ['🏅', p.medalla];
+  const ov = document.createElement('div'); ov.className = 'lg-modal';
+  ov.innerHTML = `<div class="lg-modal-c lg-premio"><div class="lg-premio-ic">${ico}</div><h3>¡Puesto ${p.puesto} en el torneo de la semana!</h3>
+    <p>Hiciste ${nf(p.puntos, 0)} puntos en la semana del ${ligaFechaCorta(p.semana)}. Ganaste la medalla de ${nom} y ${nf(p.xp, 0)} XP.</p>
+    <div class="acc2"><button class="btn pri" data-si>Cobrar ${nf(p.xp, 0)} XP</button></div></div>`;
+  document.body.appendChild(ov);
+  const b = ov.querySelector('[data-si]');
+  b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await ligaApi('cobrar', { semana: p.semana }); if (r.xp) { sumarXP(r.xp, 'torneo'); confeti(); sonar('sube'); } metrica('liga:premio:' + p.medalla); }
+    catch (e) { toast(e.message); b.disabled = false; return; }
+    ov.remove(); if (P.pendientes.length > 1) { LG_PREMIOS_VISTO = false; ligaPremios(); } else if (typeof pintarJuegos === 'function' && document.querySelector('.lg-port')) pintarJuegos();
+  };
+}
+const ligaFechaCorta = f => { const [a, m, d] = f.split('-').map(Number); return `${d} de ${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][m - 1]}`; };
 
 /* ---------- Ranking del día: por juego, en Colombia o en la ciudad de la persona ---------- */
 const LG_RK = ['sudoku', 'palabra', 'acueducto', 'fruteria', 'bloques'];
@@ -1569,11 +1601,12 @@ function ligaJugarDia(j) {
   else if (j === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
   else if (j === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
 }
-function ligaRanking(j, ciudad) {
+function ligaRanking(j, ciudad, vista) {
+  let semana = vista === 'semana';
   j = LG_RK.includes(j) ? j : store.get('ligaRkJ', 'sudoku');
   const y = ligaYo(); ciudad = ciudad && y && y.ciudad ? y.ciudad : '';
   const ov = document.createElement('div'); ov.className = 'lg-modal';
-  ov.innerHTML = `<div class="lg-modal-c lg-rk" role="dialog" aria-label="Ranking de hoy"><div class="lg-rk-h"><h3>🏆 Ranking de hoy</h3><button class="lg-x" data-no aria-label="Cerrar">✕</button></div>
+  ov.innerHTML = `<div class="lg-modal-c lg-rk" role="dialog" aria-label="Ranking"><div class="lg-rk-h"><div class="lg-seg lg-vis" data-vis><button data-v="hoy">🏆 Hoy</button><button data-v="semana">🏅 Semana</button></div><button class="lg-x" data-no aria-label="Cerrar">✕</button></div>
     <div class="lg-chips" data-js>${LG_RK.map(k => `<button data-j="${k}">${JEMO[k]} ${JNOM[k]}</button>`).join('')}</div>
     <div class="lg-seg" data-al><button data-c="">Colombia</button><button data-c="1">${y && y.ciudad ? esc(y.ciudad) : 'Mi ciudad'}</button></div>
     <div class="lg-rk-b"></div></div>`;
@@ -1583,6 +1616,8 @@ function ligaRanking(j, ciudad) {
   ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-no]')) cerrar(); });
   let pide = 0;
   const pinta = async () => {
+    ov.querySelectorAll('[data-vis] button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'semana') === semana));
+    ov.querySelector('[data-js]').hidden = semana;
     ov.querySelectorAll('[data-js] button').forEach(b => b.classList.toggle('on', b.dataset.j === j));
     const enCiudad = !!ciudad || ov.dataset.quiere === '1'; ov.querySelectorAll('[data-al] button').forEach(b => b.classList.toggle('on', !!b.dataset.c === enCiudad));
     const yo = ligaYo();
@@ -1592,6 +1627,7 @@ function ligaRanking(j, ciudad) {
       return;
     }
     const k = ++pide; cuerpo.innerHTML = '<p class="faint lg-carga">Cargando…</p>';
+    if (semana) return pintaSemana(k, yo);
     let R; try { R = await ligaApi('ranking', { j, ciudad }); } catch (e) { if (k === pide) cuerpo.innerHTML = `<p class="lg-vacio">${esc(e.message)}</p>`; return; }
     if (k !== pide || !ov.isConnected) return;
     const lugar = ciudad ? `en ${esc(ciudad)}` : 'en Colombia';
@@ -1609,9 +1645,24 @@ function ligaRanking(j, ciudad) {
     }
     const b = cuerpo.querySelector('[data-jugar]'); if (b) b.onclick = () => { cerrar(); ligaJugarDia(j); };
   };
+  const pintaSemana = async (k, yo) => {
+    let W; try { W = await ligaApi('semana', { ciudad }); } catch (e) { if (k === pide) cuerpo.innerHTML = `<p class="lg-vacio">${esc(e.message)}</p>`; return; }
+    if (k !== pide || !ov.isConnected) return;
+    const lugar = ciudad ? `en ${esc(ciudad)}` : 'en Colombia', miJ = yo && yo.id, top = W.top || [];
+    const fila = (f, n) => `<li class="${f.jid === miJ ? 'yo' : ''}${n <= 3 ? ' p' + n : ''}"><span>${n <= 3 ? ['🥇', '🥈', '🥉'][n - 1] : n}</span><b>${esc(f.apodo)}${ligaMed(f.med)}${!ciudad && f.ciudad ? `<small>${esc(f.ciudad)}</small>` : ''}</b><em>${nf(f.puntos, 0)} pts</em></li>`;
+    let h = `<p class="lg-rk-t">Cierra en ${ligaQueda(W.quedan)} · ${W.total ? plural(W.total, 'persona') + ' ' + lugar : 'nadie ha sumado todavía'}</p>`;
+    if (top.length) { h += `<ol class="lg-tab lg-rk-l">${top.map((f, n) => fila(f, n + 1)).join('')}`;
+      if (W.yo && W.yo.pos > top.length) h += `<li class="lg-sep">…</li>` + fila({ jid: miJ, apodo: yo.apodo, ciudad: yo.ciudad, puntos: W.yo.puntos }, W.yo.pos);
+      h += '</ol>'; }
+    h += W.yo ? `<p class="lg-rk-yo">Vas de <b>${W.yo.pos}</b> con ${nf(W.yo.puntos, 0)} puntos en ${plural(W.yo.partidas, 'partida')}.</p>` : `<p class="lg-rk-yo">${yo ? 'Juega cualquier juego del día para entrar al torneo.' : 'Elige un apodo y juega los juegos del día para entrar.'}</p>`;
+    h += `<div class="lg-reglas"><b>Cómo funciona</b><p>Cada juego del día suma de 10 a 50 puntos según tu puesto. El torneo va de domingo a sábado. Al cierre, los 10 primeros de Colombia ganan medalla y XP: 1.º oro y 500 XP, 2.º y 3.º plata y 300 XP, 4.º a 10.º bronce y 150 XP.</p></div>`;
+    if (W.anterior && W.anterior.length) h += `<div class="lg-reglas"><b>Ganadores de la semana pasada</b><p>${W.anterior.map(g => `${(LG_PREMIO[g.medalla] || ['🏅'])[0]} ${esc(g.apodo)}${g.ciudad ? ` (${esc(g.ciudad)})` : ''}`).join(' · ')}</p></div>`;
+    cuerpo.innerHTML = h;
+  };
+  ov.querySelector('[data-vis]').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; semana = b.dataset.v === 'semana'; pinta(); };
   ov.querySelector('[data-js]').onclick = e => { const b = e.target.closest('[data-j]'); if (!b) return; j = b.dataset.j; store.set('ligaRkJ', j); pinta(); };
   ov.querySelector('[data-al]').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; const yo = ligaYo(); if (b.dataset.c && !(yo && yo.ciudad)) { ciudad = ''; ov.dataset.quiere = '1'; } else { ov.dataset.quiere = ''; ciudad = b.dataset.c && yo ? yo.ciudad : ''; } pinta(); };
-  metrica('liga:ranking'); pinta();
+  metrica('liga:ranking' + (semana ? ':semana' : '')); pinta();
 }
 
 /* ---------- Abrir un reto que llegó por enlace (/juegos/?reto=CODIGO) ---------- */
@@ -1691,4 +1742,8 @@ async function ligaAbrirReto(c) {
 .lg-md{font-style:normal;font-size:11px;font-weight:700}
 .lg-vacio{color:var(--muted);text-align:center;padding:14px 4px}.lg-rk-yo{font-size:13.5px!important;text-align:center}
 .lg-verrk{justify-self:stretch}
+.lg-chips[hidden]{display:none}.lg-vis{flex:1;margin-right:10px}.lg-vis button{font-size:14px}
+.lg-reglas{font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}.lg-reglas b{display:block;color:var(--text,inherit);font-size:13px;margin-bottom:3px}.lg-reglas p{margin:0;font-size:12.5px!important;line-height:1.45}
+.lg-port-rk+.lg-port-rk{margin-top:6px}
+.lg-premio{text-align:center}.lg-premio-ic{font-size:64px;line-height:1;animation:jfIc .7s cubic-bezier(.34,1.56,.64,1) backwards}
 `; document.head.appendChild(st); })();

@@ -404,8 +404,10 @@ case 'premios': {   // premios del torneo sin cobrar y medallas ganadas
     salir(['pendientes' => $pend, 'medallas' => $med, 'apodo' => $me['apodo'], 'ciudad' => $me['ciudad']]);
 }
 case 'cobrar': {
-    $me = yo(); q('UPDATE premios SET cobrado = 1 WHERE jugador = ? AND semana = ?', [$me['id'], (string) ($IN['semana'] ?? '')]);
-    salir(['ok' => true]);
+    $me = yo(); $sem = (string) ($IN['semana'] ?? '');
+    $pr = uno('SELECT xp FROM premios WHERE jugador = ? AND semana = ? AND cobrado = 0', [$me['id'], $sem]);
+    $n = $pr ? q('UPDATE premios SET cobrado = 1 WHERE jugador = ? AND semana = ? AND cobrado = 0', [$me['id'], $sem])->rowCount() : 0;
+    salir(['ok' => true, 'xp' => $n ? (int) $pr['xp'] : 0]);   // el XP se suma una sola vez, aunque se cobre desde dos teléfonos
 }
 
 /* ----- Duelo en vivo (Conecta 4) ----- */
