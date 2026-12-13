@@ -1417,7 +1417,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 52;
+const VER = 53;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -1665,7 +1665,24 @@ function armaDep() {
   for (const capa of [depCapas.semana, depCapas.dia]) if (capa) for (const l in capa.ligas) pon(l, capa.ligas[l]);
   const ligas = {}; for (const l in m) ligas[l] = [...m[l].values()].map(sano).sort((a, b) => a.f.localeCompare(b.f));
   depDatos = { ligas, act: new Date((depCapas.dia || {}).t || Date.now()).toISOString() };
+  puntoVivo();
 }
+// Punto rojo en el ícono de Deportes del menú: solo mientras haya partidos en vivo.
+// Usa los mismos datos que ya se refrescan (cada minuto si hay vivo), sin consultas extra a ESPN.
+function puntoVivo() {
+  const b = document.querySelector('.menu button[data-ir="p-deportes"]'); if (!b) return;
+  const fresco = depCapas.dia && Date.now() - depCapas.dia.t < 10 * 60e3;   // datos viejos no prenden el punto
+  const n = fresco && depDatos ? Object.values(depDatos.ligas).flat().filter(p => p.st === 'in').length : 0;
+  b.classList.toggle('vivo', n > 0);
+  b.setAttribute('aria-label', n ? `Deportes, ${n} ${n === 1 ? 'partido' : 'partidos'} en vivo` : 'Deportes');
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  try {   // al volver a la app: si había vivo o los datos ya están viejos, se piden de nuevo una sola vez
+    const habia = !!document.querySelector('.menu button.vivo'), edad = depCapas.dia ? Date.now() - depCapas.dia.t : 1e9;
+    puntoVivo(); if (edad > 2 * 60e3 && (habia || edad > 10 * 60e3)) cargarDeportes(true);
+  } catch {}
+});
 let depCargando = null;
 async function cargarDeportes(forzar) {
   if (depCargando) return depCargando;
