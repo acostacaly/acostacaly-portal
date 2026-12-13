@@ -42,6 +42,7 @@ function ligaNueva(j, modo, s, n, op) {
 function ligaSigue(S, j, modo, s, n, op) {
   if (!S.lg) { S.lg = ligaNueva(j, modo, s, n, null); if ((S.t || 0) > 0 || S.mov || S.pz) S.lg.x = 1; }
   if (op && op.reto && !S.ok && !S.lg.r) { S.lg.r = op.reto; S.lg.rv = op.rival; }
+  if (S.ok) S.lg.f = 1;
   ligaFicha(S.lg); return S.lg;
 }
 const ligaReloj = lg => lg.reloj ? lg.reloj() : (Date.now() - lg.t0) / 1000;
@@ -61,17 +62,33 @@ const PROG = {
   fruteria: (v, tot) => `${v} de ${tot} jugos`,
 };
 function valorEn(curva, t) { let v = 0; for (const [ti, vi] of curva || []) { if (ti > t) break; v = vi; } return v; }
+// Duelo con fantasma: en las partidas del día, otra persona que ya jugó hoy corre contigo (su partida grabada).
+const LG_FA = new WeakSet();
+function ligaFantasma(lg, cont, total) {
+  if (!lg || !cont || lg.m !== 'dia' || lg.r || lg.x || lg.f || lg.nf || (lg.env && lg.env.dia) || LG_FA.has(lg)) return;
+  LG_FA.add(lg);
+  ligaApi('fantasma', { j: lg.j }).then(r => {
+    const f = r && r.fantasma;
+    if (!f || lg.rv || lg.f || (lg.env && lg.env.dia) || !cont.isConnected || cont.querySelector('.lg-rv')) return;
+    lg.rv = { ...f, fa: 1 }; metrica('liga:fantasma:' + lg.j); ligaRival(lg, cont, total);
+  }).catch(() => {});
+}
 function ligaRival(lg, cont, total) {
-  if (!lg || !lg.rv || !cont) return;
+  if (!lg || !cont) return;
+  if (!lg.rv) { ligaFantasma(lg, cont, total); return; }
+  if (lg.rv.fa && (lg.f || lg.nf)) return;
   const rv = lg.rv, cv = Array.isArray(rv.curva) ? rv.curva : [], fin = cv.length ? cv[cv.length - 1][0] : 0;
-  const caja = document.createElement('div'); caja.className = 'lg-rv';
+  const caja = document.createElement('div'); caja.className = 'lg-rv' + (rv.fa ? ' fa' : '');
   const cab = cont.querySelector('.j-cab'); if (cab) cab.after(caja); else cont.prepend(caja);
+  const quien = rv.fa ? `👻 Corres contra <b>${esc(rv.apodo)}</b>${rv.ciudad ? ` <small>${esc(rv.ciudad)}</small>` : ''}` : `⚔️ Reto de <b>${esc(rv.apodo)}</b>`;
+  const quitar = rv.fa ? '<button class="lg-rv-x" data-nf aria-label="Jugar sin fantasma" title="Jugar sin fantasma">✕</button>' : '';
+  const conQuitar = () => { const b = caja.querySelector('[data-nf]'); if (b) b.onclick = () => { lg.nf = 1; caja.remove(); }; };
   if (lg.j === 'palabra') {
     const i = rv.info || {};
-    caja.innerHTML = `<div class="lg-rv-t"><span>⚔️ Reto de <b>${esc(rv.apodo)}</b></span><span>${i.ok ? `la adivinó en ${plural(i.intentos, 'intento')}` : 'no la adivinó'}${i.t ? ' · ' + fmtT(i.t) : ''}</span></div>`;
-    return;
+    caja.innerHTML = `<div class="lg-rv-t"><span>${quien}</span><span>${i.ok ? `la adivinó en ${plural(i.intentos, 'intento')}` : 'no la adivinó'}${i.t ? ' · ' + fmtT(i.t) : ''}</span>${quitar}</div>`;
+    conQuitar(); return;
   }
-  caja.innerHTML = `<div class="lg-rv-t"><span>⚔️ Reto de <b>${esc(rv.apodo)}</b></span><span class="lg-rv-m">${ligaMeta(lg.j, rv)}</span></div>
+  caja.innerHTML = `<div class="lg-rv-t"><span>${quien}</span><span class="lg-rv-m">${ligaMeta(lg.j, rv)}</span>${quitar}</div>
     <div class="lg-rv-l"><span>${esc(rv.apodo)}</span><div class="lg-rv-b el"><i></i></div><em data-el></em></div>
     <div class="lg-rv-l"><span>Tú</span><div class="lg-rv-b tu"><i></i></div><em data-tu></em></div>`;
   const bE = caja.querySelector('.el i'), bT = caja.querySelector('.tu i'), tE = caja.querySelector('[data-el]'), tT = caja.querySelector('[data-tu]');
@@ -84,7 +101,7 @@ function ligaRival(lg, cont, total) {
     tT.textContent = PROG[lg.j](vt, tot);
     caja.classList.toggle('gana', vt > ve); caja.classList.toggle('pierde', vt < ve);
   };
-  const iv = setInterval(pinta, 700); lg.pintaRival = pinta; pinta();
+  const iv = setInterval(pinta, 700); lg.pintaRival = pinta; pinta(); conQuitar();
 }
 // La marca que hay que superar, en palabras.
 function ligaMeta(j, f) {
@@ -168,6 +185,7 @@ async function ligaRetar(lg, info) {
 /* ---------- La caja de la liga en el resumen de fin de partida ---------- */
 function ligaFin(card, o) {
   const { lg, info } = o || {}; if (!card || !lg) return;
+  lg.f = 1; if (lg.pintaRival) lg.pintaRival();
   let box = card.querySelector('.lg-fin'); if (!box) { box = document.createElement('div'); box.className = 'lg-fin'; const a = card.querySelector('.acc2'); if (a) a.before(box); else card.appendChild(box); }
   if (lg.x) { if (lg.m === 'dia') box.innerHTML = '<p class="faint">Esta partida empezó antes de que existiera la liga. La próxima ya cuenta para el ranking.</p>'; else box.remove(); return; }
   const retar = `<button class="btn lg-retar" data-retar>⚔️ Retar a un amigo</button>`;
@@ -190,6 +208,8 @@ function ligaFin(card, o) {
     let h = '';
     if (lg.m === 'dia') { const r = rs[0];
       h += `<div class="lg-pos"><span>🏆</span><div><b>Puesto ${r.pos} de ${r.total}</b> hoy en Colombia${r.posC ? `<br><small>${r.posC} de ${r.totalC} en ${esc(yo.ciudad)}</small>` : ''}${lg.j === 'bloques' && !r.nuevo && !r.mejoro ? '<br><small>En el ranking queda tu mejor partida de hoy.</small>' : ''}</div></div>`; }
+      if (lg.rv && lg.rv.fa && !lg.nf) { const menor = lg.j !== 'bloques', a = lg.rv.valor, b = rs[0].valor, gane = menor ? b < a : b > a;
+        h += `<p class="lg-fa">👻 ${b === a ? `Empataste con el fantasma de <b>${esc(lg.rv.apodo)}</b>` : gane ? `Le ganaste al fantasma de <b>${esc(lg.rv.apodo)}</b>` : `El fantasma de <b>${esc(lg.rv.apodo)}</b> te ganó esta vez`}.</p>`; }
     if (lg.r) h += ligaTablaReto(rs[rs.length - 1], yo);
     if (lg.m === 'dia') h += `<button class="btn lg-verrk" data-rk>🏆 Ver el ranking de hoy</button>`;
     box.innerHTML = h + retar; conectar();
@@ -334,6 +354,9 @@ async function ligaAbrirReto(c) {
 .lg-rv-b{height:7px;border-radius:9px;background:color-mix(in srgb,var(--line) 70%,transparent);overflow:hidden}
 .lg-rv-b i{display:block;height:100%;width:0;border-radius:9px;transition:width .5s ease}.lg-rv-b.el i{background:#ff7ac6}.lg-rv-b.tu i{background:var(--accent)}
 .lg-rv.gana{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.lg-rv.pierde{border-color:color-mix(in srgb,#ff7ac6 55%,var(--line))}
+.lg-rv-t{align-items:center}.lg-rv-t>span+span{color:var(--muted)}.lg-rv-t small{color:var(--muted);font-weight:400}.lg-rv.fa{border-style:dashed}.lg-rv.fa .lg-rv-b.el i{background:color-mix(in srgb,var(--muted) 70%,#b9a7ff)}
+.lg-rv-x{all:unset;cursor:pointer;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;color:var(--muted);font-size:11px;background:var(--card2,var(--bg))}
+.lg-fa{font-size:13.5px!important}
 .lg-port{padding:12px 14px}.lg-port-t{display:flex;gap:10px;align-items:center}.lg-port-t>span{font-size:24px}.lg-port-t>div{flex:1;min-width:0;display:grid;gap:2px}
 .lg-port-t small{color:var(--muted);font-size:12.5px;line-height:1.35}.lg-port-t .btn{flex:none}
 .lg-modal{position:fixed;inset:0;z-index:400;display:grid;place-items:safe center;overflow-y:auto;padding:16px;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:rotaIn .25s ease}
