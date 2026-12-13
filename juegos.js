@@ -1424,11 +1424,15 @@ function jPalabra(diaria) {
   const stats = () => { const v = Object.values(hist), dist = [0, 0, 0, 0, 0, 0]; v.forEach(h => { if (h.ok) dist[h.t - 1]++; }); const g = v.filter(h => h.ok).length, mx = Math.max(1, ...dist);
     return `<div class="pl-st"><div class="pl-st-n"><div><b>${v.length}</b><small>jugadas</small></div><div><b>${v.length ? Math.round(g / v.length * 100) : 0}%</b><small>aciertos</small></div><div><b>${rachaDe('palHist')}</b><small>racha</small></div></div>
       <div class="pl-dist">${dist.map((d, i) => `<div><span>${i + 1}</span><i style="width:${Math.max(6, d / mx * 100)}%"${hist[f] && hist[f].ok && hist[f].t === i + 1 ? ' class="hoy"' : ''}>${d}</i></div>`).join('')}</div></div>`; };
+  // Las teclas se pintan cuando terminan de voltear las fichas, no antes (así no se adelanta el resultado).
+  const estado = sin => { const est = {}; filas.forEach((g, i) => { if (i !== sin) eval_(g).forEach((r, k) => { const l = g[k], o = { v: 3, a: 2, n: 1 }; if (!est[l] || o[r] > o[est[l]]) est[l] = r; }); }); return est; };
+  const pintaTec = () => { const est = estado(-1); J.querySelectorAll('.pl-t [data-l]').forEach(b => { b.classList.remove('e-v', 'e-a', 'e-n'); if (est[b.dataset.l]) b.classList.add('e-' + est[b.dataset.l]); }); };
+  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t && !diaria) t.textContent = rival ? `Reto de ${rival.apodo}` : 'Palabra libre'; }
   const pinta = () => {
-    const est = {}; filas.forEach(g => eval_(g).forEach((r, k) => { const l = g[k], o = { v: 3, a: 2, n: 1 }; if (!est[l] || o[r] > o[est[l]]) est[l] = r; }));
+    const est = estado(girar), resuelta = filas.length && filas[filas.length - 1] === sol;
     const rows = [...Array(6).keys()].map(k => { const g = filas[k], e = g ? eval_(g) : null, t = g || (k === filas.length && !fin ? act.padEnd(5) : '     ');
       // La fila que se acaba de enviar se voltea letra por letra y el color aparece a mitad del giro.
-      const ac = k === filas.length && !fin;
+      const ac = k === filas.length && !fin && !resuelta;
       return `<div class="pl-f${sacude && k === filas.length ? ' sacude' : ''}${ac ? ' act' : ''}${ac && k === 5 ? ' ultima' : ''}">${[...Array(5).keys()].map(j => `<span class="pl-c ${e && k !== girar ? 'e-' + e[j] : t[j].trim() ? 'llena' : ''}${k === girar ? ' gira' : ''}${ac && j === act.length ? ' cur' : ''}" style="${k === girar ? `animation-delay:${j * .13}s` : ''}">${t[j].trim()}</span>`).join('')}</div>`; }).join('');
     const gano = filas.length && filas[filas.length - 1] === sol;
     J.innerHTML = `<div class="pl">${cabecera('palabra')}<div class="pl-g">${rows}</div>
@@ -1440,7 +1444,7 @@ function jPalabra(diaria) {
     if (lg && !fin) ligaRival(lg, J.querySelector('.pl'));
     if (lg && fin && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
     const F = J.querySelectorAll('.pl-f');
-    if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j, e[j]); if (e[j] === 'v') setTimeout(() => brinco(el, 1.14, 260), 230); }, j * 130 + 250)); }
+    if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j, e[j]); if (e[j] === 'v') setTimeout(() => brinco(el, 1.14, 260), 230); }, j * 130 + 250)); const fg = F[girar]; setTimeout(() => { if (fg.isConnected && !fin) pintaTec(); }, 4 * 130 + 520); }
     if (letra && F[filas.length]) brinco(F[filas.length].children[act.length - 1], 1.2, 220); letra = false;
     if (primera) { primera = false; entrada(J.querySelector('.pl-g')); cascada([...J.querySelectorAll('.pl-c')], 5, 30); }
     if (fin) {
