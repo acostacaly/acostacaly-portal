@@ -433,6 +433,7 @@ function abrirSalud() {
 function abrirCalcSalud(id) {
   metrica('salud:' + id);
   abrirHoja(SALUD[id].t, c => { c.innerHTML = '<div class="herr" id="sx"></div>'; CS[id](c.querySelector('#sx')); });
+  try { marcaHojaHx({ t: SALUD[id].t, ic: SALUD[id].ic, c: HERR_INFO.salud.c }); } catch {}
 }
 const CS = {};
 CS.imc = el => {
@@ -871,19 +872,28 @@ const HERR_INFO = {
 };
 const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['reloj', 'mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'gmf', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
 function abrirMas() {
-  abrirHoja('Más', c => {
-    c.innerHTML = `<button class="tu-dia" data-tudia><span class="td-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span><span><b>Tu día</b><small>Clima, efemérides, festivos y el resumen de hoy</small></span><i>›</i></button>` + GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t"${g === 'Bienestar' ? ' style="margin-top:2px"' : ''}>${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
+  abrirHoja('Más', (c, el) => {
+    el.classList.add('hoja-mas');
+    c.innerHTML = `<button class="tu-dia" data-tudia><span class="td-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span><span><b>Tu día</b><small>Clima, efemérides, festivos y el resumen de hoy</small></span><i>›</i></button>` + GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t" style="--c:${HERR_INFO[ids[0]].c}${g === 'Bienestar' ? ';margin-top:2px' : ''}">${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
       return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>${g === 'Tiempo' && typeof htmlVersiculo === 'function' ? htmlVersiculo() : ''}`).join('');
     c.onclick = e => { if (e.target.closest('[data-tudia]')) { history.back(); setTimeout(() => irTab('p-hoy'), 60); return; } const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
   });
 }
+/* v91: cada herramienta abre con su icono y su color en la cabecera */
+function marcaHojaHx(info) {
+  const hh = hojas[hojas.length - 1]; if (!hh || !info) return;
+  const h2 = hh.el.querySelector('.hoja-top h2'); if (!h2) return;
+  hh.el.classList.add('hoja-herr'); hh.el.style.setProperty('--c', info.c);
+  h2.innerHTML = `<span class="hx-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${info.ic}</svg></span><span class="hx-t">${esc(info.t)}</span>`;
+}
 function abrirHerr(id) {
   metrica('herr:' + id);
-  if (id === 'salud') return abrirSalud();
-  if (id === 'reloj') return abrirReloj();
-  abrirHoja(HERR_INFO[id].t, c => {
+  if (id === 'salud') abrirSalud();
+  else if (id === 'reloj') abrirReloj();
+  else abrirHoja(HERR_INFO[id].t, c => {
     c.innerHTML = '<div id="masC"><div class="herr" id="herr"></div></div>';
     if (id === 'monedas') pintarMonedas(); else if (id === 'ajustes') pintarAjustes(); else H[id]();
   }, id === 'mundo' ? () => { rjDesp = 0; rjEdit = false; } : null);
+  try { marcaHojaHx(HERR_INFO[id]); } catch {}
 }
 setTimeout(() => { try { relojesTick(); } catch {} }, 0);
