@@ -1256,26 +1256,31 @@ async function cargarFinanzas() {
   pintarFinanzas(); pintarCinta();
 }
 let fx = null; // tasas por USD: {usd, eur, cop}
-function pintarFinanzas() {
-  if (!trm) { $('#tasas').innerHTML = '<p class="err" style="grid-column:1/-1">No se pudo cargar la TRM. Se reintenta en unos minutos.</p>'; return; }
+// v97: valores del día compartidos por la sección y las hojas de detalle
+function finHoy() {
+  if (!trm) return null;
   const hoy = ymd(new Date());
   let i = trm.findIndex(r => r.de <= hoy && r.a >= hoy); if (i < 0) i = trm.findIndex(r => r.de <= hoy); if (i < 0) i = 0;
   const act = trm[i], ant = trm[i + 1], man = i > 0 && trm[i - 1].de > hoy ? trm[i - 1] : null;
   const euHoy = eurusd ? eurusd[eurusd.length - 1] : null, euAnt = eurusd ? eurusd[eurusd.length - 2] : null;
+  return { act, ant, man, euHoy, euAnt, eurCop: euHoy ? act.v * euHoy.v : null, eurCopAnt: euAnt && ant ? ant.v * euAnt.v : null };
+}
+const finPct = (a, b) => b ? (a / b - 1) * 100 : 0;
+const finVar = (p, inv) => { const cls = p > 0.005 ? (inv ? 'neg' : 'pos') : p < -0.005 ? (inv ? 'pos' : 'neg') : 'muted'; return `<span class="${cls}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`; };
+const finDia = s => { const [, M, D] = s.split('-'); return `${+D} ${MES_C[M - 1]}`; };
+function pintarFinanzas() {
+  if (!trm) { $('#tasas').innerHTML = '<p class="err" style="grid-column:1/-1">No se pudo cargar la TRM. Se reintenta en unos minutos.</p>'; return; }
+  const { act, ant, man, euHoy, euAnt, eurCop, eurCopAnt } = finHoy();
   fx = { usd: 1, cop: act.v, eur: euHoy ? 1 / euHoy.v : null };
-  const fd = s => { const [, M, D] = s.split('-'); return `${+D} ${MES_C[M - 1]}`; };
-  $('#fFecha').textContent = `TRM vigente ${fd(act.de)}${act.a !== act.de ? ' – ' + fd(act.a) : ''}`;
-  const pct = (a, b) => b ? (a / b - 1) * 100 : 0;
-  const vDiv = (p, inv) => { const cls = p > 0.005 ? (inv ? 'neg' : 'pos') : p < -0.005 ? (inv ? 'pos' : 'neg') : 'muted'; return `<span class="${cls}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${nf(Math.abs(p))} %</span>`; };
-  const eurCop = euHoy ? act.v * euHoy.v : null, eurCopAnt = euAnt && ant ? ant.v * euAnt.v : null;
+  $('#fFecha').textContent = `TRM vigente ${finDia(act.de)}${act.a !== act.de ? ' – ' + finDia(act.a) : ''}`;
   $('#tasas').innerHTML = `
-    <div class="tasa"><div class="k">Dólar · TRM</div><div class="v">$${nf(act.v)}</div><div class="d">${ant ? vDiv(pct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</div><a class="verif" href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Verificar ↗</a><a class="verif" href="/dolar-hoy/" style="margin-left:10px">Ver más ›</a></div>
-    <div class="tasa"><div class="k">Euro · con TRM</div><div class="v">${eurCop ? '$' + nf(eurCop) : '—'}</div><div class="d">${eurCop && eurCopAnt ? vDiv(pct(eurCop, eurCopAnt), true) : ''}</div></div>
-    <div class="tasa"><div class="k">Euro / dólar</div><div class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</div><div class="d">${euHoy && euAnt ? vDiv(pct(euHoy.v, euAnt.v)) : ''}</div></div>
+    <button class="tasa" type="button" data-par="usd"><span class="k">Dólar · TRM</span><span class="v">$${nf(act.v)}</span><span class="d">${ant ? finVar(finPct(act.v, ant.v), true) : ''}${man ? ` <span class="faint">mañana ${nf(man.v, 0)}</span>` : ''}</span></button>
+    <button class="tasa" type="button" data-par="eur"><span class="k">Euro · con TRM</span><span class="v">${eurCop ? '$' + nf(eurCop) : '—'}</span><span class="d">${eurCop && eurCopAnt ? finVar(finPct(eurCop, eurCopAnt), true) : ''}</span></button>
+    <button class="tasa" type="button" data-par="eurusd"><span class="k">Euro / dólar</span><span class="v">${euHoy ? nf(euHoy.v, 4) : '—'}</span><span class="d">${euHoy && euAnt ? finVar(finPct(euHoy.v, euAnt.v)) : ''}</span></button>
     ${tasaOro()}`;
   $('#convNota').textContent = `TRM oficial: 1 USD = $${nf(act.v)}${eurCop ? ` · 1 EUR = $${nf(eurCop)}` : ''} COP. Escribe en cualquier moneda.`;
   { const v0 = store.get('convV', 1); if (v0 === null) $$('#conv .fm input').forEach(i => { i.value = ''; i.placeholder = '0'; }); else convDesde(store.get('convM', 'usd'), v0, true); }
-  pintarGrafico();
+  if (tasaAbierta) { pintarDetTasa(); pintarGrafico(); }
   if (abrirCalculadora.repinta) abrirCalculadora.repinta();
 }
 // Fila del oro bajo las tasas: onza en dólares y en pesos, gramo en pesos. Toca para ver su gráfica.
@@ -1285,15 +1290,11 @@ function tasaOro() {
   // Entre semana: la hora del precio. Fin de semana (mercado cerrado) o dato viejo: el día de cierre.
   const hora = oroD.t ? new Date(oroD.t) : null, abierto = hora && ('ab' in oroD ? oroD.ab : hora.toISOString().slice(0, 10) === oroD.d) && Date.now() - hora < 3 * 36e5;
   const cuando = abierto ? `a las ${hora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' })}` : `cierre del ${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(oroD.d + 'T12:00').getDay()]} ${+oroD.d.slice(8)}`;
-  return `<button class="tasa oro" type="button" data-oro="1">
+  return `<button class="tasa oro" type="button" data-par="oro">
     <span class="oro-c"><span class="k">Oro · onza troy</span><span class="v">US$${nf(o.usd)}</span><span class="d">${vD(o.p)} <span class="faint">${esc(cuando)}</span></span></span>
     <span class="oro-c"><span class="k">En pesos (TRM)</span><span class="v">${o.cop ? '$' + nf(o.cop, 0) : '—'}</span><span class="d">${o.gr ? `gramo $${nf(o.gr, 0)}` : ''}</span></span></button>`;
 }
-$('#tasas').addEventListener('click', e => {
-  if (!e.target.closest('[data-oro]')) return;
-  gPar = 'oro'; $$('#gPar button').forEach(x => x.classList.toggle('on', x.dataset.p === 'oro')); pintarGrafico();
-  const g = $('#gSvg'); if (g) g.closest('.cardx, section, div').scrollIntoView({ behavior: 'smooth', block: 'center' });
-});
+$('#tasas').addEventListener('click', e => { const b = e.target.closest('[data-par]'); if (b) abrirTasa(b.dataset.par); });
 // --- Calculadora (v82, v85 sin oro): cuentas + equivalencia en vivo en pesos, dólares y euros ---
 function calcEvaluar(ex) {
   // Analizador propio (sin eval): números, + − × ÷ y paréntesis implícitos por precedencia; % = dividir entre 100
@@ -1448,7 +1449,7 @@ function serieGraf() {
 function pintarGrafico() {
   const lim = ymd(addD(hoy0(), -gRango));
   const s = serieGraf().filter(p => p.d >= lim && p.d <= ymd(new Date()));
-  const box = $('#gSvg');
+  const box = $('#gSvg'); if (!box) return;
   if (s.length < 2) { box.innerHTML = '<p class="err" style="padding-top:30px">Sin datos suficientes para este rango.</p>'; $('#gInfo').innerHTML = ''; $('#gEj').innerHTML = ''; return; }
   const W = 600, H = 200, vs = s.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), rg = (mx - mn) || 1;
   const X = i => i / (s.length - 1) * W, Y = v => H - 8 - (v - mn) / rg * (H - 20);
@@ -1469,8 +1470,61 @@ function pintarGrafico() {
   const salir = () => { gx.setAttribute('opacity', 0); gp.setAttribute('cx', X(s.length - 1)); gp.setAttribute('cy', Y(vs[vs.length - 1])); info(s.length - 1, true); };
   box.onpointermove = mover; box.onpointerdown = mover; box.onpointerleave = salir; box.onpointerup = e => { if (e.pointerType !== 'mouse') salir(); };
 }
-$('#gPar').onclick = e => { const b = e.target.closest('button'); if (!b) return; gPar = b.dataset.p; $$('#gPar button').forEach(x => x.classList.toggle('on', x === b)); pintarGrafico(); };
 $('#gRango').onclick = e => { const b = e.target.closest('button'); if (!b) return; gRango = +b.dataset.r; $$('#gRango button').forEach(x => x.classList.toggle('on', x === b)); pintarGrafico(); };
+
+// --- v97: cada valor abre su hoja con gráfica, detalle, equivalencias y fuentes ---
+let tasaAbierta = null;
+const TASA_INFO = {
+  usd: { t: 'Dólar · TRM', c: '#2dd4bf', ic: '<path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.6 0-4.5 1.3-4.5 3.2 0 4.3 9 2.3 9 6.6 0 2-2 3.2-4.5 3.2-2.2 0-3.9-.8-4.7-2.2"/>' },
+  eur: { t: 'Euro en pesos', c: '#4cc3ff', ic: '<path d="M17.5 6.5a6.5 6.5 0 1 0 0 11M4 10.5h9M4 13.5h9"/>' },
+  eurusd: { t: 'Euro / dólar', c: '#b89cff', ic: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>' },
+  oro: { t: 'Oro · onza troy', c: '#e0a526', ic: '<path d="M3 18l3.2-7h11.6L21 18zM8 11l1.8-4h4.4L16 11"/>' },
+};
+const FUENTE_TRM = 'TRM certificada por la <a href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Superintendencia Financiera</a> (verifícala también en el <a href="https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/1/tasa_cambio_peso_colombiano_trm_dolar_usd" target="_blank" rel="noopener">Banco de la República</a>).';
+const FUENTE_BCE = 'EUR/USD de referencia del <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Banco Central Europeo</a>.';
+function abrirTasa(par) {
+  if (!TASA_INFO[par]) return;
+  metrica('tasa:' + par);
+  gPar = par; gRango = 30; $$('#gRango button').forEach(x => x.classList.toggle('on', x.dataset.r === '30'));
+  tasaAbierta = par;
+  abrirHoja(TASA_INFO[par].t, c => {
+    c.innerHTML = '<div class="td-g" id="tdCab"></div><div id="tdGraf"></div><div id="tdDet"></div>';
+    const g = $('#graf'); if (g) c.querySelector('#tdGraf').appendChild(g);
+    pintarDetTasa(); pintarGrafico();
+    c.onclick = e => { if (e.target.closest('[data-tdcalc]')) abrirCalculadora(); };
+  }, () => { tasaAbierta = null; setTimeout(() => { const g = $('#graf'), h = $('#gHold'); if (!tasaAbierta && g && h) h.appendChild(g); }, 360); });
+  try { marcaHojaHx(TASA_INFO[par]); } catch {}
+}
+function pintarDetTasa() {
+  const cab = $('#tdCab'), det = $('#tdDet'); if (!cab || !det) return;
+  const f = finHoy(), par = tasaAbierta;
+  const celda = (k, v, d = '') => `<div><small>${k}</small><b>${v}</b>${d ? `<em>${d}</em>` : ''}</div>`;
+  const tabla = (filas, cabe) => `<div class="cardx td-t"><div class="lbl">${cabe}</div>${filas.map(([a, b]) => `<div class="td-f"><span>${a}</span><b class="mono">${b}</b></div>`).join('')}</div>`;
+  const links = l => `<div class="td-l">${l}</div>`;
+  const btnCalc = '<button type="button" data-tdcalc="1">Hacer cuentas en la calculadora ›</button>';
+  if (!f && par !== 'oro') { cab.innerHTML = ''; det.innerHTML = '<p class="err">No se pudo cargar la TRM. Se reintenta en unos minutos.</p>'; return; }
+  if (par === 'usd') {
+    const { act, ant, man } = f;
+    cab.innerHTML = celda('Hoy', '$' + nf(act.v), ant ? finVar(finPct(act.v, ant.v), true) : '') + celda('Anterior', ant ? '$' + nf(ant.v) : '—', ant ? finDia(ant.de) : '') + celda('Mañana', man ? '$' + nf(man.v) : '—', man ? finDia(man.de) : 'sin publicar');
+    det.innerHTML = tabla([1, 10, 100, 1000].map(n => [`US$${nf(n, 0)}`, '$' + nf(n * act.v, 0)]), 'Dólares a pesos') + tabla([10000, 100000, 1000000].map(n => [`$${nf(n, 0)}`, 'US$' + nf(n / act.v)]), 'Pesos a dólares')
+      + links(`${btnCalc}<a href="/dolar-hoy/">Más sobre el dólar hoy ›</a>`) + `<div class="fuente-of">Vigente ${finDia(act.de)}${act.a !== act.de ? ' – ' + finDia(act.a) : ''}. ${FUENTE_TRM} Es la tasa oficial; en bancos y casas de cambio compran y venden con un margen.</div>`;
+  } else if (par === 'eur') {
+    const { eurCop, eurCopAnt, euHoy } = f;
+    cab.innerHTML = celda('Hoy', eurCop ? '$' + nf(eurCop) : '—', eurCop && eurCopAnt ? finVar(finPct(eurCop, eurCopAnt), true) : '') + celda('Anterior', eurCopAnt ? '$' + nf(eurCopAnt) : '—') + celda('Euro / dólar', euHoy ? nf(euHoy.v, 4) : '—');
+    det.innerHTML = (eurCop ? tabla([1, 10, 100, 1000].map(n => [`€${nf(n, 0)}`, '$' + nf(n * eurCop, 0)]), 'Euros a pesos') + tabla([10000, 100000, 1000000].map(n => [`$${nf(n, 0)}`, '€' + nf(n / eurCop)]), 'Pesos a euros') : '')
+      + links(btnCalc) + `<div class="fuente-of">El euro en pesos se calcula con la TRM del día por el cambio euro/dólar. ${FUENTE_TRM} ${FUENTE_BCE}</div>`;
+  } else if (par === 'eurusd') {
+    const { euHoy, euAnt } = f;
+    cab.innerHTML = celda('1 euro', euHoy ? 'US$' + nf(euHoy.v, 4) : '—', euHoy && euAnt ? finVar(finPct(euHoy.v, euAnt.v)) : '') + celda('1 dólar', euHoy ? '€' + nf(1 / euHoy.v, 4) : '—') + celda('Anterior', euAnt ? nf(euAnt.v, 4) : '—', euAnt ? finDia(euAnt.d) : '');
+    det.innerHTML = (euHoy ? tabla([1, 10, 100, 1000].map(n => [`€${nf(n, 0)}`, 'US$' + nf(n * euHoy.v)]), 'Euros a dólares') : '') + links(btnCalc) + `<div class="fuente-of">${FUENTE_BCE} Se publica en días hábiles europeos.</div>`;
+  } else if (par === 'oro') {
+    const o = oroHoy(); if (!o) { cab.innerHTML = ''; det.innerHTML = '<p class="err">No se pudo cargar el precio del oro.</p>'; return; }
+    const vD = p => p == null ? '' : finVar(p);
+    cab.innerHTML = celda('Onza', 'US$' + nf(o.usd), vD(o.p)) + celda('Onza en pesos', o.cop ? '$' + nf(o.cop, 0) : '—', vD(o.pCop)) + celda('Gramo', o.gr ? '$' + nf(o.gr, 0) : '—', 'en pesos');
+    det.innerHTML = (o.gr ? tabla([['24 quilates (oro puro)', 1], ['18 quilates (75 %)', 0.75], ['14 quilates (58,5 %)', 0.585]].map(([k, x]) => [k, '$' + nf(o.gr * x, 0)]), 'Gramo según la pureza') : '')
+      + `<div class="fuente-of">Precio internacional de referencia de la onza troy (31,1 gramos) de <a href="https://gold-api.com/" target="_blank" rel="noopener">gold-api.com</a>, pasado a pesos con la TRM. Es el valor del metal: en compraventa y joyerías pagan menos.</div>`;
+  }
+}
 
 /* =========================================================
    CINTA INFORMATIVA
@@ -1612,7 +1666,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 96;
+const VER = 97;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2716,7 +2770,11 @@ function calcLaboral(smm, aux) {
   }
 }
 HERR_INFO.laboral = { t: 'Salario y prestaciones', d: 'Neto, prima y cesantías', c: '#4cc3ff', ic: '<rect x="3.5" y="7" width="17" height="12.5" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7M3.5 12.5h17"/>' };
-GRUPOS_MAS.splice(3, 0, ['Trabajo', ['laboral']]);
+// v97: las herramientas de dinero y trabajo viven en Finanzas
+const DINERO_HERR = ['monedas', 'iva', 'gmf', 'prestamo', 'laboral'];
+function htmlLanz(ids) { return ids.map(id => { const h = HERR_INFO[id];
+  return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join(''); }
+{ const el = $('#fHerr'); if (el) { el.innerHTML = htmlLanz(DINERO_HERR); el.onclick = e => { const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); }; } }
 
 /* =========================================================
    v10 · SOCIAL: lo más buscado, tendencias en X, lo más leído y redes
@@ -2836,6 +2894,7 @@ function pintarSocial() {
     ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
     ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
     ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
+    <div id="sVers">${htmlVersiculo()}</div>
     <div id="sNf" class="nf-b"></div>
     <div id="sPod" class="nf-b"></div>
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
@@ -3011,7 +3070,7 @@ function htmlVersiculo() {
     <blockquote>${esc(v.texto)}</blockquote><div class="vd-ref">${esc(v.ref)}</div>
     <div class="vd-acc"><a class="btn" href="${esc(v.yv)}" target="_blank" rel="noopener">Leer en YouVersion ↗</a><button class="btn pri" data-vimg>Compartir imagen</button></div></div>`;
 }
-function pintarVersiculo() { const el = $('#hVers'); if (el) el.innerHTML = htmlVersiculo(); }
+function pintarVersiculo() { ['#hVers', '#sVers'].forEach(q => { const el = $(q); if (el) el.innerHTML = htmlVersiculo(); }); }   // v97: también en Social
 // Imagen propia del versículo (fondo generado, nada copiado de otras apps): se ve en la tarjeta y se comparte como foto.
 const PALETAS_V = [['#0f3b46', '#1f8a70', '#f2c14e'], ['#1b1f3b', '#5b4b8a', '#f39c6b'], ['#0b2545', '#13315c', '#8da9c4'], ['#2d1e2f', '#a23b72', '#f18f01'], ['#102a43', '#1d6f72', '#c6e2a7'], ['#3a1c32', '#7b3f61', '#f7c59f'], ['#0d1b2a', '#415a77', '#e0e1dd']];
 let _vimg = null;
@@ -3152,7 +3211,7 @@ const feedPortada = (() => {
     const pts = v.map((y, i) => [i / (v.length - 1) * W, H - 6 - (mx === mn ? .5 : (y - mn) / (mx - mn)) * (H - 12)]);
     const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
     const sube = o.p > 0.005, baja = o.p < -0.005;
-    return { html: `<button class="cardx fd-dol fd-oro" data-fa="${act(() => { irSeccion('p-finanzas')(); setTimeout(() => { const b = $('#gPar [data-p="oro"]'); if (b) b.click(); }, 60); })}">
+    return { html: `<button class="cardx fd-dol fd-oro" data-fa="${act(() => abrirTasa('oro'))}">
       <span class="fd-dl"><small>Oro hoy · onza troy</small><b class="mono">US$${nf(o.usd)}</b>${o.p != null ? `<em class="${sube ? 'pos' : baja ? 'neg' : 'muted'}">${sube ? '▲' : baja ? '▼' : '='} ${nf(Math.abs(o.p))} % frente al cierre anterior</em>` : ''}
       ${o.cop ? `<span class="fd-oro-p">≈ $${nf(o.cop, 0)} la onza · <b>$${nf(o.gr, 0)}</b> el gramo</span>` : ''}</span>
       <svg class="fd-spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fdO" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a526" stop-opacity=".35"/><stop offset="1" stop-color="#e0a526" stop-opacity="0"/></linearGradient></defs><path d="${d} L${W} ${H} L0 ${H}Z" fill="url(#fdO)"/><path d="${d}" fill="none" stroke="#e0a526" stroke-width="2.2" vector-effect="non-scaling-stroke"/></svg>
@@ -3168,6 +3227,11 @@ const feedPortada = (() => {
       <span class="fd-calc-t"><small>${h ? 'Tu última cuenta' : 'Calculadora · ¿cuánto es en pesos?'}</small>
         <b>${h ? `${esc(calcBonito(h.e))} = <span class="mono">${esc(calcMonto(m, h.r))}</span>` : 'Haz cuentas y míralas en dólares y euros'}</b>
         <em>${lin.map(esc).join(' · ')}</em></span><i aria-hidden="true">›</i></button>` };
+  }
+  function bDinero() {   // v97: herramientas de dinero y trabajo (viven en Finanzas); el orden rota cada día
+    const n = diaN(hoy0()), ids = DINERO_HERR.map((id, i) => DINERO_HERR[(i + n) % DINERO_HERR.length]).slice(0, 4);
+    return { html: `${cab('Dinero y trabajo', btnVer('Ver Finanzas', irSeccion('p-finanzas')), '#ffc857')}
+      <div class="lanz fd-din">${ids.map(id => { const h = HERR_INFO[id]; return `<button class="lt" data-fa="${act(() => abrirHerr(id))}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>` };
   }
   function bFutbol() {
     if (!depDatos) return null;
@@ -3331,7 +3395,7 @@ const feedPortada = (() => {
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast],
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
     x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
   };
@@ -3449,12 +3513,6 @@ document.addEventListener('tab', e => {
       const notCambio = depNot !== 'nac'; depNot = 'nac'; $$('#dNotSeg button').forEach(x => x.classList.toggle('on', x.dataset.n === 'nac'));
       if (depDep !== 'futbol') irDeporte('futbol'); else { pintarDeportes(); if (notCambio) mazoDep.cargar(); }
       if (b) b.scrollLeft = 0;
-    }
-    if (id === 'p-finanzas' && (gPar !== 'usd' || gRango !== 30)) {
-      gPar = 'usd'; gRango = 30;
-      $$('#gPar button').forEach(x => x.classList.toggle('on', x.dataset.p === 'usd'));
-      $$('#gRango button').forEach(x => x.classList.toggle('on', x.dataset.r === '30'));
-      pintarGrafico();
     }
     if (id === 'p-social') {
       if (nfLista !== 'hoy') { nfLista = 'hoy'; if (social) pintarNetflix(social); }

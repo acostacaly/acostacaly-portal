@@ -1900,6 +1900,39 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 .sg-n{left:5px;top:5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:var(--a1);color:#06121c;font-size:10.5px;line-height:1;text-shadow:none;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 /* ===== v95: chips de categoría con la misma letra, tengan o no noticias nuevas ===== */
 .cats button.nuevo{font-family:inherit;letter-spacing:normal;text-transform:none;margin-left:0}
+/* v97: Finanzas reúne dinero y trabajo; cada valor abre su hoja con gráfica y detalle */
+button.tasa{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;display:block;transition:transform .15s,border-color .15s}
+button.tasa:not(.oro)>span{display:block}
+button.tasa.oro{display:grid}
+button.tasa:active{transform:scale(.98)}
+button.tasa:hover{border-color:color-mix(in srgb,var(--a3) 45%,var(--line))}
+button.tasa:not(.oro) .k::after{content:" ›";color:var(--a3)}
+button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
+.tasa-pista{font-size:12px;color:var(--faint);margin-top:-6px;flex:none}
+.fin-sec{margin:4px 0 -4px;flex:none}
+.fin-herr,.fd-din{flex:none}
+@media(max-width:719px){.fin-herr .lt:last-child:nth-child(odd){grid-column:1/-1;min-height:0}}
+.td-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.td-g>div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-width:0}
+.td-g small{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-g b{display:block;font-family:var(--mono);font-size:16px;font-weight:500;letter-spacing:-.02em;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.td-g em{display:block;font-style:normal;font-family:var(--mono);font-size:11.5px;margin-top:1px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tdGraf .graf{margin-top:12px;min-height:290px}
+#tdGraf .g-svg{min-height:170px}
+#tdGraf .graf-top{justify-content:flex-end}
+.td-t{margin-top:12px}
+.td-t .lbl{margin-bottom:6px}
+.td-f{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.td-f:first-of-type{border-top:0}
+.td-f span{color:var(--muted)}
+.td-f b{font-weight:500}
+.td-l{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:14px}
+.td-l a,.td-l button{font-size:13.5px;font-weight:600;color:var(--a3);background:none;border:0;padding:0;font-family:inherit;cursor:pointer}
+#tdDet .fuente-of{margin-top:14px}
+.mas-fin{display:flex;align-items:center;gap:12px;width:100%;margin-top:22px;padding:13px 15px;border-radius:16px;background:color-mix(in srgb,#ffc857 10%,var(--card));border:1px solid color-mix(in srgb,#ffc857 30%,var(--line));color:var(--text);text-align:left;font:inherit;font-size:13.5px;line-height:1.4;cursor:pointer}
+.mas-fin i{font-style:normal;font-size:22px;color:#ffc857;margin-left:auto}
+#sVers .cardx{margin-top:14px}
+@media(max-width:380px){.td-g b{font-size:14px}.td-g>div{padding:9px 10px}}
 </style>
 </head>
 <body>
@@ -1979,6 +2012,7 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
       <div class="tasas" id="tasas">
         <div class="tasa"><span class="skel" style="height:44px"></span></div><div class="tasa"><span class="skel" style="height:44px"></span></div><div class="tasa"><span class="skel" style="height:44px"></span></div>
       </div>
+      <div class="tasa-pista">Toca un valor para ver su gráfica y el detalle.</div>
       <div class="conv" id="conv">
         <label class="fm" data-m="usd"><span class="sim">US$</span><span class="cod"><b>USD</b><small>Dólar</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Dólares"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
         <label class="fm" data-m="eur"><span class="sim">€</span><span class="cod"><b>EUR</b><small>Euro</small></span><input inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Euros"><button class="fm-x" type="button" aria-label="Borrar cifra" tabindex="-1">×</button></label>
@@ -1986,17 +2020,19 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
       </div>
       <div class="conv-pie"><div class="conv-nota" id="convNota">Escribe un monto en cualquier moneda.</div><button class="limpiar" id="convLimpiar" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Limpiar</button></div>
       <button class="calc-abrir" id="calcAbrir" type="button"><span class="ca-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7h8M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h.01M12 18h.01M15.5 18h.01"/></svg></span><span class="ca-t"><b>Calculadora</b><small>Haz cuentas y míralas al instante en pesos, dólares y euros</small></span><i aria-hidden="true">›</i></button>
-      <div class="fuente-of">Fuentes oficiales: TRM certificada por la <a href="https://www.superfinanciera.gov.co/publicaciones/60819/trm/" target="_blank" rel="noopener">Superintendencia Financiera</a> (verifícala también en el <a href="https://suameca.banrep.gov.co/estadisticas-economicas/informacionSerie/1/tasa_cambio_peso_colombiano_trm_dolar_usd" target="_blank" rel="noopener">Banco de la República</a>) · EUR/USD de referencia del <a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Banco Central Europeo</a>. Oro: precio internacional de referencia de la onza troy (<a href="https://gold-api.com/" target="_blank" rel="noopener">gold-api.com</a>), no el de compra o venta en una joyería.</div>
-      <div class="graf">
-        <div class="graf-top">
-          <div class="seg" id="gPar"><button data-p="usd" class="on">Dólar</button><button data-p="eur">Euro</button><button data-p="eurusd">EUR/USD</button><button data-p="oro">Oro</button></div>
-          <div class="seg" id="gRango"><button data-r="7">7D</button><button data-r="30" class="on">1M</button><button data-r="90">3M</button><button data-r="365">1A</button></div>
-        </div>
-        <div class="g-info" id="gInfo"></div>
-        <div class="g-svg" id="gSvg"></div>
-        <div class="g-ej" id="gEj"></div>
-      </div>
+      <div class="sec-t fin-sec">Herramientas de dinero y trabajo</div>
+      <div class="lanz fin-herr" id="fHerr"></div>
       <div class="cardx" id="fInd"></div>
+      <div id="gHold" hidden>
+        <div class="graf" id="graf">
+          <div class="graf-top">
+            <div class="seg" id="gRango"><button data-r="7">7D</button><button data-r="30" class="on">1M</button><button data-r="90">3M</button><button data-r="365">1A</button></div>
+          </div>
+          <div class="g-info" id="gInfo"></div>
+          <div class="g-svg" id="gSvg"></div>
+          <div class="g-ej" id="gEj"></div>
+        </div>
+      </div>
     </section>
     <section class="pag" id="p-finanzas2" data-menu="p-finanzas">
       <div class="p-tit"><h2>Noticias de finanzas</h2><button class="link-b" id="fMas" style="margin:0">Ver todas</button></div>
@@ -2084,7 +2120,7 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=96" defer onerror="__reparar()"></script>
+<script src="app.js?v=97" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

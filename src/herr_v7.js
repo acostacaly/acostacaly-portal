@@ -870,13 +870,14 @@ const HERR_INFO = {
   qr: { t: 'Código QR', d: 'Para enlaces, WhatsApp o wifi', c: '#b89cff', ic: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/>' },
   ajustes: { t: 'Ajustes', d: 'Tema, ciudad del clima e instalar', c: '#a3aec2', ic: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4L18 18M6 18l1.6-1.6M16.4 7.6L18 6"/>' },
 };
-const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['reloj', 'mundo', 'habiles']], ['Dinero', ['monedas', 'iva', 'gmf', 'prestamo']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
+const GRUPOS_MAS = [['Bienestar', ['salud']], ['Tiempo', ['reloj', 'mundo', 'habiles']], ['Utilidades', ['unidades', 'clave', 'qr']], ['App', ['ajustes']]];
 function abrirMas() {
   abrirHoja('Más', (c, el) => {
     el.classList.add('hoja-mas');
     c.innerHTML = `<button class="tu-dia" data-tudia><span class="td-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span><span><b>Tu día</b><small>Clima, efemérides, festivos y el resumen de hoy</small></span><i>›</i></button>` + GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t" style="--c:${HERR_INFO[ids[0]].c}">${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
-      return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>${g === 'Tiempo' && typeof htmlVersiculo === 'function' ? htmlVersiculo() : ''}`).join('');
-    c.onclick = e => { if (e.target.closest('[data-tudia]')) { history.back(); setTimeout(() => irTab('p-hoy'), 60); return; } const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
+      return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>`).join('')
+      + `<button class="mas-fin" data-afin="1"><span>Las herramientas de <b>dinero y trabajo</b> (monedas, IVA, 4 por mil, crédito, salario) ahora están en Finanzas</span><i>›</i></button>`;
+    c.onclick = e => { if (e.target.closest('[data-tudia]')) { history.back(); setTimeout(() => irTab('p-hoy'), 60); return; } if (e.target.closest('[data-afin]')) { history.back(); setTimeout(() => { irTab('p-finanzas'); setTimeout(() => { const h = $('#fHerr'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150); }, 60); return; } const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
   });
 }
 /* v91: cada herramienta abre con su icono y su color en la cabecera */
