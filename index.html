@@ -1889,6 +1889,15 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 /* carruseles: la primera tarjeta respeta el margen al deslizar */
 .so-car{scroll-padding-inline:18px}
 @media (min-width:820px){.so-car{scroll-padding-inline:0}}
+/* ===== v93 · apariencia unificada, lote 2 ===== */
+.hoja .fila:not(:has(> :not(label))) .campo{height:46px}
+.hoja .fila:not(:has(> :not(label))) select.campo{padding:0 12px}
+.rj-hero{padding:16px 18px 16px 20px;border-radius:22px;background:linear-gradient(135deg,rgba(76,195,255,.13),rgba(76,195,255,.03));border:1px solid rgba(76,195,255,.22)}
+.rj-hero>div:last-child{min-width:0}
+.rj-orb{width:96px;height:96px}
+.rj-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.rj-dias button{width:100%;max-width:44px;height:auto;aspect-ratio:1;justify-self:center}
+.sg-n{left:5px;top:5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:var(--a1);color:#06121c;font-size:10.5px;line-height:1;text-shadow:none;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 </style>
 </head>
 <body>
@@ -2073,7 +2082,7 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=92" defer onerror="__reparar()"></script>
+<script src="app.js?v=93" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

@@ -207,7 +207,9 @@ function irTab(id, sub) {
     scroller.scrollTop = 0;
     metrica('tab:' + TAB_HASH[id]);
     { const ruta = id === 'p-noticias' ? '/' : '/' + TAB_HASH[id] + '/';   // cada sección tiene su propia URL
-      if (location.pathname !== ruta) try { history.replaceState(history.state, '', ruta + location.search); } catch {} }
+      if (location.pathname !== ruta) try { history.replaceState(history.state, '', ruta + location.search); } catch {}
+      const tit = { 'p-noticias': 'Hoy · Dólar TRM, noticias y festivos de Colombia', 'p-finanzas': 'Finanzas hoy: TRM, euro y conversor de monedas en Colombia · Hoy', 'p-deportes': 'Deportes hoy: partidos, resultados y tablas del fútbol · Hoy', 'p-social': 'Tendencias en redes hoy en Colombia · Hoy', 'p-hoy': 'Hoy en Colombia: festivos, clima y un día como hoy · Hoy', 'p-juegos': 'Juegos diarios gratis: Sudoku, Palabra del día y más · Hoy' }[id];
+      if (tit) document.title = tit; }   // el título de la pestaña sigue a la sección
     document.dispatchEvent(new CustomEvent('tab', { detail: id }));
   }
   const p = sub && document.getElementById(sub);
@@ -1610,7 +1612,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 92;
+const VER = 93;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
