@@ -1474,6 +1474,7 @@ $('#gRango').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 
 // --- v97: cada valor abre su hoja con gráfica, detalle, equivalencias y fuentes ---
 let tasaAbierta = null;
+const grafEl = $('#graf');   // la gráfica se mueve entre la hoja abierta y #gHold; se guarda la referencia por si la hoja ya se quitó
 const TASA_INFO = {
   usd: { t: 'Dólar · TRM', c: '#2dd4bf', ic: '<path d="M12 3v18M16.5 7.5c-.8-1.3-2.4-2-4.5-2-2.6 0-4.5 1.3-4.5 3.2 0 4.3 9 2.3 9 6.6 0 2-2 3.2-4.5 3.2-2.2 0-3.9-.8-4.7-2.2"/>' },
   eur: { t: 'Euro en pesos', c: '#4cc3ff', ic: '<path d="M17.5 6.5a6.5 6.5 0 1 0 0 11M4 10.5h9M4 13.5h9"/>' },
@@ -1489,10 +1490,10 @@ function abrirTasa(par) {
   tasaAbierta = par;
   abrirHoja(TASA_INFO[par].t, c => {
     c.innerHTML = '<div class="td-g" id="tdCab"></div><div id="tdGraf"></div><div id="tdDet"></div>';
-    const g = $('#graf'); if (g) c.querySelector('#tdGraf').appendChild(g);
+    if (grafEl) c.querySelector('#tdGraf').appendChild(grafEl);
     pintarDetTasa(); pintarGrafico();
     c.onclick = e => { if (e.target.closest('[data-tdcalc]')) abrirCalculadora(); };
-  }, () => { tasaAbierta = null; setTimeout(() => { const g = $('#graf'), h = $('#gHold'); if (!tasaAbierta && g && h) h.appendChild(g); }, 360); });
+  }, () => { tasaAbierta = null; setTimeout(() => { const h = $('#gHold'); if (!tasaAbierta && grafEl && h) h.appendChild(grafEl); }, 280); });   // antes de que la hoja se borre (340 ms)
   try { marcaHojaHx(TASA_INFO[par]); } catch {}
 }
 function pintarDetTasa() {
@@ -1666,7 +1667,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 97;
+const VER = 98;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
