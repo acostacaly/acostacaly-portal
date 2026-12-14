@@ -278,7 +278,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') addEventList
   const reloj = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     if (++seg < (prueba ? 3 : ESPERA)) return;
-    if (instalada()) return clearInterval(reloj);
+    if (instalada()) { clearInterval(reloj); if (prueba) toast('La app sigue instalada en este teléfono'); return; }
     if (!promptInstalar && !ios && !android && !prueba) return;   // este navegador no ofrece instalar: seguimos esperando
     const ae = document.activeElement;
     if (hojas.length || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;   // no interrumpir un juego, una nota abierta ni lo que escribe
@@ -1612,7 +1612,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 95;
+const VER = 96;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
