@@ -74,13 +74,14 @@ $FEEDS = [
     'xatakaredes'   => 'https://www.xataka.com/tag/redes-sociales/rss2.xml',
     'pubentre'      => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml',
     'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
+    'colombtend'    => 'https://www.elcolombiano.com/rss/tendencias.xml',
 ];
 $TTL = 900;   // caché por feed (segundos)
 $MAX = 12;    // noticias que se leen de cada feed
 $GUARDA = 16; // noticias que se conservan por medio (se suman a las anteriores: si un medio falla, no se queda vacío)
 $GNEWS = ['espectador', 'caracoltv', 'cnn'];   // vía Google Noticias: se limpia el nombre del medio del título
 // Ruido que no es noticia (loterías, horóscopos)
-$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la) (loter|sorteo))/iu';
+$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la|de) (loter|sorteo|hoy)|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|pijao de oro|motil[oó]n|antioque[ñn]ita|sinuano (d[ií]a|noche)|sorteo realizado)/iu';
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 
