@@ -249,27 +249,35 @@ ponerTema(document.documentElement.dataset.theme || 'dark');
 let promptInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; });
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}));
-/* ---------- globo que invita a instalar la app (v88) ----------
+/* ---------- globo que invita a instalar la app (v88, v90) ----------
    Sale arriba tras 40 s de uso visible, solo si la app no está instalada y el navegador permite instalarla
-   (Chrome/Edge/Samsung con beforeinstallprompt, o iPhone/iPad con la instrucción de Compartir).
+   (Chrome/Edge/Samsung con beforeinstallprompt; en Android sin ese evento, o en iPhone/iPad, con la instrucción del menú).
+   v90: no se guarda "instalada" en el teléfono, porque en Android la app y el navegador comparten ese guardado y,
+   al desinstalar, la marca se quedaba y el globo no volvía. Se mira en vivo: modo app o getInstalledRelatedApps.
    Dura 9 s. Como máximo una vez cada 3 días y 4 veces en total; si lo cierran con la X, no vuelve en 30 días; si instalan, nunca más.
    Todo va dentro de esta función para no chocar con nombres de juegos.js. ?globo=prueba lo muestra a los 3 s sin contar. */
 (() => {
   const DIA = 864e5, ESPERA = 40, DURA = 9000, CADA = 3 * DIA, TRAS_CERRAR = 30 * DIA, MAX = 4;
-  const instalada = () => store.get('appInst', false) || navigator.standalone === true ||
-    ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
-  addEventListener('appinstalled', () => { store.set('appInst', true); quitar(); });
-  if (instalada()) { store.set('appInst', true); return; }
-  const ua = navigator.userAgent, ios = (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) && !/FBAN|FBAV|Instagram|Line\/|TikTok|GSA\//.test(ua);   // los navegadores dentro de otras apps no permiten agregar a inicio
+  store.del('appInst');   // marca vieja de v88-v89
+  let seg = 0, el = null, tHide = 0;
+  let yaInstalada = false;   // solo para esta visita
+  const enApp = () => navigator.standalone === true || ['standalone', 'fullscreen', 'minimal-ui'].some(m => matchMedia(`(display-mode: ${m})`).matches);
+  const instalada = () => yaInstalada || enApp();
+  addEventListener('appinstalled', () => { yaInstalada = true; quitar(); });
+  if (enApp()) return;
+  // Chrome en Android dice si la app ya está instalada en este teléfono (manifest: related_applications).
+  try { navigator.getInstalledRelatedApps && navigator.getInstalledRelatedApps().then(l => { if (l && l.length) { yaInstalada = true; quitar(); } }).catch(() => {}); } catch {}
+  const ua = navigator.userAgent, enOtraApp = /FBAN|FBAV|Instagram|Line\/|TikTok|GSA\/|; wv\)/.test(ua);   // los navegadores dentro de otras apps no permiten instalar
+  const ios = (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) && !enOtraApp;
+  const android = /android/i.test(ua) && !enOtraApp;
   const prueba = /[?&]globo=prueba\b/.test(location.search);
   const G = store.get('globoInst', { n: 0, ult: 0, cerro: 0 });
   if (!prueba && (G.n >= MAX || Date.now() - G.ult < CADA || Date.now() - G.cerro < TRAS_CERRAR)) return;
-  let seg = 0, el = null, tHide = 0;
   const reloj = setInterval(() => {
     if (document.visibilityState !== 'visible') return;
     if (++seg < (prueba ? 3 : ESPERA)) return;
     if (instalada()) return clearInterval(reloj);
-    if (!promptInstalar && !ios) return;                       // este navegador aún no ofrece instalar: seguimos esperando
+    if (!promptInstalar && !ios && !android && !prueba) return;   // este navegador no ofrece instalar: seguimos esperando
     const ae = document.activeElement;
     if (hojas.length || (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;   // no interrumpir un juego, una nota abierta ni lo que escribe
     clearInterval(reloj); mostrar();
@@ -299,7 +307,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') addEventList
     metrica('globo_inst:visto');
     el = document.createElement('div'); el.className = 'globo-inst'; el.setAttribute('role', 'status');
     el.innerHTML = `<img src="/icon-192.png" alt="" width="38" height="38"><div class="gi-t"><b>Instala Hoy. como app</b><span>${promptInstalar
-      ? 'Ábrela con un toque, sin buscarla en el navegador.' : 'Toca Compartir <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7h14v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> y luego «Agregar a inicio».'}</span></div>${promptInstalar
+      ? 'Ábrela con un toque, sin buscarla en el navegador.' : !ios ? 'Toca <b class="gi-m">⋮</b> arriba a la derecha y elige «Instalar app» o «Agregar a pantalla principal».' : 'Toca Compartir <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7h14v-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> y luego «Agregar a inicio».'}</span></div>${promptInstalar
       ? '<button class="btn pri gi-si">Instalar</button>' : ''}<button class="gi-x" aria-label="Cerrar">×</button>`;
     document.body.appendChild(el);
     requestAnimationFrame(() => requestAnimationFrame(() => el && el.classList.add('on')));
@@ -308,7 +316,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') addEventList
     const si = el.querySelector('.gi-si');
     if (si) si.onclick = async () => {
       metrica('globo_inst:instalar'); const p = promptInstalar; quitar(); if (!p) return;
-      try { p.prompt(); const r = await p.userChoice; promptInstalar = null; if (r && r.outcome === 'accepted') store.set('appInst', true); } catch {}
+      try { p.prompt(); const r = await p.userChoice; promptInstalar = null; if (r && r.outcome === 'accepted') yaInstalada = true; } catch {}
     };
     el.querySelector('.gi-x').onclick = () => { metrica('globo_inst:cerrar'); quitar(true); };
     let y0 = null;   // deslizar hacia arriba también lo cierra
@@ -1602,7 +1610,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 89;
+const VER = 90;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
