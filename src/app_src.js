@@ -62,6 +62,7 @@ const FEEDS = {
   xatakaredes:   { n: 'Xataka',           u: 'https://www.xataka.com/tag/redes-sociales/rss2.xml' },
   pubentre:      { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml' },
   infovir:       { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml' },
+  colombtend:    { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/tendencias.xml' },
 };
 const CATS = [
   { id: 'destacadas',  n: 'Destacadas' },
@@ -76,7 +77,7 @@ const CATS = [
   { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
   { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco'] },
   { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
-  { id: 'social',      n: 'Redes',       f: ['pubentre', 'infovir', 'xatakaredes'], oculta: true },
+  { id: 'social',      n: 'Redes',       f: ['colombtend', 'infovir', 'pubentre', 'xatakaredes'], oculta: true },
 ];
 const MONEDAS = ['usd','eur','cop','mxn','brl','ars','clp','pen','uyu','pyg','bob','crc','gtq','dop','pab','cad','gbp','chf','jpy','cny','krw','inr','aud','nzd','sek','nok','dkk','pln','try','zar','aed','sar','ils','hkd','sgd','thb'];
 /*@@CIUDADES@@*/
@@ -1667,7 +1668,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 98;
+const VER = 99;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2880,9 +2881,17 @@ function pintarPorQue() {
     const l = notasTrend(t.g).filter(y => !PROMO.test(y.title)); if (t.propia) l.unshift(t.propia); if (l.length) abrirLector(l[0], l, 0); };
 }
 const PESADO = /muri[óo]|muert|fallec|asesin|homicid|c[aá]ncer|tragedia|accidente|violaci|abus[oa]|robo|herid|crimen|ataque|disparo|balacera|secuestr|suicid|captur|c[aá]rcel|guerra|cad[aá]ver|droga|sexual|v[ií]ctima|polic[ií]a|fiscal[ií]a|denunci|golpi|maltrat|enferm|hospital|urgencia|quir[óo]fano/i;
+const RUIDO_V = /loter[ií]a|chontico|baloto|chance|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|sinuano|super ?astro|astro ?luz|hor[oó]scopo|resultados? del sorteo|sorteo realizado/i;
 function virales() {
-  const v = new Set();
-  return itemsCat('social').filter(x => x.image && !PESADO.test(x.title + ' ' + x.summary) && !v.has(x.title) && v.add(x.title)).slice(0, 14);
+  // v99: solo lo reciente (3 días; si hay muy poco, hasta 7) y alternando medios, para que uno solo no llene el carrusel.
+  const v = new Set(), ahora = Date.now();
+  const ok = itemsCat('social').filter(x => x.image && !PESADO.test(x.title + ' ' + x.summary) && !RUIDO_V.test(x.title) && !v.has(x.title) && v.add(x.title));
+  let L = ok.filter(x => x.date && ahora - x.date < 3 * 864e5);
+  if (L.length < 6) L = ok.filter(x => x.date && ahora - x.date < 7 * 864e5);
+  const porSrc = new Map(); L.forEach(x => { const k = x.feed || x.src; if (!porSrc.has(k)) porSrc.set(k, []); porSrc.get(k).push(x); });
+  const colas = [...porSrc.values()], out = [];
+  while (out.length < 14 && colas.some(c => c.length)) colas.forEach(c => { if (c.length && out.length < 14) out.push(c.shift()); });
+  return out;
 }
 function pintarSocial() {
   const el = $('#sCont'); if (!el) return;
