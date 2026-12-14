@@ -1612,7 +1612,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 94;
+const VER = 95;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2354,7 +2354,7 @@ function pintarOtro() {
       return;
     }
     const vivo = T.filter(m => m.st === 'in'), prox = T.filter(m => m.st === 'pre').slice(0, 16);
-    box.innerHTML = vivo.length + prox.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${porTorneo(vivo)}` : '') + (prox.length ? `<div class="pt-dia">Próximos</div>${porTorneo(prox)}` : '')
+    box.innerHTML = vivo.length + prox.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${porTorneo(vivo)}` : '') + (prox.length ? `${vivo.length ? '<div class="pt-dia">Próximos</div>' : ''}${porTorneo(prox)}` : '')
       : '<p class="vacio">No hay partidos programados en los próximos días. Toca Resultados para ver cómo terminaron los últimos.</p>';
     return;
   }
@@ -3253,7 +3253,7 @@ const feedPortada = (() => {
   }
   function bYoutube() {
     const i = cur.yt, Y = (social && social.yt || []).slice(i * 6, i * 6 + 6); if (Y.length < 3) return null; cur.yt++;
-    return { unico: ocio ? 0 : 1, html: `${cab(i ? 'Más tendencias en YouTube' : 'En YouTube Colombia', '', '#ff0033')}<div class="so-car fd-car">${Y.map(v => `<a class="fd-yt" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
+    return { unico: ocio ? 0 : 1, html: `${cab(i ? 'Más tendencias en YouTube' : 'En YouTube Colombia', btnVer('Más en Social', irSeccion('p-social')), '#ff0033')}<div class="so-car fd-car">${Y.map(v => `<a class="fd-yt" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
   }
   function bPlaylist() {
     const P = shuffle((social && social.playlists || []).filter(p => p.id && !usados.has('pl:' + p.id))).slice(0, 5); if (P.length < 3) return null;
@@ -3263,7 +3263,7 @@ const feedPortada = (() => {
   }
   function bX() {
     const X = (social && social.x || []).filter(x => x.t && x.t.length < 40).slice(0, 10); if (X.length < 4) return null;
-    return { unico: 1, html: `${cab('De qué se habla en X', '', '#9aa8ff')}<div class="fd-x">${X.map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener">${esc(x.t)}${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` };
+    return { unico: 1, html: `${cab('De qué se habla en X', btnVer('Más en Social', irSeccion('p-social')), '#9aa8ff')}<div class="fd-x">${X.map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener">${esc(x.t)}${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` };
   }
   function bTuDia() {
     const filas = [];
