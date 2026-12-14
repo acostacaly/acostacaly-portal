@@ -198,14 +198,17 @@ function nuevoCurl($url) {
     ]);
     return $ch;
 }
-/** Une lo nuevo con lo que ya había (sin repetir), más reciente primero, sin notas de más de 3 días. */
+/** Une lo nuevo con lo que ya había (sin repetir), más reciente primero, sin notas de más de 3 días (14 si el medio publica poco). */
 function unir(array $nuevas, array $viejas, $cap) {
     $vistos = []; $out = [];
     foreach (array_merge($nuevas, $viejas) as $x) { $l = $x['link'] ?? ''; if ($l === '' || isset($vistos[$l])) continue; $vistos[$l] = 1; $out[] = $x; }
     usort($out, fn($a, $b) => strcmp($b['date'] ?? '', $a['date'] ?? ''));
     $lim = date('c', time() - 3 * 86400);
     $rec = array_values(array_filter($out, fn($x) => ($x['date'] ?? '') >= $lim));
-    return array_slice(count($rec) >= 4 ? $rec : $out, 0, $cap);
+    // Si un medio publica poco, se completa con notas de hasta 14 días, nunca más viejas (antes salían notas de hace años).
+    $lim2 = date('c', time() - 14 * 86400);
+    $alt = array_values(array_filter($out, fn($x) => ($x['date'] ?? '') === '' || $x['date'] >= $lim2));
+    return array_slice(count($rec) >= 4 ? $rec : $alt, 0, $cap);
 }
 /** Devuelve [clave => items] usando caché; descarga en paralelo lo vencido. */
 function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {

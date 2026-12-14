@@ -13,7 +13,7 @@ header('Cache-Control: public, max-age=300');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
-$CF = "$DIR/social-v7.json";
+$CF = "$DIR/social-v8.json";
 $debug = false;   // sin modo de depuración público: cada llamada sin caché dispara 4 descargas externas
 if (!$debug && is_file($CF) && time() - filemtime($CF) < 1200) { readfile($CF); exit; }
 if (is_file($CF)) @touch($CF);
@@ -68,13 +68,17 @@ if ($r['x'] && preg_match('/<ol[^>]*class="?[^">]*trend-card__list[^>]*>(.*?)<\/
 
 // Spotify Colombia (top del día) + carátulas cacheadas por canción
 $musica = [];
-if ($r['sp'] && preg_match_all('/<tr><td class="np">(\d+)<\/td>.*?<td class="text mp">(.*?)<\/td>/s', $r['sp'], $m, PREG_SET_ORDER)) {
-    foreach (array_slice($m, 0, 10) as $f) {
-        $celda = $f[2];
-        if (!preg_match('/<a href="\.\.\/track\/([A-Za-z0-9]+)\.html">(.*?)<\/a>/', $celda, $tr)) continue;
-        $antes = explode(' - <a href="../track/', $celda)[0];
-        preg_match_all('/<a[^>]*>(.*?)<\/a>/', $antes, $ar);
-        $musica[] = ['p' => (int) $f[1], 'id' => $tr[1], 't' => $txt($tr[2]), 'a' => implode(', ', array_map($txt, $ar[1])), 'img' => ''];
+// Cada fila se lee completa (<tr …>…</tr>) y se toleran clases o atributos extra en celdas y enlaces;
+// antes una fila con otro marcado (p. ej. la que marca un nuevo pico) se perdía y la lista saltaba un puesto.
+if ($r['sp'] && preg_match_all('/<tr[^>]*>\s*<td[^>]*>\s*(\d+)\s*<\/td>(.*?)<\/tr>/s', $r['sp'], $m, PREG_SET_ORDER)) {
+    foreach ($m as $f) {
+        if (!preg_match('/<td class="text[^"]*">(.*?)<\/td>/s', $f[2], $cd)) continue;
+        $celda = $cd[1];
+        if (!preg_match('/<a[^>]*href="\.\.\/track\/([A-Za-z0-9]+)\.html"[^>]*>(.*?)<\/a>/s', $celda, $tr, PREG_OFFSET_CAPTURE)) continue;
+        $antes = substr($celda, 0, $tr[0][1]);
+        preg_match_all('/<a[^>]*>(.*?)<\/a>/s', $antes, $ar);
+        $musica[] = ['p' => (int) $f[1], 'id' => $tr[1][0], 't' => $txt($tr[2][0]), 'a' => implode(', ', array_map($txt, $ar[1])), 'img' => ''];
+        if (count($musica) >= 10) break;
     }
     $CI = "$DIR/caratulas.json"; $car = is_file($CI) ? (json_decode(file_get_contents($CI), true) ?: []) : [];
     $faltan = []; foreach ($musica as $s) if (empty($car[$s['id']])) $faltan[$s['id']] = 'https://open.spotify.com/oembed?url=' . urlencode('https://open.spotify.com/track/' . $s['id']);
