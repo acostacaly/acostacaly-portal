@@ -533,7 +533,7 @@ function normaliza(feed, x) {
   return { title: x.title, link: x.link, image: /^https?:/.test(x.image || '') ? x.image : '', summary: x.summary || '', date: fecha && !isNaN(fecha) ? fecha : null, src: FEEDS[feed].n, feed, cat: catDeFeed[feed] };
 }
 const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; x.pais = c.includes('deporte') ? null : paisDe(x); return x; };
-const deFeeds = feeds => { const out = {}; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))); return out; };
+const deFeeds = feeds => { const out = {}, lim = Date.now() - 30 * 864e5; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))).filter(x => !x.date || x.date >= lim); return out; };   // nunca notas de más de un mes
 function guardarCacheNoti(feeds) {
   // Copia local para abrir al instante y para no quedar en blanco si el servidor no responde. Si no cabe, se achica.
   for (const [n, r] of [[12, 220], [7, 140], [4, 0]]) {
@@ -561,7 +561,7 @@ async function cargarNoticias() {
       if (j.status !== 'ok') return;
       porFeed[k] = j.items.map(x => conCats(k, normaliza(k, { title: limpiaTxt(x.title), link: x.link, date: x.pubDate ? x.pubDate.replace(' ', 'T') + 'Z' : null,
         image: x.thumbnail || (x.enclosure && x.enclosure.link && !/audio|video/.test(x.enclosure.type || '') ? x.enclosure.link : '') || primeraImg(x.description) || primeraImg(x.content),
-        summary: recorta(limpiaTxt(x.description || x.content), 320) })));
+        summary: recorta(limpiaTxt(x.description || x.content), 320) }))).filter(x => !x.date || x.date >= Date.now() - 30 * 864e5);
     }));
     if (!Object.keys(porFeed).length && noti) return;
   }
@@ -1612,7 +1612,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 93;
+const VER = 94;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
