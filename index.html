@@ -1898,6 +1898,8 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 .rj-dias{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .rj-dias button{width:100%;max-width:44px;height:auto;aspect-ratio:1;justify-self:center}
 .sg-n{left:5px;top:5px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;display:grid;place-items:center;background:var(--a1);color:#06121c;font-size:10.5px;line-height:1;text-shadow:none;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+/* ===== v95: chips de categoría con la misma letra, tengan o no noticias nuevas ===== */
+.cats button.nuevo{font-family:inherit;letter-spacing:normal;text-transform:none;margin-left:0}
 </style>
 </head>
 <body>
@@ -2082,7 +2084,7 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=94" defer onerror="__reparar()"></script>
+<script src="app.js?v=95" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
