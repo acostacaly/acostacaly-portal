@@ -215,6 +215,7 @@ function jAjedrezMenu() {
     <div class="aj-bloque lg-c4m"><div class="lg-c4m-t">⚡ En vivo contra otra persona</div>
       <div class="aj-chips" data-grupo="ritmo">${Object.entries(AJ_RITMOS).map(([k, v]) => `<button class="${k === ritmo ? 'on' : ''}" data-v="${k}">${v[0]}</button>`).join('')}</div>
       <div class="lg-c4m-b"><button class="btn pri" data-aj="buscar">Buscar rival</button><button class="btn" data-aj="invitar">Invitar a un amigo</button></div>
+      ${ligaCodForm()}
       <small>${sv.j ? `En vivo: ${plural(sv.g, 'victoria')}, ${plural(sv.p, 'derrota')}${sv.e ? `, ${plural(sv.e, 'tablas', 'tablas')}` : ''}` : 'Cada uno juega desde su teléfono, con reloj. El servidor revisa cada jugada.'}</small></div>
     <button class="btn aj-aprende" data-aj="aprende">¿Primera vez? Aprende lo básico</button></div>`;
   conectarCabecera('ajedrez');
@@ -226,6 +227,7 @@ function jAjedrezMenu() {
     else if (k === 'aprende') ayuda('ajedrez');
     else ajDuelo(k, null, store.get('ajRitmo', '10+0'));
   };
+  J.querySelector('.aj-menu [data-cod]').onsubmit = e => { e.preventDefault(); const c = ligaCodLeer(e.target); if (c) ajDuelo('unir', c); };
 }
 
 /* ---------- Partida contra la máquina ---------- */
@@ -303,19 +305,22 @@ async function ajDuelo(modo, cod, ritmo = '10+0') {
   const y = await conApodo('Elige un apodo para que tu rival sepa contra quién juega.'); if (!y || !J) return;
   limpiar(); limpiar = () => {};
   const R = J, turnoN = ++AJ_DU, $d = s => R.querySelector(s);
-  let c = '', V = null, T = null, tm = 0, tq = 0, vivo = true, mando = false, cerrado = false, q0 = 0, rev = null, sigVisto = '', pocoAvisado = false, tablasVistas = '';
+  let c = '', V = null, T = null, tm = 0, tq = 0, vivo = true, mando = false, cerrado = false, q0 = 0, rev = null, sigVisto = '', pocoAvisado = false, tablasVistas = '', vuelo = false, eraMio = null;
   const activo = () => vivo && turnoN === AJ_DU && R.isConnected;
-  const parar = () => { vivo = false; clearTimeout(tm); clearInterval(tq); };
+  // Al volver a la app (otra pestaña, una llamada) se pregunta de una vez, sin esperar la próxima consulta.
+  const alVolver = () => { if (!document.hidden && activo() && c && !vuelo && V && V.estado !== 'fin') { clearTimeout(tm); ciclo(); } };
+  const parar = () => { vivo = false; clearTimeout(tm); clearInterval(tq); document.removeEventListener('visibilitychange', alVolver); };
+  document.addEventListener('visibilitychange', alVolver);
   limpiar = () => { if (c && V && V.estado !== 'fin') ligaApi('aj_rendirse', { c }).catch(() => {}); parar(); };
   const nomR = () => V && V.rival ? V.rival.apodo : 'Tu rival';
   const aviso = (html, tipo) => { const a = $d('#ajAv'); if (!a) return; a.hidden = !html; a.className = 'aj-av ' + (tipo || ''); a.innerHTML = html || ''; };
   const marco = () => {
     R.innerHTML = `<div class="aj lg-du">${cabecera('ajedrez', `<button class="j-ic aj-ay${store.get('ajAyudas', true) ? ' on' : ''}" data-ayudas aria-label="Ayudas">💡</button>`)}
-      <div class="aj-j aj-arr"><span class="aj-nom" id="ajNr">…</span><span class="aj-cap" id="ajCa"></span><span class="aj-rel" id="ajRr">–</span></div>
-      <div id="ajT"></div><div class="lg-du-e" id="duE" hidden></div>
-      <div class="aj-j"><span class="aj-nom">${esc(y.apodo)}</span><span class="aj-cap" id="ajCb"></span><span class="aj-rel" id="ajRy">–</span></div>
-      <div class="c4-msg aj-msg" id="ajM">Conectando…</div><div class="aj-av" id="ajAv" hidden></div>
-      <div class="aj-ls" id="ajL"></div><div class="c4-acc aj-acc" id="ajA"></div></div>`;
+      <div class="aj-j aj-arr du-aj" id="ajJr"><span id="ajAr">${duAvatar('?', 'n')}</span><span class="aj-nom" id="ajNr">…</span><span class="aj-cap" id="ajCa"></span><span class="aj-rel" id="ajRr">–</span><i class="du-ba"><i id="ajBr"></i></i></div>
+      <div class="du-tab" id="duT"><div id="ajT"></div></div><div class="lg-du-e" id="duE" hidden></div>
+      <div class="aj-j du-aj" id="ajJy"><span id="ajAy">${duAvatar(y.apodo, 'b')}</span><span class="aj-nom">${esc(y.apodo)}</span><span class="aj-cap" id="ajCb"></span><span class="aj-rel" id="ajRy">–</span><i class="du-ba"><i id="ajBy"></i></i></div>
+      <div class="c4-msg aj-msg du-msg" id="ajM">Conectando…</div><div class="aj-av" id="ajAv" hidden></div>
+      <div class="aj-ls" id="ajL"></div><div class="du-pie"><span class="du-red" id="duNet"></span></div><div class="c4-acc aj-acc" id="ajA"></div></div>`;
     conectarCabecera('ajedrez');
     T = ajTablero($d('#ajT'), { alMover: u => jugar(u), puedeMover: () => miTurno(), ayudas: () => store.get('ajAyudas', true), alAviso: aviso });
     $d('[data-ayudas]').onclick = e => { const on = !store.get('ajAyudas', true); store.set('ajAyudas', on); e.currentTarget.classList.toggle('on', on); if (!on) aviso(''); };
@@ -328,10 +333,13 @@ async function ajDuelo(modo, cod, ritmo = '10+0') {
   const reloj = () => {
     if (!V || !$d('#ajRy')) return; const pasa = V.corre ? Date.now() - q0 : 0, yo = V.soy || 'w', el = yo === 'w' ? 'b' : 'w';
     const q = k => Math.max(0, (k === 'w' ? V.rb : V.rn) - (V.turno === k ? pasa : 0));
-    const ry = $d('#ajRy'), rr = $d('#ajRr'), mio = q(yo);
+    const ry = $d('#ajRy'), rr = $d('#ajRr'), mio = q(yo), base = (parseInt(V.ritmo, 10) || 10) * 60000, juego = V.estado === 'juego';
     ry.textContent = ajMsDe(mio); rr.textContent = ajMsDe(q(el));
-    ry.classList.toggle('va', V.estado === 'juego' && V.turno === yo && V.corre); rr.classList.toggle('va', V.estado === 'juego' && V.turno === el && V.corre);
-    ry.classList.toggle('poco', mio < 20000 && V.estado === 'juego');
+    ry.classList.toggle('va', juego && V.turno === yo && V.corre); rr.classList.toggle('va', juego && V.turno === el && V.corre);
+    ry.classList.toggle('poco', mio < 20000 && juego);
+    $d('#ajJy').classList.toggle('va', juego && V.turno === yo); $d('#ajJr').classList.toggle('va', juego && V.turno === el);
+    $d('#ajBy').style.width = Math.min(100, mio / base * 100) + '%'; $d('#ajBr').style.width = Math.min(100, q(el) / base * 100) + '%';
+    $d('#ajJy').classList.toggle('poco', mio < 20000 && juego);
     if (V.estado === 'juego' && V.turno === yo && V.corre && mio < 20000 && !pocoAvisado) { pocoAvisado = true; sonar('alerta'); vibrar([30, 60, 30]); }
     if (V.estado === 'juego' && V.primera != null) { const s = Math.max(0, V.primera - Math.floor((Date.now() - q0) / 1000)); msg(miTurno() ? `Tu primera jugada · te quedan ${s} s` : `Esperando la primera jugada de ${nomR()} · ${s} s`); }
     else if (V.estado === 'juego') msg(mando ? 'Enviando…' : miTurno() ? (T.ch().inCheck() ? '¡Jaque! Salva a tu rey' : 'Tu turno') : `Turno de ${nomR()}`);
@@ -351,11 +359,12 @@ async function ajDuelo(modo, cod, ritmo = '10+0') {
     if (v.igual) { V = { ...V, ...v }; delete V.igual; q0 = Date.now(); reloj(); return; }
     const antes = V; V = v; c = v.codigo; q0 = Date.now();
     $d('#ajNr').innerHTML = v.rival ? `${esc(v.rival.apodo)}${v.rival.ciudad ? ` <small>${esc(v.rival.ciudad)}</small>` : ''}` : '…';
+    $d('#ajAr').innerHTML = duAvatar(v.rival ? v.rival.apodo : '?', (v.soy || 'w') === 'w' ? 'n' : 'b'); $d('#ajAy').innerHTML = duAvatar(y.apodo, (v.soy || 'w') === 'w' ? 'b' : 'n');
     if (v.estado === 'espera') {
       const enlace = `${location.origin}/juegos/?ajedrez=${v.codigo}`, rt = AJ_RITMOS[v.ritmo] ? AJ_RITMOS[v.ritmo][0] : v.ritmo;
       espera(v.publica ? `<div class="lg-busca"><span class="lg-rad"></span><b>Buscando rival · ${esc(rt)}</b><small>Si nadie aparece en un rato, invita a un amigo con un enlace o juega contra la máquina.</small></div>`
         : rev ? `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que ${esc(rev.apodo)} acepte la revancha</b><small>Ahora cambian los colores. Si no la acepta en unos minutos, la sala se cierra sola.</small></div>`
-        : `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que tu amigo entre · ${esc(rt)}</b><small>El enlace sirve durante 10 minutos. Si sales de esta pantalla, la sala se cierra.</small><code>${esc(v.codigo)}</code></div>`);
+        : `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que tu amigo entre · ${esc(rt)}</b>${duCodigo(v.codigo)}<small>Díctale este código para que lo escriba en Ajedrez en vivo, o compártele el enlace. Sirve 10 minutos; si sales de esta pantalla, la sala se cierra.</small></div>`);
       msg('Ajedrez en vivo');
       acc(rev || v.publica ? `<button class="btn" data-du="cancelar">Cancelar</button>${v.publica ? '<button class="btn" data-du="invitar">Invitar a un amigo</button>' : ''}`
         : `<button class="btn pri" data-du="compartir">Compartir enlace</button><button class="btn" data-du="cancelar">Cancelar</button>`);
@@ -363,9 +372,11 @@ async function ajDuelo(modo, cod, ritmo = '10+0') {
     }
     espera('');
     if (!antes || antes.estado === 'espera' || antes.codigo !== v.codigo) {
-      T.lado(v.soy || 'w'); pocoAvisado = false;
-      if (v.estado === 'juego') { sonar('inicio'); vibrar([10, 40, 14]); metrica('liga:ajedrez:empieza'); aviso(v.soy === 'w' ? `Juegas con las <b>blancas</b>: empiezas tú. Tienes 30 segundos para la primera jugada.` : `Juegas con las <b>negras</b>: empieza ${esc(nomR())}.`, 'info'); }
+      T.lado(v.soy || 'w'); pocoAvisado = false; eraMio = null;
+      if (v.estado === 'juego') { sonar('inicio'); vibrar([10, 40, 14]); metrica('liga:ajedrez:empieza'); duFlash($d('#duT'), v.soy === 'w' ? '¡Empiezas tú!' : `Empieza ${nomR()}`, v.soy === 'w' ? 'mio' : 'el');
+        aviso(v.soy === 'w' ? `Juegas con las <b>blancas</b>: empiezas tú. Tienes 30 segundos para la primera jugada.` : `Juegas con las <b>negras</b>: empieza ${esc(nomR())}.`, 'info'); }
     }
+    if (v.estado === 'juego') { const mt = v.turno === v.soy; if (eraMio === false && mt && !mando) { duFlash($d('#duT'), 'Tu turno', 'mio'); vibrar([12, 30, 12]); } eraMio = mt; }
     const mv = T.poner(v.jugadas); if (mv && antes && antes.jugadas && antes.jugadas.length < v.jugadas.length && mv.color !== v.soy) { ajSonido(mv, T.ch()); aviso(''); }
     pintarExtras(); reloj();
     if (v.estado === 'juego') { botonesJuego(); if (miTurno() && T.ch().inCheck() && store.get('ajAyudas', true) && !(v.tablas && v.tablas !== v.soy)) aviso('Tu rey está atacado. Puedes moverlo, poner una pieza en medio o capturar a la pieza que ataca.', 'mal');
@@ -395,36 +406,38 @@ async function ajDuelo(modo, cod, ritmo = '10+0') {
   };
   // Consulta al servidor: seguido cuando juega el rival, más despacio en tu turno (ahí solo cambian las tablas o el reloj).
   const ciclo = async () => {
-    if (!activo() || !c || (V && V.estado === 'fin')) return;
-    try { const w = await ligaApi('aj_estado', { c, n: V ? V.n : 0 }); if (!mando) aplicar(w); }
-    catch (e) { if (e.code === 404 || e.code === 403) { toast(e.message); return jAjedrezMenu(); } }
-    if (activo() && V && V.estado !== 'fin') tm = setTimeout(ciclo, V.estado === 'espera' ? 1500 : miTurno() ? 2000 : 1000);
+    if (!activo() || !c || (V && V.estado === 'fin') || vuelo) return;
+    vuelo = true; clearTimeout(tm);
+    try { const w = await ligaApi('aj_estado', { c, n: V ? V.n : 0 }); duRed($d('#duNet')); if (!mando) aplicar(w); }
+    catch (e) { if (e.code === 404 || e.code === 403) { vuelo = false; toast(e.message); return jAjedrezMenu(); } }
+    vuelo = false;
+    if (activo() && V && V.estado !== 'fin') tm = setTimeout(ciclo, duPausa(V, miTurno()));
   };
   const entrar = async (accion, d = {}) => {
     clearTimeout(tm); V = null; cerrado = false; marco(); espera(`<div class="lg-busca"><span class="lg-rad"></span><b>${accion === 'aj_buscar' ? 'Buscando rival…' : 'Conectando…'}</b></div>`); acc('');
     try {
       let k = d.c; if (!k) k = (await ligaApi(accion, d)).codigo;
-      c = k; aplicar(await ligaApi('aj_unirse', { c: k }));
+      c = k; aplicar(await ligaApi('aj_unirse', { c: k })); duRed($d('#duNet'));
       if (accion === 'aj_sala') ajInvitar(c, V && V.ritmo);
       clearInterval(tq); tq = setInterval(() => activo() ? reloj() : clearInterval(tq), 200);
-      tm = setTimeout(ciclo, 1000);
+      tm = setTimeout(ciclo, duPausa(V, miTurno()));
     } catch (e) {
       if (!activo()) return;
-      espera(`<div class="lg-busca"><b>${esc(e.code === 409 ? 'Esa partida ya empezó o terminó.' : e.message)}</b><small>Puedes buscar otro rival o jugar contra la máquina.</small></div>`);
+      espera(`<div class="lg-busca"><b>${esc(e.code === 409 ? 'Esa partida ya empezó o terminó.' : e.code === 404 ? 'No encontramos una partida con ese código.' : e.message)}</b><small>Revisa el código, busca otro rival o juega contra la máquina.</small></div>`);
       acc(`<button class="btn pri" data-du="buscar">Buscar rival</button><button class="btn" data-du="menu">Volver</button>`);
     }
   };
   // Tu jugada se ve de inmediato; si el servidor no la acepta, el tablero vuelve a como estaba.
   const jugar = async u => {
     if (!miTurno()) return;
-    mando = true; clearTimeout(tm); const prev = V, k = V.jugadas.length; aviso('');
+    mando = true; eraMio = false; clearTimeout(tm); const prev = V, k = V.jugadas.length; aviso('');
     V = { ...V, jugadas: V.jugadas.concat(u), turno: V.soy === 'w' ? 'b' : 'w', tablas: V.tablas && V.tablas !== V.soy ? '' : V.tablas };
     if (prev.corre) { const pasa = Date.now() - q0; if (V.soy === 'w') V.rb = Math.max(0, V.rb - pasa); else V.rn = Math.max(0, V.rn - pasa); }
     V.corre = V.jugadas.length >= 2; q0 = Date.now();
     const mv = T.poner(V.jugadas); ajSonido(mv, T.ch()); pintarExtras(); reloj(); acc('');
-    try { const w = await ligaApi('aj_mover', { c, m: u, k }); mando = false; aplicar(w); }
-    catch (e) { mando = false; V = prev; if (activo()) { T.poner(prev.jugadas, { animar: false }); pintarExtras(); toast(e.message); try { aplicar(await ligaApi('aj_estado', { c })); } catch {} } }
-    if (activo() && V.estado !== 'fin') { clearTimeout(tm); tm = setTimeout(ciclo, 1000); }
+    try { const w = await ligaApi('aj_mover', { c, m: u, k }); mando = false; aplicar(w); duRed($d('#duNet')); }
+    catch (e) { mando = false; V = prev; eraMio = true; if (activo()) { T.poner(prev.jugadas, { animar: false }); pintarExtras(); toast(e.message); try { aplicar(await ligaApi('aj_estado', { c })); } catch {} } }
+    if (activo() && V.estado !== 'fin' && !vuelo) { clearTimeout(tm); tm = setTimeout(ciclo, duPausa(V, miTurno())); }
   };
   R.onclick = async e => {
     const b = e.target.closest('[data-du]'); if (!b || !activo()) return; const k = b.dataset.du;
@@ -475,6 +488,15 @@ function ajInvitar(c, ritmo) {
 .aj-av.mal{background:color-mix(in srgb,#ff4757 12%,transparent);border-color:color-mix(in srgb,#ff4757 40%,transparent)}
 .aj-ls{width:min(100%,460px);display:flex;gap:12px;overflow-x:auto;white-space:nowrap;font:600 13px/1.6 var(--mono,monospace);padding:4px 2px;scrollbar-width:none}.aj-ls::-webkit-scrollbar{display:none}.aj-ls i{font-style:normal;color:var(--muted)}.aj-ls[hidden]{display:none}
 .aj-acc{flex-wrap:wrap;justify-content:center}
+.du-aj{position:relative;padding:6px 8px;border-radius:14px;border:1px solid transparent;transition:background .3s,border-color .3s,box-shadow .3s;overflow:hidden}
+.du-aj.va{background:color-mix(in srgb,#34e0b4 10%,transparent);border-color:color-mix(in srgb,#34e0b4 50%,transparent);box-shadow:0 0 22px -8px rgba(52,224,180,.7)}
+.du-aj.aj-arr.va{background:color-mix(in srgb,#ff4757 9%,transparent);border-color:color-mix(in srgb,#ff4757 45%,transparent);box-shadow:0 0 22px -8px rgba(255,71,87,.6)}
+.du-aj.poco .aj-rel{animation:duLat .5s ease-in-out infinite alternate}
+.du-aj .du-av{width:30px;height:30px;font-size:13px}
+.du-aj .aj-rel{font-variant-numeric:tabular-nums;transition:background .3s,color .3s,transform .3s}.du-aj .aj-rel.va{transform:scale(1.06);box-shadow:0 4px 14px -6px rgba(0,0,0,.5)}
+.du-ba{position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent}.du-ba i{display:block;height:100%;width:100%;background:color-mix(in srgb,var(--muted) 45%,transparent);transition:width .25s linear}
+.du-aj.va .du-ba i{background:#34e0b4}.du-aj.aj-arr.va .du-ba i{background:#ff4757}.du-aj.poco .du-ba i{background:#ffb020}
+.lg-du .aj-menu .lg-cod,.aj-menu .lg-cod{margin:2px auto 0}
 .j-ic.aj-ay{opacity:.45}.j-ic.aj-ay.on{opacity:1}
 .aj-cor{position:absolute;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.55);border-radius:10px}
 .aj-cor>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:12px;justify-items:center;backdrop-filter:blur(10px)}
