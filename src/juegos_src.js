@@ -1387,6 +1387,7 @@ function jC4Menu() {
   conectarCabecera('c4');
   J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jC4(b.dataset.n); };
   J.querySelector('.lg-c4m').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) ligaDuelo(b.dataset.lv); };
+  J.querySelector('.lg-c4m [data-cod]').onsubmit = e => { e.preventDefault(); const c = ligaCodLeer(e.target); if (c) ligaDuelo('unir', c); };
 }
 function jC4(niv) {
   limpiar(); limpiar = () => {};

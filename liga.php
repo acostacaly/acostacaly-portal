@@ -26,9 +26,9 @@ if (!$SECRETO) { $SECRETO = bin2hex(random_bytes(32)); @file_put_contents("$DIR/
 
 try {
     $db = new PDO('sqlite:' . "$DIR/liga.sqlite", null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-    $db->exec('PRAGMA busy_timeout = 4000'); $db->exec('PRAGMA journal_mode = WAL'); $db->exec('PRAGMA synchronous = NORMAL');
+    $db->exec('PRAGMA busy_timeout = 4000'); $db->exec('PRAGMA synchronous = NORMAL');
 } catch (Throwable $e) { falla('sin base de datos', 503); }
-$db->exec(<<<SQL
+$ESQUEMA = <<<SQL
 CREATE TABLE IF NOT EXISTS jugadores(id INTEGER PRIMARY KEY, apodo TEXT NOT NULL, clave TEXT NOT NULL UNIQUE, ciudad TEXT NOT NULL DEFAULT '', token TEXT NOT NULL, creado INTEGER, visto INTEGER, cambios INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS partidas(id INTEGER PRIMARY KEY, jugador INTEGER NOT NULL, juego TEXT NOT NULL, modo TEXT NOT NULL, fecha TEXT NOT NULL, semana TEXT NOT NULL, semilla INTEGER NOT NULL, nivel TEXT NOT NULL DEFAULT '', valor INTEGER NOT NULL, info TEXT, curva TEXT, reto TEXT, creado INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS p_dia ON partidas(jugador, juego, fecha) WHERE modo = 'dia';
@@ -43,7 +43,13 @@ CREATE TABLE IF NOT EXISTS salas(codigo TEXT PRIMARY KEY, juego TEXT NOT NULL, p
 CREATE INDEX IF NOT EXISTS s_pub ON salas(publica, j2, creado);
 CREATE TABLE IF NOT EXISTS ajpartidas(codigo TEXT PRIMARY KEY, publica INTEGER DEFAULT 0, ritmo TEXT NOT NULL, j1 INTEGER, j2 INTEGER, blancas INTEGER, color1 TEXT, fen TEXT NOT NULL, jugadas TEXT NOT NULL DEFAULT '', claves TEXT NOT NULL DEFAULT '', rb INTEGER, rn INTEGER, desde INTEGER, inicio INTEGER, ganador TEXT, motivo TEXT, tablas TEXT NOT NULL DEFAULT '', v1 INTEGER, v2 INTEGER, sig TEXT, ver INTEGER DEFAULT 1, creado INTEGER, actualizado INTEGER);
 CREATE INDEX IF NOT EXISTS aj_pub ON ajpartidas(publica, ritmo, j2, creado);
-SQL);
+SQL;
+// Las tablas se crean una sola vez: una marca con la huella del esquema evita repetirlo en cada consulta
+// (los duelos en vivo consultan cada medio segundo). Si alguien cambia el esquema de arriba, la huella cambia y se vuelve a aplicar.
+$MARCA = "$DIR/esquema-" . substr(md5($ESQUEMA), 0, 12) . '.ok';
+if (!is_file($MARCA)) {
+    try { $db->exec('PRAGMA journal_mode = WAL'); $db->exec($ESQUEMA); @touch($MARCA); } catch (Throwable $e) { falla('sin base de datos', 503); }
+}
 
 /* ---------- Utilidades ---------- */
 $AHORA = time();
@@ -60,6 +66,16 @@ function limite(string $k, int $max, int $seg): void {
     if (!$r || $AHORA - (int) $r['desde'] >= $seg) { q('INSERT OR REPLACE INTO limites(clave, desde, n) VALUES(?, ?, 1)', [$k, $AHORA]); return; }
     if ((int) $r['n'] >= $max) falla('Vas muy rápido. Espera un momento y vuelve a intentarlo.', 429);
     q('UPDATE limites SET n = n + 1 WHERE clave = ?', [$k]);
+}
+// Código libre para una sala nueva: corto para que se pueda dictar. Si ya existe y esa sala terminó hace más de un día, se reutiliza.
+function codigoLibre(string $tabla, int $n = 4): string {
+    global $AHORA;
+    for ($i = 0; $i < 40; $i++) {
+        $c = codigo($i < 30 ? $n : $n + 1); $x = uno("SELECT ganador, actualizado FROM $tabla WHERE codigo = ?", [$c]);
+        if (!$x) return $c;
+        if ($x['ganador'] !== null && $AHORA - (int) $x['actualizado'] > 86400) { q("DELETE FROM $tabla WHERE codigo = ?", [$c]); return $c; }
+    }
+    return codigo($n + 2);
 }
 function codigo(int $n = 6): string { $a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; $s = ''; for ($i = 0; $i < $n; $i++) $s .= $a[random_int(0, strlen($a) - 1)]; return $s; }
 function int_($v, int $min, int $max): int { if (!is_numeric($v)) falla('dato inválido'); $v = (int) $v; if ($v < $min || $v > $max) falla('dato fuera de rango'); return $v; }
@@ -216,13 +232,20 @@ function c4Linea(array $g, int $p): ?array {
     }
     return null;
 }
-function salaVista(array $s, int $yo): array {
+// Huella del estado de la sala: si el teléfono ya la tiene, la consulta responde corto.
+function salaVer(array $s): string { return $s['movidas'] . '.' . ($s['j2'] ? 1 : 0) . '.' . ($s['ganador'] ?? 'x') . '.' . ($s['sig'] ?? ''); }
+function salaVista(array $s, int $yo, bool $corta = false): array {
+    global $AHORA;
+    if ($corta) return ['codigo' => $s['codigo'], 'n' => salaVer($s), 'igual' => 1, 'turno' => (int) $s['turno'], 'quedan' => $s['j2'] && $s['ganador'] === null ? max(0, TURNO_SEG - ($AHORA - (int) $s['desde'])) : null];
+    return salaVistaLarga($s, $yo);
+}
+function salaVistaLarga(array $s, int $yo): array {
     global $AHORA; $soy = (int) $s['j1'] === $yo ? 1 : ((int) $s['j2'] === $yo ? 2 : 0);
     $riv = $soy === 1 ? $s['j2'] : $s['j1']; $rj = $riv ? uno('SELECT apodo, ciudad FROM jugadores WHERE id = ?', [$riv]) : null;
     $estado = $s['ganador'] !== null ? 'fin' : ($s['j2'] ? 'juego' : 'espera');
     return ['codigo' => $s['codigo'], 'estado' => $estado, 'soy' => $soy, 'rival' => $rj, 'tablero' => json_decode($s['tablero'], true), 'turno' => (int) $s['turno'],
         'ultima' => (int) $s['ultima'], 'ganador' => $s['ganador'] === null ? null : (int) $s['ganador'], 'motivo' => $s['motivo'], 'linea' => $s['linea'] ? json_decode($s['linea'], true) : null,
-        'quedan' => $estado === 'juego' ? max(0, TURNO_SEG - ($AHORA - (int) $s['desde'])) : null, 'sig' => $s['sig'], 'publica' => (int) $s['publica'], 'movidas' => (int) $s['movidas']];
+        'quedan' => $estado === 'juego' ? max(0, TURNO_SEG - ($AHORA - (int) $s['desde'])) : null, 'sig' => $s['sig'], 'publica' => (int) $s['publica'], 'movidas' => (int) $s['movidas'], 'n' => salaVer($s)];
 }
 // Revisa tiempos: turno vencido o rival que dejó de responder pierde; sala vacía por mucho tiempo se cierra.
 function salaVencida(array $s): array {
@@ -237,7 +260,7 @@ function salaVencida(array $s): array {
     return $s;
 }
 function nuevaSala(int $j1, int $publica): string {
-    global $AHORA; $c = codigo(5);
+    global $AHORA; $c = codigoLibre('salas');
     q('INSERT INTO salas(codigo, juego, publica, j1, v1, turno, tablero, desde, actualizado, creado) VALUES(?, ?, ?, ?, ?, 1, ?, ?, ?, ?)', [$c, 'c4', $publica, $j1, $AHORA, json_encode(array_fill(0, C4C * C4F, 0)), $AHORA, $AHORA, $AHORA]);
     return $c;
 }
@@ -299,7 +322,7 @@ function ajVista(array $p, int $yo, bool $corta = false): array {
         'ritmo' => $p['ritmo'], 'ganador' => $p['ganador'], 'motivo' => $p['motivo'], 'publica' => (int) $p['publica']];
 }
 function ajNueva(int $j1, int $publica, string $ritmo, string $color1 = ''): string {
-    global $AHORA; ajReglas(); $c = codigo(6); [$base] = AJ_RITMOS[$ritmo];
+    global $AHORA; ajReglas(); $c = codigoLibre('ajpartidas'); [$base] = AJ_RITMOS[$ritmo];
     q('INSERT INTO ajpartidas(codigo, publica, ritmo, j1, color1, fen, rb, rn, v1, desde, creado, actualizado) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [$c, $publica, $ritmo, $j1, $color1, AJ_INICIO, $base, $base, $AHORA, ajMs(), $AHORA, $AHORA]);
     return $c;
@@ -506,8 +529,10 @@ case 'estado': {
     $s = uno('SELECT * FROM salas WHERE codigo = ?', [$c]); if (!$s) falla('Esa sala no existe.', 404);
     $k = (int) $s['j1'] === (int) $me['id'] ? 'v1' : ((int) $s['j2'] === (int) $me['id'] ? 'v2' : null);
     if (!$k) falla('No estás en esta partida.', 403);
-    q("UPDATE salas SET $k = ? WHERE codigo = ?", [$AHORA, $c]); $s[$k] = $AHORA;
-    salir(salaVista(salaVencida($s), (int) $me['id']));
+    // Presencia: basta escribirla cada 8 s en partida, y cada 3 s mientras se espera rival (así la sala sigue visible para buscar).
+    if ($AHORA - (int) $s[$k] >= ($s['j2'] ? 8 : 3)) { q("UPDATE salas SET $k = ? WHERE codigo = ?", [$AHORA, $c]); $s[$k] = $AHORA; }
+    $s = salaVencida($s);
+    salir(salaVista($s, (int) $me['id'], isset($IN['n']) && (string) $IN['n'] === salaVer($s)));
 }
 case 'mover': {
     $me = yo(); limite('mover:' . $me['id'], 90, 60);
@@ -572,7 +597,7 @@ case 'aj_estado': {   // se consulta cada segundo; si nada cambió responde cort
     $p = ajFila($c); if (!$p) falla('Esa partida no existe.', 404);
     $k = (int) $p['j1'] === (int) $me['id'] ? 'v1' : ((int) $p['j2'] === (int) $me['id'] ? 'v2' : null);
     if (!$k) falla('No estás en esta partida.', 403);
-    if ($AHORA - (int) $p[$k] >= 8) { q("UPDATE ajpartidas SET $k = ? WHERE codigo = ?", [$AHORA, $c]); $p[$k] = $AHORA; }   // presencia: basta escribir cada 8 s
+    if ($AHORA - (int) $p[$k] >= ($p['j2'] ? 8 : 3)) { q("UPDATE ajpartidas SET $k = ? WHERE codigo = ?", [$AHORA, $c]); $p[$k] = $AHORA; }   // presencia: cada 8 s en partida, cada 3 s esperando rival
     $p = ajVencida($p);
     salir(ajVista($p, (int) $me['id'], $n === (int) $p['ver']));
 }

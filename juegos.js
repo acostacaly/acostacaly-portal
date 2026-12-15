@@ -1387,6 +1387,7 @@ function jC4Menu() {
   conectarCabecera('c4');
   J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jC4(b.dataset.n); };
   J.querySelector('.lg-c4m').onclick = e => { const b = e.target.closest('[data-lv]'); if (b) ligaDuelo(b.dataset.lv); };
+  J.querySelector('.lg-c4m [data-cod]').onsubmit = e => { e.preventDefault(); const c = ligaCodLeer(e.target); if (c) ligaDuelo('unir', c); };
 }
 function jC4(niv) {
   limpiar(); limpiar = () => {};
@@ -1557,10 +1558,12 @@ const tomarOp = () => { const o = JOP; JOP = null; return o; };
 const semAzar = () => 1 + Math.floor(Math.random() * 2e9);
 const ligaYo = () => store.get('ligaYo', null);
 
+let LIGA_RTT = 0;   // lo que tarda (promedio) en ir y volver una consulta a la liga
 async function ligaApi(a, d = {}) {
   const y = ligaYo(), cuerpo = { a, ...d }; if (y) { cuerpo.id = y.id; cuerpo.token = y.token; }
   let r, j = {};
-  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); }
+  const t0 = performance.now();
+  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; }
   catch { const e = new Error('Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
   try { j = await r.json(); } catch {}
   if (!r.ok || j.error) {
@@ -1931,25 +1934,45 @@ function ligaC4Menu() {
   const s = store.get('c4Vivo', { g: 0, p: 0, e: 0, j: 0 });
   return `<div class="lg-c4m"><div class="lg-c4m-t">⚡ En vivo contra otra persona</div>
     <div class="lg-c4m-b"><button class="btn pri" data-lv="buscar">Buscar rival</button><button class="btn" data-lv="invitar">Invitar a un amigo</button></div>
+    ${ligaCodForm()}
     <small>${s.j ? `En vivo: ${plural(s.g, 'victoria')}, ${plural(s.p, 'derrota')}${s.e ? `, ${plural(s.e, 'empate')}` : ''}` : 'Juegan los dos al mismo tiempo, con 45 segundos por jugada.'}</small></div>`;
 }
+/* ---------- Piezas comunes de los duelos en vivo (Conecta 4 y ajedrez) ---------- */
+// Entrar con el código que te dictó tu amigo (4 letras o números).
+function ligaCodForm() { return `<form class="lg-cod" data-cod autocomplete="off"><input name="c" maxlength="7" placeholder="¿Te pasaron un código?" autocapitalize="characters" spellcheck="false" aria-label="Código de la partida"><button class="btn">Entrar</button></form>`; }
+function ligaCodLeer(f) { const i = f.querySelector('input'), c = (i.value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 4) { toast('Escribe el código de 4 letras que te pasaron'); i.focus(); return ''; } return c; }
+// Cada cuánto preguntar al servidor: seguido cuando le toca al rival (ahí llega su jugada), más despacio en tu turno.
+function duPausa(V, mio) { return !V || V.estado === 'espera' ? 1200 : mio ? 1500 : 450; }
+function duCodigo(c) { return `<div class="du-cod" aria-label="Código ${esc(c)}">${[...c].map(x => `<span>${esc(x)}</span>`).join('')}</div>`; }
+function duAvatar(apodo, cls) { const a = (apodo || '?').trim(); return `<span class="du-av ${cls || ''}">${esc([...a][0] ? [...a][0].toUpperCase() : '?')}</span>`; }
+// Anillo de cuenta regresiva (el que juega ve cuánto le queda de un vistazo).
+function duAnillo() { return `<span class="du-k" id="duK"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" class="b"/><circle cx="32" cy="32" r="28" class="f"/></svg><b></b><small></small></span>`; }
+function duAnilloPinta(k, frac, txt, sub) { if (!k) return; const f = k.querySelector('.f'); if (f) f.style.strokeDashoffset = (175.93 * (1 - Math.max(0, Math.min(1, frac)))).toFixed(1); k.querySelector('b').textContent = txt; k.querySelector('small').textContent = sub || ''; }
+// "Tu turno" grande sobre el tablero, un instante.
+function duFlash(cont, txt, cls) { if (!cont) return; const d = document.createElement('div'); d.className = 'du-flash ' + (cls || ''); d.textContent = txt; cont.appendChild(d); setTimeout(() => d.remove(), QUIETO ? 700 : 1000); }
+// Señal de la conexión: lo que tarda en ir y volver cada consulta.
+function duRed(el) { if (!el || !LIGA_RTT) return; const ms = Math.round(LIGA_RTT), n = ms < 250 ? 3 : ms < 600 ? 2 : 1; el.className = 'du-red r' + n; el.innerHTML = `<i></i><i></i><i></i><span>${ms} ms</span>`; el.title = n === 3 ? 'Conexión rápida' : n === 2 ? 'Conexión normal' : 'Conexión lenta'; }
 let LG_DU = 0;
 async function ligaDuelo(modo, cod) {
   const y = await conApodo('Elige un apodo para que tu rival sepa contra quién juega.'); if (!y || !J) return;
   limpiar(); limpiar = () => {};
   const R = J, turnoN = ++LG_DU, C = 7, $d = s => R.querySelector(s);
-  let c = '', rev = null, gen = 0, V = null, tm = 0, tq = 0, vivo = true, mando = false, cerrado = false, q0 = 0, qv = 0, ultVista = -1, sigVisto = '';
+  let c = '', rev = null, gen = 0, V = null, tm = 0, tq = 0, vivo = true, mando = false, cerrado = false, q0 = 0, qv = 0, ultVista = -1, sigVisto = '', vuelo = false, eraMio = null, ultTic = 0;
   const activo = () => vivo && turnoN === LG_DU && R.isConnected;
-  const parar = () => { vivo = false; clearTimeout(tm); clearInterval(tq); };
+  const alVolver = () => { if (!document.hidden && activo() && c && !vuelo && V && V.estado !== 'fin') { clearTimeout(tm); ciclo(); } };
+  const parar = () => { vivo = false; clearTimeout(tm); clearInterval(tq); document.removeEventListener('visibilitychange', alVolver); };
+  document.addEventListener('visibilitychange', alVolver);
   limpiar = () => { if (c && V && V.estado !== 'fin') ligaApi('rendirse', { c }).catch(() => {}); parar(); };
   const nom = () => V && V.rival ? esc(V.rival.apodo) : 'tu rival';
   const marco = () => {
-    R.innerHTML = `<div class="c4 lg-du">${cabecera('c4')}
-      <div class="lg-du-j"><span class="yo"><i class="p1"></i><b>${esc(y.apodo)}</b></span><span class="vs">vs</span><span class="el"><b id="duR">…</b><i class="p2"></i></span></div>
-      <div class="c4-msg" id="c4M">Conectando…</div>
-      <div class="lg-du-q" id="duQ"><i></i></div>
-      <div class="c4-t" id="c4T">${Array(42).fill(0).map((_, i) => `<i data-c="${i % C}" data-r="${Math.floor(i / C)}"></i>`).join('')}</div>
+    R.innerHTML = `<div class="c4 lg-du du-c4">${cabecera('c4')}
+      <div class="du-vs"><div class="du-p yo" id="duPy">${duAvatar(y.apodo, 'p1')}<span class="du-n"><b>${esc(y.apodo)}</b><small>Tú</small></span></div>
+        ${duAnillo()}
+        <div class="du-p el" id="duPr"><span class="du-n"><b id="duR">…</b><small id="duRc"></small></span><span id="duRa">${duAvatar('?', 'p2')}</span></div></div>
+      <div class="c4-msg du-msg" id="c4M">Conectando…</div>
+      <div class="du-tab" id="duT"><div class="c4-t" id="c4T">${Array(42).fill(0).map((_, i) => `<i data-c="${i % C}" data-r="${Math.floor(i / C)}"></i>`).join('')}</div></div>
       <div class="lg-du-e" id="duE" hidden></div>
+      <div class="du-pie"><span class="du-red" id="duNet"></span></div>
       <div class="c4-acc" id="c4A"></div></div>`;
     conectarCabecera('c4');
     $d('#c4T').onclick = e => { const b = e.target.closest('[data-c]'); if (b) jugar(+b.dataset.c); };
@@ -1959,36 +1982,43 @@ async function ligaDuelo(modo, cod) {
   const miTurno = () => V && V.estado === 'juego' && V.turno === V.soy && !mando;
   const mio = v => v === V.soy ? 1 : v ? 2 : 0;
   const acc = html => { const a = $d('#c4A'); if (a) a.innerHTML = html; };
-  const espera = txt => { const e = $d('#duE'), t = $d('#c4T'); if (!e) return; e.hidden = !txt; e.innerHTML = txt || ''; t.hidden = !!txt; $d('#duQ').hidden = !!txt; };
+  const espera = txt => { const e = $d('#duE'), t = $d('#duT'); if (!e) return; e.hidden = !txt; e.innerHTML = txt || ''; t.hidden = !!txt; $d('.du-vs').classList.toggle('esp', !!txt); };
   const pintaT = linea => { const cs = [...$d('#c4T').children];
     cs.forEach((el, i) => { el.className = (mio(V.tablero[i]) ? 'p' + mio(V.tablero[i]) : '') + (linea && linea.includes(i) ? ' gan' : ''); });
     if (V.ultima >= 0 && V.tablero[V.ultima] && V.ultima !== ultVista) { const el = cs[V.ultima]; el.style.setProperty('--d', Math.floor(V.ultima / C) + 1); void el.offsetWidth; el.classList.add('cae');
       if (ultVista >= 0 || V.movidas === 1) setTimeout(() => { sonar('pon', mio(V.tablero[V.ultima]) === 1 ? 1 : 0); vibrar(8); }, QUIETO ? 0 : 335); ultVista = V.ultima; } };
-  const reloj = () => { const q = Math.max(0, qv - (Date.now() - q0) / 1000), b = $d('#duQ i'), m = $d('#c4M');
-    if (b) { b.style.width = (q / 45 * 100) + '%'; b.parentNode.classList.toggle('poco', q <= 10); }
-    if (m && V && V.estado === 'juego') m.textContent = (miTurno() ? 'Tu turno' : mando ? 'Enviando…' : `Turno de ${V.rival ? V.rival.apodo : 'tu rival'}`) + ` · ${Math.ceil(q)} s`; };
+  const reloj = () => { const q = Math.max(0, qv - (Date.now() - q0) / 1000), m = $d('#c4M'), k = $d('#duK'); if (!k || !V) return;
+    const juego = V.estado === 'juego', mt = juego && V.turno === V.soy, s = Math.ceil(q);
+    k.classList.toggle('mio', mt); k.classList.toggle('el', juego && !mt); k.classList.toggle('poco', juego && q <= 10); k.classList.toggle('off', !juego);
+    duAnilloPinta(k, juego ? q / 45 : 0, juego ? String(s) : '', juego ? 'seg' : '');
+    $d('#duPy').classList.toggle('va', mt); $d('#duPr').classList.toggle('va', juego && !mt);
+    if (mt && s <= 5 && s > 0 && s !== ultTic) { ultTic = s; sonar('tic'); vibrar(6); }
+    if (m && juego) m.textContent = mt ? (q <= 10 ? '¡Rápido, se acaba tu tiempo!' : 'Tu turno: toca una columna') : mando ? 'Enviando…' : `Turno de ${V.rival ? V.rival.apodo : 'tu rival'}`; };
+  // El turno cambia: se avisa grande cuando te toca a ti.
+  const turnoCambio = () => { const mt = V.estado === 'juego' && V.turno === V.soy; if (eraMio !== null && mt && !eraMio) { duFlash($d('#duT'), 'Tu turno', 'mio'); vibrar([12, 30, 12]); } eraMio = mt; ultTic = 0; };
   const aplicar = v => {
     if (!activo()) return; const antes = V; V = v; c = v.codigo;
-    const r = $d('#duR'); if (r) r.innerHTML = v.rival ? `${esc(v.rival.apodo)}${v.rival.ciudad ? ` <small>${esc(v.rival.ciudad)}</small>` : ''}` : '…';
+    const r = $d('#duR'); if (r) { r.textContent = v.rival ? v.rival.apodo : '…'; $d('#duRc').textContent = v.rival ? v.rival.ciudad || 'Rival' : ''; $d('#duRa').innerHTML = duAvatar(v.rival ? v.rival.apodo : '?', 'p2'); }
     if (v.estado === 'espera') {
       const enlace = `${location.origin}/juegos/?duelo=${v.codigo}`;
       espera(v.publica ? `<div class="lg-busca"><span class="lg-rad"></span><b>Buscando rival…</b><small>Si nadie aparece en un rato, invita a un amigo con un enlace.</small></div>`
         : rev ? `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que ${esc(rev.apodo)} acepte la revancha</b><small>Si no la acepta en unos minutos, la sala se cierra sola.</small></div>`
-        : `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que tu amigo entre</b><small>El enlace sirve durante 10 minutos. Si sales de esta pantalla, la sala se cierra.</small><code>${esc(v.codigo)}</code></div>`);
+        : `<div class="lg-busca"><span class="lg-rad"></span><b>Esperando a que tu amigo entre</b>${duCodigo(v.codigo)}<small>Díctale este código para que lo escriba en Conecta 4 en vivo, o compártele el enlace. Sirve 10 minutos.</small></div>`);
       const m = $d('#c4M'); if (m) m.textContent = 'Conecta 4 en vivo';
       acc(rev ? `<button class="btn" data-du="cancelar">Cancelar</button>` : v.publica ? `<button class="btn" data-du="cancelar">Cancelar</button><button class="btn" data-du="invitar">Invitar a un amigo</button>`
         : `<button class="btn pri" data-du="compartir">Compartir enlace</button><button class="btn" data-du="cancelar">Cancelar</button>`);
       R.querySelector('#c4A').dataset.url = enlace; return;
     }
     espera('');
-    if (!antes || antes.estado === 'espera') { ultVista = -1; if (v.estado === 'juego') { sonar('inicio'); vibrar([10, 40, 14]); metrica('liga:duelo:empieza');
-      toast(v.turno === v.soy ? `Te tocó empezar contra ${v.rival.apodo}` : `Empieza ${v.rival.apodo}`); } }
-    if (v.estado === 'juego') { q0 = Date.now(); qv = v.quedan ?? 45; pintaT(); reloj(); acc(`<button class="btn" data-du="rendirse">Abandonar</button>`);
-      $d('#c4T').classList.toggle('lg-du-mio', v.turno === v.soy); tensoJ.fijar(v.tablero.filter(Boolean).length / 42 * 1.1); return; }
+    if (!antes || antes.estado === 'espera') { ultVista = -1; eraMio = null; if (v.estado === 'juego') { sonar('inicio'); vibrar([10, 40, 14]); metrica('liga:duelo:empieza');
+      duFlash($d('#duT'), v.turno === v.soy ? '¡Empiezas tú!' : `Empieza ${v.rival.apodo}`, v.turno === v.soy ? 'mio' : 'el'); } }
+    if (v.estado === 'juego') { q0 = Date.now(); qv = v.quedan ?? 45; pintaT(); turnoCambio(); reloj(); acc(`<button class="btn" data-du="rendirse">Abandonar</button>`);
+      $d('#c4T').classList.toggle('lg-du-mio', v.turno === v.soy); $d('.du-c4').classList.toggle('du-mia', v.turno === v.soy); tensoJ.fijar(v.tablero.filter(Boolean).length / 42 * 1.1); return; }
     if (v.estado === 'fin') terminar(antes);
   };
   const terminar = antes => {
-    const v = V, primera = !cerrado; cerrado = true; clearInterval(tq); $d('#duQ').hidden = true; $d('#c4T').classList.remove('lg-du-mio');
+    const v = V, primera = !cerrado; cerrado = true; clearInterval(tq); reloj(); $d('#c4T').classList.remove('lg-du-mio'); $d('.du-c4').classList.remove('du-mia');
+    $d('#duPy').classList.remove('va'); $d('#duPr').classList.remove('va');
     if (v.motivo === 'nadie') { espera(`<div class="lg-busca"><b>${v.publica ? 'Nadie apareció esta vez' : 'Tu amigo no alcanzó a entrar'}</b><small>Puedes intentarlo de nuevo o jugar contra la máquina.</small></div>`);
       $d('#c4M').textContent = 'Sala cerrada'; acc(`<button class="btn pri" data-du="buscar">Buscar rival</button><button class="btn" data-du="menu">Volver</button>`); return; }
     pintaT(v.linea);
@@ -1998,6 +2028,7 @@ async function ligaDuelo(modo, cod) {
       salio: res === 'g' ? `${n} se desconectó. Ganaste` : 'Se perdió tu conexión y la partida se cerró',
       rindio: res === 'g' ? `${n} abandonó. Ganaste` : 'Abandonaste la partida' }[v.motivo] || 'Partida terminada';
     $d('#c4M').textContent = txt;
+    const k = $d('#duK'); if (k) { k.className = 'du-k fin ' + res; duAnilloPinta(k, 1, res === 'g' ? '🏆' : res === 'e' ? '🤝' : '💥', ''); }
     if (primera) {
       const st = store.get('c4Vivo', { g: 0, p: 0, e: 0, j: 0 }); st.j++; st[res]++; store.set('c4Vivo', st);
       metrica('liga:duelo:' + res); sumarXP({ g: 60, e: 25, p: 10 }[res], 'c4 en vivo'); tensoJ.calma();
@@ -2015,23 +2046,27 @@ async function ligaDuelo(modo, cod) {
     acc(V.sig ? `<button class="btn pri" data-du="aceptar">${esc(V.rival ? V.rival.apodo : 'Tu rival')} pide revancha</button><button class="btn" data-du="menu">Salir</button>`
       : `<button class="btn pri" data-du="revancha">Revancha</button><button class="btn" data-du="buscar">Otro rival</button><button class="btn" data-du="menu">Salir</button>`);
   };
+  // Consulta liviana: si nada cambió, el servidor responde corto y solo se ajusta el reloj.
   const ciclo = async () => {
-    if (!activo() || !c || (V && V.estado === 'fin')) return;
-    try { const g0 = gen, w = await ligaApi('estado', { c }); if (!mando && g0 === gen) aplicar(w); }
-    catch (e) { if (e.code === 404 || e.code === 403) { toast(e.message); return jC4Menu(); } }
-    if (activo() && V && V.estado !== 'fin') tm = setTimeout(ciclo, V.estado === 'espera' ? 1500 : 1100);
+    if (!activo() || !c || (V && V.estado === 'fin') || vuelo) return;
+    vuelo = true; clearTimeout(tm);
+    try { const g0 = gen, w = await ligaApi('estado', { c, n: V && V.n || '' }); duRed($d('#duNet'));
+      if (!mando && g0 === gen && activo()) { if (w.igual) { if (V) { V = { ...V, turno: w.turno, n: w.n }; if (w.quedan != null) { q0 = Date.now(); qv = w.quedan; } reloj(); } } else aplicar(w); } }
+    catch (e) { if (e.code === 404 || e.code === 403) { vuelo = false; toast(e.message); return jC4Menu(); } }
+    vuelo = false;
+    if (activo() && V && V.estado !== 'fin') tm = setTimeout(ciclo, duPausa(V, miTurno()));
   };
   const entrar = async (accion, d = {}) => {
     clearTimeout(tm); V = null; cerrado = false; ultVista = -1; marco(); espera(`<div class="lg-busca"><span class="lg-rad"></span><b>${accion === 'buscar' ? 'Buscando rival…' : 'Conectando…'}</b></div>`); acc('');
     try {
       let k = d.c; if (!k) k = (await ligaApi(accion, d)).codigo;
-      c = k; aplicar(await ligaApi('unirse', { c: k }));
+      c = k; aplicar(await ligaApi('unirse', { c: k })); duRed($d('#duNet'));
       if (accion === 'sala') ligaInvitar(c);
       clearInterval(tq); tq = setInterval(() => activo() ? reloj() : clearInterval(tq), 250);
-      tm = setTimeout(ciclo, 1100);
+      tm = setTimeout(ciclo, duPausa(V, miTurno()));
     } catch (e) {
       if (!activo()) return;
-      espera(`<div class="lg-busca"><b>${esc(e.code === 409 ? 'Esa partida ya empezó o terminó.' : e.message)}</b><small>Puedes buscar otro rival o jugar contra la máquina.</small></div>`);
+      espera(`<div class="lg-busca"><b>${esc(e.code === 409 ? 'Esa partida ya empezó o terminó.' : e.code === 404 ? 'No encontramos una partida con ese código.' : e.message)}</b><small>Revisa el código, busca otro rival o juega contra la máquina.</small></div>`);
       acc(`<button class="btn pri" data-du="buscar">Buscar rival</button><button class="btn" data-du="menu">Volver</button>`);
     }
   };
@@ -2039,9 +2074,11 @@ async function ligaDuelo(modo, cod) {
     if (!miTurno()) { if (V && V.estado === 'juego') { sacudir($d('#c4T'), 3); sonar('mal'); } return; }
     let r = -1; for (let f = 5; f >= 0; f--) if (!V.tablero[f * C + col]) { r = f; break; }
     if (r < 0) { sacudir($d('#c4T').children[col], 4); sonar('mal'); return; }
-    mando = true; gen++; const prev = V; V = { ...V, tablero: V.tablero.slice(), ultima: r * C + col, turno: 3 - V.soy, movidas: V.movidas + 1 }; V.tablero[r * C + col] = V.soy; pintaT(); reloj();
-    try { const w = await ligaApi('mover', { c, col }); mando = false; aplicar(w); }
-    catch (e) { mando = false; V = prev; ultVista = prev.ultima; if (activo()) { pintaT(); toast(e.message); } }
+    mando = true; gen++; clearTimeout(tm); const prev = V; V = { ...V, tablero: V.tablero.slice(), ultima: r * C + col, turno: 3 - V.soy, movidas: V.movidas + 1 }; V.tablero[r * C + col] = V.soy;
+    eraMio = false; q0 = Date.now(); qv = 45; pintaT(); reloj(); $d('#c4T').classList.remove('lg-du-mio'); $d('.du-c4').classList.remove('du-mia');
+    try { const w = await ligaApi('mover', { c, col }); mando = false; aplicar(w); duRed($d('#duNet')); }
+    catch (e) { mando = false; V = prev; ultVista = prev.ultima; eraMio = true; if (activo()) { pintaT(); reloj(); toast(e.message); } }
+    if (activo() && V && V.estado !== 'fin' && !vuelo) { clearTimeout(tm); tm = setTimeout(ciclo, duPausa(V, miTurno())); }
   };
   R.onclick = async e => {
     const b = e.target.closest('[data-du]'); if (!b || !activo()) return; const k = b.dataset.du;
@@ -2126,12 +2163,32 @@ function ligaInvitar(c) {
 .lg-premio{text-align:center}.lg-premio-ic{font-size:64px;line-height:1;animation:jfIc .7s cubic-bezier(.34,1.56,.64,1) backwards}
 .lg-c4m{margin-top:16px;padding:12px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,#34e0b4 7%,transparent);display:grid;gap:8px;text-align:center}
 .lg-c4m-t{font-weight:700;font-size:14px}.lg-c4m-b{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.lg-c4m small{color:var(--muted);font-size:12px}
-.lg-du-j{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,400px);font-size:14px;margin-bottom:6px}
-.lg-du-j>span{display:flex;align-items:center;gap:6px;min-width:0}.lg-du-j b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:130px}.lg-du-j small{color:var(--muted);font-size:11px;font-weight:400}
-.lg-du-j i{flex:none;width:14px;height:14px;border-radius:50%}.lg-du-j i.p1{background:#34e0b4}.lg-du-j i.p2{background:#ff4757}
-.lg-du-j .vs{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-.lg-du-q{width:min(100%,400px);height:5px;border-radius:4px;background:var(--line);overflow:hidden;margin:2px 0 8px}.lg-du-q[hidden]{display:none}
-.lg-du-q i{display:block;height:100%;width:100%;background:#34e0b4;transition:width .25s linear}.lg-du-q.poco i{background:#ff4757}
+.lg-cod{display:flex;gap:6px;width:100%;max-width:320px;justify-self:center}.lg-cod input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:inherit;text-transform:uppercase;letter-spacing:.12em}.lg-cod input::placeholder{text-transform:none;letter-spacing:0}.lg-cod .btn{flex:none}
+.du-vs{width:min(100%,420px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin:2px 0 4px}.du-vs.esp .du-k{visibility:hidden}
+.du-p{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:16px;border:1px solid transparent;transition:background .3s,border-color .3s,box-shadow .3s,opacity .3s;opacity:.62}
+.du-p.el{justify-content:flex-end;text-align:right}.du-p.va{opacity:1}
+.du-p.yo.va{background:color-mix(in srgb,#34e0b4 13%,transparent);border-color:color-mix(in srgb,#34e0b4 55%,transparent);box-shadow:0 0 22px -6px rgba(52,224,180,.7)}
+.du-p.el.va{background:color-mix(in srgb,#ff4757 12%,transparent);border-color:color-mix(in srgb,#ff4757 50%,transparent);box-shadow:0 0 22px -6px rgba(255,71,87,.65)}
+.du-n{display:grid;min-width:0;line-height:1.15}.du-n b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.du-n small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.du-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px;color:#062a20;background:linear-gradient(150deg,#7af0cf,#1fb88f)}
+.du-av.p2,.du-av.n{color:#fff;background:linear-gradient(150deg,#ff8a95,#d92b3c)}.du-av.b{color:#111;background:linear-gradient(150deg,#fff,#cfcfc6)}.du-av.n{background:linear-gradient(150deg,#555,#161616)}
+.du-k{position:relative;width:64px;height:64px;display:grid;place-items:center;align-content:center;flex:none}
+.du-k svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.du-k circle{fill:none;stroke-width:5;stroke-linecap:round}.du-k .b{stroke:var(--line)}.du-k .f{stroke:var(--muted);stroke-dasharray:175.93;stroke-dashoffset:0;transition:stroke-dashoffset .25s linear,stroke .3s}
+.du-k.mio .f{stroke:#34e0b4}.du-k.el .f{stroke:#ff4757}.du-k.poco .f{stroke:#ffb020}.du-k.mio.poco{animation:duLat .5s ease-in-out infinite alternate}
+.du-k b{position:relative;font:800 22px/1 var(--mono,monospace);font-variant-numeric:tabular-nums}.du-k small{position:relative;font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin-top:1px}
+.du-k.off b{font-size:13px;color:var(--muted)}.du-k.fin b{font-size:26px}.du-k.fin.g .f{stroke:#34e0b4}.du-k.fin.p .f{stroke:#ff4757}
+@keyframes duLat{from{transform:scale(1)}to{transform:scale(1.08)}}
+.du-msg{margin:4px 0 8px;font-weight:700;min-height:1.3em}
+.du-tab{position:relative;width:100%;display:grid;justify-items:center}.du-tab[hidden]{display:none}
+.du-c4 .c4-t{transition:box-shadow .4s,transform .4s}.du-c4.du-mia .c4-t{box-shadow:0 0 0 3px rgba(52,224,180,.55),0 0 34px -4px rgba(52,224,180,.55),0 14px 30px -12px rgba(19,35,90,.9)}
+.du-flash{position:absolute;left:50%;top:42%;z-index:30;pointer-events:none;padding:10px 22px;border-radius:999px;font-weight:900;font-size:22px;letter-spacing:.02em;white-space:nowrap;color:#04261c;background:#34e0b4;box-shadow:0 10px 30px -8px rgba(0,0,0,.6);animation:duFlash 1s cubic-bezier(.34,1.56,.64,1) forwards}
+.du-flash.el{background:#ff4757;color:#fff}
+@keyframes duFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}30%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(.98)}}
+.du-pie{display:flex;justify-content:center;min-height:18px;margin:6px 0 2px}
+.du-red{display:inline-flex;align-items:flex-end;gap:2px;font-size:11px;color:var(--muted)}.du-red i{width:4px;border-radius:2px;background:var(--line)}.du-red i:nth-child(1){height:5px}.du-red i:nth-child(2){height:8px}.du-red i:nth-child(3){height:11px}
+.du-red span{margin-left:5px;font-variant-numeric:tabular-nums}.du-red.r3 i{background:#34e0b4}.du-red.r2 i:nth-child(-n+2){background:#ffb020}.du-red.r1 i:nth-child(1){background:#ff4757}
+.du-cod{display:flex;gap:8px;justify-content:center;margin:4px 0}.du-cod span{width:46px;height:56px;display:grid;place-items:center;border-radius:12px;font:800 28px/1 var(--mono,monospace);background:var(--card);border:1px solid var(--line);box-shadow:inset 0 -3px 0 color-mix(in srgb,#34e0b4 60%,transparent)}
 .lg-du .c4-t:not(.lg-du-mio){cursor:default}.lg-du .c4-t[hidden]{display:none}
 .lg-du-e{width:min(100%,400px);min-height:220px;display:grid;place-items:center}.lg-du-e[hidden]{display:none}
 .lg-busca{display:grid;gap:8px;justify-items:center;text-align:center}.lg-busca b{font-size:16px}.lg-busca small{color:var(--muted);font-size:12.5px;max-width:280px;line-height:1.4}
@@ -2140,5 +2197,5 @@ function ligaInvitar(c) {
 @keyframes lgRad{0%{box-shadow:0 0 0 0 rgba(52,224,180,.55);transform:scale(.85)}70%{box-shadow:0 0 0 22px rgba(52,224,180,0);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(52,224,180,0);transform:scale(.85)}}
 .lg-du-xp{font-weight:800;color:#34e0b4;font-size:13px;margin:-2px 0 6px}
 .lg-du .c4-acc{flex-wrap:wrap;justify-content:center}.lg-du-ojo{border-color:#ff4757!important;color:#ff4757!important}
-@media (prefers-reduced-motion:reduce){.lg-rad{animation:none}}
+@media (prefers-reduced-motion:reduce){.lg-rad,.du-k.mio.poco{animation:none}.du-flash{animation-duration:.01s}}
 `; document.head.appendChild(st); })();
