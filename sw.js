@@ -1,8 +1,8 @@
 // Hoy. · service worker: la app abre y se puede usar sin señal.
 // Cambia V, la versión de app.js y juegos.js (aquí, en index.html y VER en src/app_src.js) en cada publicación.
-const V = 'hoy-v99';
+const V = 'hoy-v100';
 const FUENTES = 'hoy-fuentes';   // letras de Google Fonts: se guardan una vez y no se borran al cambiar de versión
-const SHELL = ['/', '/app.js?v=99', '/juegos.js?v=99', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+const SHELL = ['/', '/app.js?v=100', '/juegos.js?v=100', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 // Páginas propias que conviene tener guardadas para leer sin señal (si alguna falla, las demás se guardan igual).
 // Archivos del ajedrez y su motor (Stockfish): se guardan de una vez para poder jugar contra la máquina sin señal.
 const JUEGOS = ['/ajedrez/ajedrez.js', '/ajedrez/stockfish.js', '/ajedrez/stockfish.wasm'].map(u => u + '?v=' + V.slice(5));
@@ -30,7 +30,7 @@ function redOCopia(req, alterna) {
     red.then(r => { clearTimeout(t); dar(r); }, () => { clearTimeout(t); copia().then(r => { if (r) dar(r); else if (!listo) { listo = true; ok(Response.error()); } }); });
   });
 }
-// Copia primero: para archivos con versión (app.js?v=99) y para las letras, que no cambian.
+// Copia primero: para archivos con versión (app.js?v=100) y para las letras, que no cambian.
 function copiaORed(req, cache) {
   return caches.match(req).then(r => r || fetch(req).then(r2 => { if (r2.ok) { const cp = r2.clone(); caches.open(cache).then(c => c.put(req, cp)).catch(() => {}); } return r2; }));
 }

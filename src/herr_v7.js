@@ -875,9 +875,8 @@ function abrirMas() {
   abrirHoja('Más', (c, el) => {
     el.classList.add('hoja-mas');
     c.innerHTML = `<button class="tu-dia" data-tudia><span class="td-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="4" y="5.5" width="16" height="14.5" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg></span><span><b>Tu día</b><small>Clima, efemérides, festivos y el resumen de hoy</small></span><i>›</i></button>` + GRUPOS_MAS.map(([g, ids]) => `<div class="sec-t" style="--c:${HERR_INFO[ids[0]].c}">${g}</div><div class="lanz${ids.length === 1 ? ' uno' : ''}">${ids.map(id => { const h = HERR_INFO[id];
-      return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>`).join('')
-      + `<button class="mas-fin" data-afin="1"><span>Las herramientas de <b>dinero y trabajo</b> (monedas, IVA, 4 por mil, crédito, salario) ahora están en Finanzas</span><i>›</i></button>`;
-    c.onclick = e => { if (e.target.closest('[data-tudia]')) { history.back(); setTimeout(() => irTab('p-hoy'), 60); return; } if (e.target.closest('[data-afin]')) { history.back(); setTimeout(() => { irTab('p-finanzas'); setTimeout(() => { const h = $('#fHerr'); if (h) h.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 150); }, 60); return; } const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
+      return `<button class="lt" data-h="${id}" style="--c:${h.c}"><span class="lt-i"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${h.ic}</svg></span><b>${h.t}</b><small>${h.d}</small></button>`; }).join('')}</div>`).join('');
+    c.onclick = e => { if (e.target.closest('[data-tudia]')) { history.back(); setTimeout(() => irTab('p-hoy'), 60); return; } const b = e.target.closest('[data-h]'); if (b) abrirHerr(b.dataset.h); };
   });
 }
 /* v91: cada herramienta abre con su icono y su color en la cabecera */
