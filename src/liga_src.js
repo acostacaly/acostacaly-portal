@@ -12,11 +12,12 @@ const semAzar = () => 1 + Math.floor(Math.random() * 2e9);
 const ligaYo = () => store.get('ligaYo', null);
 
 let LIGA_RTT = 0;   // lo que tarda (promedio) en ir y volver una consulta a la liga
+let LIGA_SRV = 0;   // de ese tiempo, lo que tarda el servidor en responder (cabecera X-Liga-Ms); el resto es red y CDN
 async function ligaApi(a, d = {}) {
   const y = ligaYo(), cuerpo = { a, ...d }; if (y) { cuerpo.id = y.id; cuerpo.token = y.token; }
   let r, j = {};
   const t0 = performance.now();
-  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; }
+  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; const sv = r.headers ? parseFloat(r.headers.get('X-Liga-Ms')) : NaN; if (sv >= 0) LIGA_SRV = LIGA_SRV ? LIGA_SRV * .6 + sv * .4 : sv; }
   catch { const e = new Error('Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
   try { j = await r.json(); } catch {}
   if (!r.ok || j.error) {
@@ -404,7 +405,7 @@ function duAnilloPinta(k, frac, txt, sub) { if (!k) return; const f = k.querySel
 // "Tu turno" grande sobre el tablero, un instante.
 function duFlash(cont, txt, cls) { if (!cont) return; const d = document.createElement('div'); d.className = 'du-flash ' + (cls || ''); d.textContent = txt; cont.appendChild(d); setTimeout(() => d.remove(), QUIETO ? 700 : 1000); }
 // Señal de la conexión: lo que tarda en ir y volver cada consulta.
-function duRed(el) { if (!el || !LIGA_RTT) return; const ms = Math.round(LIGA_RTT), n = ms < 250 ? 3 : ms < 600 ? 2 : 1; el.className = 'du-red r' + n; el.innerHTML = `<i></i><i></i><i></i><span>${ms} ms</span>`; el.title = n === 3 ? 'Conexión rápida' : n === 2 ? 'Conexión normal' : 'Conexión lenta'; }
+function duRed(el) { if (!el || !LIGA_RTT) return; const ms = Math.round(LIGA_RTT), n = ms < 250 ? 3 : ms < 600 ? 2 : 1; el.className = 'du-red r' + n; const sv = LIGA_SRV ? Math.round(LIGA_SRV) : null; el.innerHTML = `<i></i><i></i><i></i><span>${ms} ms</span>${sv === null ? '' : `<small>servidor ${sv} ms</small>`}`; el.title = (n === 3 ? 'Conexión rápida' : n === 2 ? 'Conexión normal' : 'Conexión lenta') + (sv === null ? '' : `: ${ms} ms ida y vuelta, ${sv} ms en el servidor y ${Math.max(0, ms - sv)} ms en la red`); }
 let LG_DU = 0;
 async function ligaDuelo(modo, cod) {
   const y = await conApodo('Elige un apodo para que tu rival sepa contra quién juega.'); if (!y || !J) return;
@@ -640,7 +641,7 @@ function ligaInvitar(c) {
 @keyframes duFlash{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}30%{transform:translate(-50%,-50%) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(.98)}}
 .du-pie{display:flex;justify-content:center;min-height:18px;margin:6px 0 2px}
 .du-red{display:inline-flex;align-items:flex-end;gap:2px;font-size:11px;color:var(--muted)}.du-red i{width:4px;border-radius:2px;background:var(--line)}.du-red i:nth-child(1){height:5px}.du-red i:nth-child(2){height:8px}.du-red i:nth-child(3){height:11px}
-.du-red span{margin-left:5px;font-variant-numeric:tabular-nums}.du-red.r3 i{background:#34e0b4}.du-red.r2 i:nth-child(-n+2){background:#ffb020}.du-red.r1 i:nth-child(1){background:#ff4757}
+.du-red span{margin-left:5px;font-variant-numeric:tabular-nums}.du-red small{margin-left:6px;opacity:.65;font-variant-numeric:tabular-nums}.du-red.r3 i{background:#34e0b4}.du-red.r2 i:nth-child(-n+2){background:#ffb020}.du-red.r1 i:nth-child(1){background:#ff4757}
 .du-cod{display:flex;gap:8px;justify-content:center;margin:4px 0}.du-cod span{width:46px;height:56px;display:grid;place-items:center;border-radius:12px;font:800 28px/1 var(--mono,monospace);background:var(--card);border:1px solid var(--line);box-shadow:inset 0 -3px 0 color-mix(in srgb,#34e0b4 60%,transparent)}
 .lg-du .c4-t:not(.lg-du-mio){cursor:default}.lg-du .c4-t[hidden]{display:none}
 .lg-du-e{width:min(100%,400px);min-height:220px;display:grid;place-items:center}.lg-du-e[hidden]{display:none}

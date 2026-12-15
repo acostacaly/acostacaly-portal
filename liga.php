@@ -5,12 +5,13 @@
  * No guarda datos personales: solo un apodo y, si la persona quiere, su ciudad. La IP solo se usa (cifrada) para limitar abusos.
  */
 declare(strict_types=1);
+$T0 = microtime(true);   // para medir cuánto tarda el servidor en cada consulta (cabecera X-Liga-Ms)
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex');
 date_default_timezone_set('America/Bogota');
 
-function salir(array $d, int $code = 200): void { http_response_code($code); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
+function salir(array $d, int $code = 200): void { http_response_code($code); header('X-Liga-Ms: ' . round((microtime(true) - ($GLOBALS['T0'] ?? microtime(true))) * 1000, 1)); echo json_encode($d, JSON_UNESCAPED_UNICODE); exit; }
 function falla(string $msg, int $code = 400): void { salir(['error' => $msg], $code); }
 
 /* ---------- Dónde vive la base ---------- */
