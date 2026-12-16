@@ -6,6 +6,7 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 - Raíz: archivos que se publican en `public_html` (HTML, JS, PHP, íconos, `.htaccess`).
 - `src/`: código fuente. `python3 src/build.py` genera `app.js` en la raíz. La carpeta está bloqueada para el público con `.htaccess`.
 - `juegos.js` es `src/juegos_src.js` seguido de `src/liga_src.js` (la liga en línea). Si solo cambian los juegos, basta con unir esos dos archivos; no hace falta correr `build.py`, que también rehace `app.js`.
+- `src/escritorio_src.js` va al final de `app.js` (lo añade `build.py`): flechas, rueda y arrastre en los carruseles y teclas para bajar la página y pasar noticias. Solo actúa con ratón o trackpad.
 - `cache/` lo crean los PHP en el servidor; no va al repositorio.
 
 ## Publicar

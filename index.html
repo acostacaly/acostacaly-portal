@@ -1949,6 +1949,39 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
 #tdDet .fuente-of{margin-top:14px}
 #sVers .cardx{margin-top:14px}
 @media(max-width:380px){.td-g b{font-size:14px}.td-g>div{padding:9px 10px}}
+
+/* v111 · computador: tarjeta de noticias horizontal (foto a la izquierda, texto a la derecha) para que los botones se vean sin bajar */
+@media (min-width:1000px) and (min-height:560px){
+  #p-noticias .mazo,#p-noticias .acc,#p-noticias .n-acc,#nTodos{max-width:880px}
+  #p-noticias .mazo{flex:none;min-height:0;max-height:none;height:clamp(300px,calc(100dvh - 330px),460px)}
+  #p-noticias .tarj,#dMazo .tarj{flex-direction:row}
+  #p-noticias .tarj-img,#dMazo .tarj-img{flex:1 1 55%;min-height:0;min-width:0}
+  #p-noticias .tarj-txt,#dMazo .tarj-txt{flex:0 0 45%;min-width:0;display:flex;flex-direction:column;justify-content:center;padding:22px 26px;overflow:hidden}
+  #p-noticias .tarj h3,#dMazo .tarj h3{font-size:24px;-webkit-line-clamp:5}
+  #p-noticias .tarj p,#dMazo .tarj p{font-size:15px;-webkit-line-clamp:6}
+  .mazo-dep,#p-deportes .acc{max-width:880px}
+  .mazo-dep{height:clamp(300px,calc(100dvh - 380px),420px);min-height:0}
+}
+@media (min-width:1000px) and (min-height:560px) and (max-height:780px){
+  #p-noticias .tarj h3,#dMazo .tarj h3{font-size:22px;-webkit-line-clamp:4}
+  #p-noticias .tarj p,#dMazo .tarj p{-webkit-line-clamp:3}
+}
+/* v111 · computador con ratón: barras finas, flechas sobre los carruseles, arrastre */
+@media (hover:hover) and (pointer:fine){
+  .app .bloques,.app .hoja-c{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 40%,transparent) transparent}
+  .app .bloques::-webkit-scrollbar,.app .hoja-c::-webkit-scrollbar{display:block;width:8px}
+  .app .bloques::-webkit-scrollbar-thumb,.app .hoja-c::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 40%,transparent);border-radius:8px}
+  .cinta:hover .cinta-in{animation-play-state:paused}
+  .hx-arr,.hx-arr *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
+  .hx-fl{position:fixed;z-index:60;width:38px;height:38px;padding:0;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--solid,var(--card)) 90%,transparent);border:1px solid var(--line);color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.35);opacity:0;pointer-events:none;cursor:pointer;transition:opacity .15s,transform .15s,border-color .15s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+  .hx-fl svg{width:18px;height:18px}
+  .hx-fl.peq{width:30px;height:30px}
+  .hx-fl.peq svg{width:15px;height:15px}
+  .hx-fl.on{opacity:1;pointer-events:auto}
+  .hx-fl:hover{transform:scale(1.08);border-color:var(--accent)}
+}
+/* v111 · teclado en pantalla de Palabra más ancho en pantallas grandes */
+@media (min-width:620px){ .pl .pl-t{width:min(480px,86vw)} }
 </style>
 </head>
 <body>
@@ -2136,7 +2169,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=110" defer onerror="__reparar()"></script>
+<script src="app.js?v=111" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

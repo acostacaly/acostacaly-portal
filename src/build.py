@@ -8,6 +8,8 @@ seg = {'CIUDADES': open(os.path.join(D, 'ciudades_v7.js')).read().rstrip(), 'DAT
  'HERR': open(os.path.join(D, 'herr_v7.js')).read().rstrip()}
 src = open(os.path.join(D, 'app_src.js')).read()
 for k, v in seg.items(): m = '/*@@%s@@*/' % k; assert m in src, m; src = src.replace(m, v)
+# escritorio_src.js: ratón y teclado en el computador (va al final de app.js, dentro de su propia función).
+src += '\n' + open(os.path.join(D, 'escritorio_src.js')).read()
 # juegos.js = los juegos + la liga en línea (apodo, retos por enlace, ranking), en ese orden.
 out = {'app.js': src, 'juegos.js': open(os.path.join(D, 'juegos_src.js')).read() + open(os.path.join(D, 'liga_src.js')).read()}
 terser = shutil.which('terser') or next((p for p in [os.path.join(R, 'node_modules/.bin/terser'), '/home/claude/node_modules/.bin/terser'] if os.path.exists(p)), None)
