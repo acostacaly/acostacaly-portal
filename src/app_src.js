@@ -555,7 +555,7 @@ function normaliza(feed, x) {
   const fecha = x.date ? new Date(x.date) : null;
   return { title: x.title, link: x.link, image: /^https?:/.test(x.image || '') ? x.image : '', summary: x.summary || '', date: fecha && !isNaN(fecha) ? fecha : null, src: FEEDS[feed].n, feed, cat: catDeFeed[feed] };
 }
-const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; x.pais = c.includes('deporte') ? null : paisDe(x); return x; };
+const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; x.pais = c.includes('deporte') || (c.includes('colombia') && MEDIOS_COL.has(feed)) ? null : paisDe(x); return x; };
 const deFeeds = feeds => { const out = {}, lim = Date.now() - 30 * 864e5; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))).filter(x => !x.date || x.date >= lim); return out; };   // nunca notas de más de un mes
 function guardarCacheNoti(feeds) {
   // Copia local para abrir al instante y para no quedar en blanco si el servidor no responde. Si no cabe, se achica.
@@ -1710,7 +1710,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 106;
+const VER = 107;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
