@@ -1710,7 +1710,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 107;
+const VER = 108;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2463,22 +2463,23 @@ function pintarOtro() {
   if (depDep === 'tenis') {
     const T = otros.tenis;
     if (!T.length) { box.innerHTML = '<p class="vacio">No hay torneos ATP ni WTA en juego estos días. La temporada 2027 arranca en enero con el Abierto de Australia.</p>' + htmlTnCal(); return; }
+    const AVISO_TN = '<p class="vacio">Esta semana no juegan colombianos, latinos ni figuras del circuito. Estos son los torneos en curso.</p>';
     const porTorneo = L => [...new Set(L.map(m => m.torneo + ' · ' + m.tour))].map(k => `<div class="lg-h">${esc(k)}</div>${L.filter(m => m.torneo + ' · ' + m.tour === k).map(m => filaTenis(m)).join('')}`).join('');
     // v104: colombianos y latinos primero, luego grandes torneos y figuras; lo demás plegado
     const tramos = L => {
       const lat = L.filter(tnEsLat), gran = L.filter(m => !tnEsLat(m) && pesoTenis(m) >= 1), resto = L.filter(m => !tnEsLat(m) && pesoTenis(m) < 1);
       let h = (lat.length ? `<div class="pt-dia">Colombianos y latinos</div>${porTorneo(lat)}` : '') + (gran.length ? `<div class="pt-dia">Grandes torneos y figuras</div>${porTorneo(gran)}` : '');
-      if (resto.length) h += lat.length + gran.length ? `<details class="tn-mas"><summary>Ver otros torneos (${resto.length})</summary>${porTorneo(resto)}</details>` : `<p class="vacio">Esta semana no juegan colombianos, latinos ni figuras del circuito. Estos son los torneos en curso.</p>${porTorneo(resto)}`;
+      if (resto.length) h += lat.length + gran.length ? `<details class="tn-mas"><summary>Ver otros torneos (${resto.length})</summary>${porTorneo(resto)}</details>` : porTorneo(resto);
       return { h, top: lat.length + gran.length };
     };
     if (v === 'res') {
       const res = T.filter(m => m.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, 40), t = tramos(res);
-      box.innerHTML = res.length ? t.h + (t.top ? '' : htmlTnCal()) : '<p class="vacio">Todavía no hay resultados en los torneos de esta semana.</p>' + htmlTnCal();
+      box.innerHTML = res.length ? (t.top ? '' : AVISO_TN) + t.h + (t.top ? '' : htmlTnCal()) : '<p class="vacio">Todavía no hay resultados en los torneos de esta semana.</p>' + htmlTnCal();
       return;
     }
     const vivo = T.filter(m => m.st === 'in'), prox = T.filter(m => m.st === 'pre').slice(0, 30);
     const tv = tramos(vivo), tp = tramos(prox);
-    box.innerHTML = vivo.length + prox.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${tv.h}` : '') + (prox.length ? `${vivo.length ? '<div class="pt-dia">Próximos</div>' : ''}${tp.h}` : '') + (tv.top + tp.top ? '' : htmlTnCal())
+    box.innerHTML = vivo.length + prox.length ? (tv.top + tp.top ? '' : AVISO_TN) + (vivo.length ? `<div class="pt-dia">En vivo</div>${tv.h}` : '') + (prox.length ? `${vivo.length ? '<div class="pt-dia">Próximos</div>' : ''}${tp.h}` : '') + (tv.top + tp.top ? '' : htmlTnCal())
       : '<p class="vacio">No hay partidos programados en los próximos días. Toca Resultados para ver cómo terminaron los últimos.</p>' + htmlTnCal();
     return;
   }
