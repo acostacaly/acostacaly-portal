@@ -1,6 +1,6 @@
 
 /* =========================================================
-   v110 · ESCRITORIO: ratón y teclado en el computador
+   v111 · ESCRITORIO: ratón y teclado en el computador
    - Filas y carruseles que se deslizan de lado: flechas al pasar el ratón,
      arrastre con el ratón y rueda del ratón en las filas de botones.
    - Teclado: Re Pág, Av Pág, espacio, flechas, Inicio y Fin bajan y suben la página

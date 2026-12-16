@@ -1106,22 +1106,57 @@ function loClave(x) {
   if (elegidas.length < 2) return '';
   return `<div class="clave"><div class="lbl"><span>Lo clave</span><span class="faint">de ${plural(vistos.size, 'medio')}</span></div><ul>${elegidas.map(o => `<li>${esc(o.f)} <small>${esc(o.src)}</small></li>`).join('')}</ul></div>`;
 }
-// Texto más largo de la nota (v75): hasta 3 párrafos que el propio medio publica en su feed. El servidor lo guarda
-// aparte (noticias.php?ext=medio) y la app lo pide al abrir; lo leído queda en el teléfono para verlo sin señal.
+// Texto más largo de la nota. v110: el servidor guarda hasta ~3.500 caracteres de lo que el medio publica en su feed
+// (noticias.php?ext=medio), con subtítulos ("## ") y viñetas ("• "). Si el feed del medio solo trae dos líneas, pide la
+// entrada de la nota a noticias.php?nota=enlace (el servidor la lee una vez de la página y la guarda para todos).
+// Lo leído queda en el teléfono para verlo sin señal.
 const extLector = (() => {
   let mem = store.get('extNotas', {}); const pedidos = new Map();
-  const guardar = (link, t) => { mem[link] = [Date.now(), t]; const ks = Object.keys(mem); if (ks.length > 80) ks.sort((a, b) => mem[a][0] - mem[b][0]).slice(0, ks.length - 80).forEach(k => delete mem[k]); try { store.set('extNotas', mem); } catch {} };
+  const guardar = (link, t) => { mem[link] = [Date.now(), t]; const ks = Object.keys(mem); if (ks.length > 60) ks.sort((a, b) => mem[a][0] - mem[b][0]).slice(0, ks.length - 60).forEach(k => delete mem[k]); try { store.set('extNotas', mem); } catch {} };
   const yaEsta = x => (mem[x.link] || [])[1] || '';
+  const puede = x => x.feed && FEEDS[x.feed] && location.protocol.startsWith('http');
   async function pedir(x) {
     if (yaEsta(x)) return yaEsta(x);
-    if (!x.feed || !FEEDS[x.feed] || !location.protocol.startsWith('http')) return '';
+    if (!puede(x)) return '';
     let p = pedidos.get(x.feed);
     if (!p || Date.now() - p.t > 5 * 60e3) { p = { t: Date.now(), pr: getJSON('noticias.php?ext=' + encodeURIComponent(x.feed), 8000).then(j => (j && j.x) || {}).catch(() => { pedidos.delete(x.feed); return {}; }) }; pedidos.set(x.feed, p); }
     const t = (await p.pr)[x.link] || ''; if (t) guardar(x.link, t); return t;
   }
-  const html = t => String(t).split(/\n{2,}/).map(q => q.trim()).filter(Boolean).map(q => `<p>${esc(q)}</p>`).join('');
-  return { yaEsta, pedir, html };
+  // Entrada de la nota desde su página (solo medios con feed corto; no los que llegan vía Google Noticias).
+  async function pagina(x) {
+    if (!puede(x) || FEEDS[x.feed].u === 'gn') return '';
+    try { const j = await getJSON('noticias.php?nota=' + encodeURIComponent(x.link) + '&f=' + encodeURIComponent(x.feed), 14000); const t = (j && j.t) || ''; if (t) guardar(x.link, t); return t; } catch { return ''; }
+  }
+  // Párrafos muy largos (copias viejas) se parten en frases para que se lean mejor.
+  const partir = q => { if (q.length <= 650) return [q]; const out = []; let cur = ''; for (const f of q.split(/(?<=[.!?…»”"])\s+(?=[«"“¿¡A-ZÁÉÍÓÚÑ0-9])/)) { if (cur && cur.length >= 280 && (cur + ' ' + f).length > 460) { out.push(cur); cur = f; } else cur = cur ? cur + ' ' + f : f; } if (cur) { if (out.length && cur.length < 120) out[out.length - 1] += ' ' + cur; else out.push(cur); } return out; };
+  const html = t => {
+    const bl = String(t).split(/\n{2,}/).map(q => q.trim()).filter(Boolean); let h = '', ul = [];
+    const cerrar = () => { if (ul.length) { h += `<ul class="l-lista">${ul.map(q => `<li>${esc(q)}</li>`).join('')}</ul>`; ul = []; } };
+    for (const q of bl) {
+      if (q.startsWith('• ')) { ul.push(q.slice(2)); continue; }
+      cerrar();
+      if (q.startsWith('## ')) h += `<h3 class="l-sub">${esc(q.slice(3))}</h3>`;
+      else h += partir(q).map(r => `<p>${esc(r)}</p>`).join('');
+    }
+    cerrar(); return h;
+  };
+  return { yaEsta, puede, pedir, pagina, html };
 })();
+// Palabras de un texto, para el tiempo de lectura y para no repetir la entrada si ya está en el cuerpo.
+const lxPalabras = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-zñ0-9]{4,}/g) || [];
+function lxEntrada(resumen, cuerpo) {
+  const r = String(resumen || '').trim(); if (r.length < 60) return '';
+  const pr = lxPalabras(r), pc = new Set(lxPalabras(String(cuerpo).slice(0, 1200))); if (!pr.length) return '';
+  return pr.filter(w => pc.has(w)).length / pr.length > 0.55 ? '' : r;
+}
+// Cuerpo del lector: la entrada (el resumen del medio, si no se repite en el texto) y el texto en párrafos.
+// Sin texto aún, el resumen y unas líneas de carga mientras llega lo demás.
+function lxCuerpo(x, t, carga) {
+  const r = String(x.summary || '').trim();
+  if (!t) return (r ? `<p class="l-ent">${esc(r)}</p>` : '') + (carga && extLector.puede(x) ? '<div class="l-carga" aria-label="Cargando la nota"><i></i><i></i><i></i></div>' : '');
+  const e = lxEntrada(r, t);
+  return (e ? `<p class="l-ent">${esc(e)}</p>` : '') + extLector.html(t);
+}
 function abrirLector(x, lista, idx) {
   metrica('leer:' + (x.cat || 'otra'));
   abrirHoja(x.src, (c, el) => {
@@ -1133,7 +1168,7 @@ function abrirLector(x, lista, idx) {
         ${x.image ? `<div class="img"><img alt="" src="${esc(x.image)}" onload="this.classList.add('ok')" onerror="this.parentNode.remove()"></div>` : ''}
         <div class="meta">${x.cat ? `<span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat))}</span>` : ''}${metaNota(x)}</div>
         <h1>${esc(x.title)}</h1>
-        <div class="l-txt">${extLector.yaEsta(x) ? extLector.html(extLector.yaEsta(x)) : x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
+        <div class="l-txt">${lxCuerpo(x, extLector.yaEsta(x), true)}</div>
         <div class="acc2"><a class="btn-lg pri" href="${esc(x.link)}" target="_blank" rel="noopener">Leer completa ${IC.flecha}</a>
           <button class="btn-lg ico" id="lGuar" aria-label="Guardar">${esGuardada(x) ? IC.guardado : IC.guardar}</button>
           <button class="btn-lg ico wa" id="lWa" aria-label="Compartir por WhatsApp">${IC_WA}</button>
@@ -1150,24 +1185,26 @@ function abrirLector(x, lista, idx) {
       $('#lComp').onclick = () => compartirTodo({ titulo: x.title, texto: x.title, url: x.link, origen: 'noticia' });
       $('#lHist').onclick = async () => { const f = await imagenHistoria({ etiqueta: nomCat(x.cat) || 'Noticias', titulo: x.title, pie: x.src, sub: x.date ? hace(x.date) : '' }); compartirTodo({ titulo: x.title, texto: `${x.title}\n${x.link}`, archivo: f, origen: 'historia' }); };
       if (sig) $('#lSig').onclick = () => { pinta(sig, i + 1); c.scrollTop = 0; };
-      // Pide el texto largo; si este medio no da más, y la nota no trae resumen, muestra el de otro medio con la misma historia.
+      // Pide el texto largo; si el feed del medio no trae más, la entrada de la nota desde su página; y si aun así es
+      // corto, suma el texto más completo de otro medio que cuenta la misma historia, con su crédito.
       pinta.vez = (pinta.vez || 0) + 1; const vez = pinta.vez, txt = c.querySelector('.l-txt'), av = c.querySelector('.lector .aviso');
       (async () => {
-        const t = await extLector.pedir(x), corto = String(x.summary || '').trim(), propio = t || corto;
-        // v104: si lo de este medio es corto, se suma el texto más completo de otro medio que cuenta la misma historia, con su crédito.
+        let t = await extLector.pedir(x); const corto = String(x.summary || '').trim();
+        if (!t && vez === pinta.vez) t = await extLector.pagina(x);
+        const propio = t || corto;
         let mas = '', de = null;
         if (propio.length < 500) {
           const g = grupoDe.get(x.link), cands = ((g && g.items) || []).filter(y => y.link !== x.link && y.src !== x.src);
           for (const y of cands) { const ty = await extLector.pedir(y) || String(y.summary || ''); if (ty.length > Math.max(propio.length + 150, mas.length)) { mas = ty; de = y; } if (mas.length > 900) break; }
         }
         if (vez !== pinta.vez || !txt.isConnected) return;
-        if (!t && !mas) return;
-        const base = t ? extLector.html(t) : corto ? `<p>${esc(corto)}</p>` : '';
+        if (!t && !mas) { txt.innerHTML = lxCuerpo(x, ''); return; }
         const norm = q => q.toLowerCase().replace(/\W+/g, ' ').trim().slice(0, 60);
         const yaDicho = new Set(String(propio).split(/\n{2,}/).map(norm));
-        const masH = mas ? extLector.html(mas.split(/\n{2,}/).filter(q => !yaDicho.has(norm(q))).join('\n\n')) : '';
-        txt.innerHTML = base + (masH ? `<small class="l-de">${base ? 'Más contexto, según' : 'Así lo cuenta'} ${esc(de.src)}</small>${masH}` : '');
-        if (av) av.textContent = masH ? `${base ? `Resumen de ${x.src}; contexto publicado por ${de.src}` : `Texto publicado por ${de.src}`}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`;
+        const masT = mas ? mas.split(/\n{2,}/).filter(q => !yaDicho.has(norm(q))).join('\n\n') : '';
+        txt.innerHTML = lxCuerpo(x, t) + (masT ? `<small class="l-de">${propio ? 'Más contexto, según' : 'Así lo cuenta'} ${esc(de.src)}</small>${extLector.html(masT)}` : '');
+        const min = Math.max(1, Math.round(lxPalabras(propio + ' ' + masT).length / 150));
+        if (av) av.textContent = (masT ? `${propio ? `Resumen de ${x.src}; contexto publicado por ${de.src}` : `Texto publicado por ${de.src}`}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`) + (min > 1 ? ` · ${min} min de lectura` : '');
       })();
       const om = otrosMedios.l || []; c.querySelectorAll('.om-i').forEach(b => b.onclick = () => { metrica('otros_medios'); const y = om[+b.dataset.om], k = lista ? lista.indexOf(y) : -1; pinta(y, k >= 0 ? k : i); c.scrollTop = 0; });
     };
@@ -1722,7 +1759,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 110;
+const VER = 111;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
