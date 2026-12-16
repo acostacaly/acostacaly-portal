@@ -243,16 +243,19 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
         else $pend[$k] = $f;
     }
     foreach ($pend as $f) if (is_file($f)) @touch($f);   // marca "en renovación" para que nadie más repita la descarga
-    if ($pend) {
+    // v106: de a 12 medios por tanda y soltando cada respuesta al leerla, para no pasar el límite de memoria
+    // del servidor con tantos medios; si un medio trae algo raro, se salta ese y siguen los demás.
+    foreach (array_chunk($pend, 12, true) as $tanda) {
         $mh = curl_multi_init(); $hs = [];
-        foreach ($pend as $k => $f) { $hs[$k] = nuevoCurl($FEEDS[$k]); curl_multi_add_handle($mh, $hs[$k]); }
+        foreach ($tanda as $k => $f) { $hs[$k] = nuevoCurl($FEEDS[$k]); curl_multi_add_handle($mh, $hs[$k]); }
         $activo = null;
         do { $st = curl_multi_exec($mh, $activo); if ($activo) curl_multi_select($mh, 1.0); } while ($activo && $st == CURLM_OK);
         foreach ($hs as $k => $ch) {
             $xml = curl_multi_getcontent($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_multi_remove_handle($mh, $ch); curl_close($ch);
+            curl_multi_remove_handle($mh, $ch); curl_close($ch); unset($hs[$k]);
             $viejas = is_file($pend[$k]) ? (json_decode(file_get_contents($pend[$k]), true) ?: []) : [];
-            $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null;
+            try { $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null; } catch (Throwable $e) { $items = null; }
+            $xml = null;
             if ($items) { $items = unir($items, $viejas, $GUARDA); @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
             else { $out[$k] = $viejas; if (!is_file($pend[$k])) @file_put_contents($pend[$k], '[]', LOCK_EX); registrarFalla($k, $code); }
         }
@@ -311,6 +314,8 @@ if (isset($_GET['medir'])) {
         foreach ($l as $it) { $s += mb_strlen($it['summary'] ?? '', 'UTF-8'); $le = mb_strlen($it['ext'] ?? '', 'UTF-8'); $e += $le; if ($le) $ce++; }
         $r[$k] = ['notas' => $n, 'resumen' => $n ? round($s / $n) : 0, 'extracto' => $ce ? round($e / $ce) : 0, 'con_extracto' => $ce];
     }
+    $T = "$DIR/todo.json"; $fa = "$DIR/fallas.json";
+    $r['_estado'] = ['todo_hace_seg' => is_file($T) ? time() - filemtime($T) : null, 'memoria' => ini_get('memory_limit'), 'fallas' => is_file($fa) ? (json_decode(file_get_contents($fa), true) ?: []) : []];
     echo json_encode($r, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit;
 }
 $f = isset($_GET['f']) ? preg_replace('/[^a-z]/', '', strtolower($_GET['f'])) : '';
