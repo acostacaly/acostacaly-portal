@@ -75,6 +75,28 @@ $FEEDS = [
     'pubentre'      => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml',
     'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
     'colombtend'    => 'https://www.elcolombiano.com/rss/tendencias.xml',
+    // v104: más medios (Colombia, Latinoamérica, deporte y tenis) para que el inicio no repita siempre los mismos
+    'vanguardia'    => 'https://www.vanguardia.com/arc/outboundfeeds/rss/?outputType=xml',
+    'pubnoti'       => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/noticias/?outputType=xml',
+    'minutotreinta' => 'https://www.minuto30.com/feed/',
+    'occidente'     => 'https://occidente.co/feed/',
+    'radional'      => 'https://www.radionacional.co/rss.xml',
+    'colombneg'     => 'https://www.elcolombiano.com/rss/negocios.xml',
+    'eltmundo'      => 'https://www.eltiempo.com/rss/mundo.xml',
+    'colombmundo'   => 'https://www.elcolombiano.com/rss/internacional.xml',
+    'eltlatam'      => 'https://www.eltiempo.com/rss/mundo_latinoamerica.xml',
+    'infobaelat'    => 'https://www.infobae.com/arc/outboundfeeds/rss/category/america/?outputType=xml',
+    'lanacion'      => 'https://www.lanacion.com.ar/arc/outboundfeeds/rss/?outputType=xml',
+    'clarin'        => 'https://www.clarin.com/rss/lo-ultimo/',
+    'universalmx'   => 'https://www.eluniversal.com.mx/arc/outboundfeeds/rss/?outputType=xml',
+    'latercera'     => 'https://www.latercera.com/arc/outboundfeeds/rss/?outputType=xml',
+    'eluniverso'    => 'https://www.eluniverso.com/arc/outboundfeeds/rss/?outputType=xml',
+    'ascol'         => 'https://feeds.as.com/mrss-s/pages/as/site/colombia.as.com/portada',
+    'heraldodep'    => 'https://www.elheraldo.co/arc/outboundfeeds/rss/category/deportes/?outputType=xml',
+    'vanguardiadep' => 'https://www.vanguardia.com/arc/outboundfeeds/rss/category/deportes/?outputType=xml',
+    'pubdep'        => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/deportes/?outputType=xml',
+    'astenis'       => 'https://feeds.as.com/mrss-s/pages/as/site/as.com/section/tenis/portada',
+    'mdtenis'       => 'https://www.mundodeportivo.com/rss/tenis.xml',
 ];
 $TTL = 900;   // caché por feed (segundos)
 $MAX = 12;    // noticias que se leen de cada feed

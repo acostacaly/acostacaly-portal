@@ -63,19 +63,40 @@ const FEEDS = {
   pubentre:      { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml' },
   infovir:       { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml' },
   colombtend:    { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/tendencias.xml' },
+  vanguardia:    { n: 'Vanguardia',       u: 'https://www.vanguardia.com/arc/outboundfeeds/rss/?outputType=xml' },
+  pubnoti:       { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/noticias/?outputType=xml' },
+  minutotreinta: { n: 'Minuto30',         u: 'https://www.minuto30.com/feed/' },
+  occidente:     { n: 'Diario Occidente', u: 'https://occidente.co/feed/' },
+  radional:      { n: 'Radio Nacional',   u: 'https://www.radionacional.co/rss.xml' },
+  colombneg:     { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/negocios.xml' },
+  eltmundo:      { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/mundo.xml' },
+  colombmundo:   { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/internacional.xml' },
+  eltlatam:      { n: 'El Tiempo',        u: 'https://www.eltiempo.com/rss/mundo_latinoamerica.xml' },
+  infobaelat:    { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/america/?outputType=xml' },
+  lanacion:      { n: 'La Nación',        u: 'https://www.lanacion.com.ar/arc/outboundfeeds/rss/?outputType=xml' },
+  clarin:        { n: 'Clarín',           u: 'https://www.clarin.com/rss/lo-ultimo/' },
+  universalmx:   { n: 'El Universal',     u: 'https://www.eluniversal.com.mx/arc/outboundfeeds/rss/?outputType=xml' },
+  latercera:     { n: 'La Tercera',       u: 'https://www.latercera.com/arc/outboundfeeds/rss/?outputType=xml' },
+  eluniverso:    { n: 'El Universo',      u: 'https://www.eluniverso.com/arc/outboundfeeds/rss/?outputType=xml' },
+  ascol:         { n: 'AS Colombia',      u: 'https://feeds.as.com/mrss-s/pages/as/site/colombia.as.com/portada' },
+  heraldodep:    { n: 'El Heraldo',       u: 'https://www.elheraldo.co/arc/outboundfeeds/rss/category/deportes/?outputType=xml' },
+  vanguardiadep: { n: 'Vanguardia',       u: 'https://www.vanguardia.com/arc/outboundfeeds/rss/category/deportes/?outputType=xml' },
+  pubdep:        { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/deportes/?outputType=xml' },
+  astenis:       { n: 'AS',               u: 'https://feeds.as.com/mrss-s/pages/as/site/as.com/section/tenis/portada' },
+  mdtenis:       { n: 'Mundo Deportivo',  u: 'https://www.mundodeportivo.com/rss/tenis.xml' },
 };
 const CATS = [
   { id: 'destacadas',  n: 'Destacadas' },
-  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas'] },
-  { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint', 'cnn', 'dw', 'francia', 'infobaeam', 'elmundo', 'europapress', 'rtve'] },
-  { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'semanadep', 'md', 'marca', 'elpdep'] },
+  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional'] },
+  { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint', 'cnn', 'dw', 'francia', 'infobaeam', 'elmundo', 'europapress', 'rtve', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso'] },
+  { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'semanadep', 'md', 'marca', 'elpdep', 'ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'astenis', 'mdtenis'] },
   { id: 'farandula',   n: 'Farándula',   f: ['semgente', 'm20gente', 'elpgente', 'elptv', 'eltentret'] },
   { id: 'cine',        n: 'Cine',        f: ['eltcine', 'espinof', 'cinemania'] },
   { id: 'tecnologia',  n: 'Tecnología',  f: ['xataka', 'elpaistec', 'tecnosfera', 'tiempotec', 'genbeta'] },
   { id: 'ia',          n: 'IA',          f: ['xatakaia', 'elpaisia', 'wwwhatia'] },
   { id: 'ciencia',     n: 'Ciencia',     f: ['elpaiscien', 'bbccien', 'nasa'] },
   { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
-  { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco'] },
+  { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco', 'colombneg'] },
   { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
   { id: 'social',      n: 'Redes',       f: ['colombtend', 'infovir', 'pubentre', 'xatakaredes'], oculta: true },
 ];
@@ -239,11 +260,12 @@ function reiniciarSeccion(id) {
 let _oculta = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { _oculta = Date.now(); return; }
+  try { if (versiculo && versiculo.fecha !== hoyVers()) cargarVersiculo(); } catch {}   // v104: cambió el día con la app abierta
   if (!_oculta || Date.now() - _oculta < 20 * 60e3) return;
   _oculta = 0;
   if (hojas.length) { const n = hojas.length; while (hojas.length) quitarHoja(); try { history.go(-n); } catch {} }
   irTab('p-noticias'); reiniciarSeccion('p-noticias');
-  try { cargarNoticias(); cargarFinanzas(); cargarSocial(); cargarDeportes(); cargarClima(); } catch {}
+  try { cargarNoticias(); cargarFinanzas(); cargarSocial(); cargarDeportes(); cargarClima(); cargarIndicadores(); cargarVersiculo(); } catch {}
 });
 
 /* ---------- tema / instalar ---------- */
@@ -591,8 +613,8 @@ function itemsCat(id) {
     const base = vis.flatMap(c => deCat(c.id).filter(x => x.image && x.cat === c.id).map(x => ({ ...x, cat: c.id })));
     const imp = base.slice().sort((a, b) => peso(b) - peso(a)).filter(x => { const k = x.cat; porCat[k] = (porCat[k] || 0) + 1; return porCat[k] <= (k === 'colombia' || k === 'mundo' ? 5 : 2); });
     const rec = base.slice().sort((a, b) => (b.date || 0) - (a.date || 0));
-    // Ningún medio acapara la portada: máximo 3 tarjetas por medio
-    const porSrc = {}, cupo = x => (porSrc[x.src] || 0) < 3, suma = x => { porSrc[x.src] = (porSrc[x.src] || 0) + 1; };
+    // Ningún medio acapara la portada: máximo 2 tarjetas por medio (v104)
+    const porSrc = {}, cupo = x => (porSrc[x.src] || 0) < 2, suma = x => { porSrc[x.src] = (porSrc[x.src] || 0) + 1; };
     let ia = 0, ib = 0;
     while (out.length < 30 && (ia < imp.length || ib < rec.length)) {
       while (ia < imp.length && !cupo(imp[ia])) ia++;
@@ -600,9 +622,20 @@ function itemsCat(id) {
       while (ib < rec.length && !cupo(rec[ib])) ib++;
       const b = rec[ib++]; if (b && out.length < 30) { const n0 = out.length; add({ ...b, _tag: Date.now() - (b.date || 0) < 3 * 36e5 ? 'Lo último' : '' }); if (out.length > n0) suma(b); }
     }
-    return out;
+    return mezclaMedios(out);
   } else deCat(id).forEach(x => add({ ...x, cat: id }));
-  return out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 40);
+  return mezclaMedios(out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 40));
+}
+// v104: el mismo medio nunca sale dos veces seguidas; si toca, sube la siguiente nota de otro medio
+function mezclaMedios(l) {
+  const r = [], pend = l.slice();
+  while (pend.length) {
+    const prev = r.length ? r[r.length - 1].src : null;
+    let i = pend.findIndex(x => x.src !== prev);
+    if (i < 0) i = 0;
+    r.push(pend.splice(i, 1)[0]);
+  }
+  return r;
 }
 function pintarCats() {
   $('#cats').innerHTML = CATS.filter(c => !c.oculta).map(c => `<button data-c="${c.id}" class="${c.id === catActual ? 'on' : ''}"${COLCAT[c.id] ? ` style="--c:${COLCAT[c.id]}"` : ''}>${c.n}<i class="nv" aria-hidden="true"></i></button>`).join('');
@@ -650,7 +683,7 @@ $('#cats').addEventListener('click', e => {
   elegirCat(b.dataset.c);
 });
 /* ---------- Clasificador de temas: evita que se cuelen noticias de otra categoría ---------- */
-const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'rtve']);
+const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'rtve', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso']);
 const TEMAS = {
   deporte: ['futbol', 'futbolista', 'gol', 'goles', 'golazo', 'liga betplay', 'dimayor', 'seleccion colombia', 'champions', 'libertadores', 'sudamericana', 'premier league', 'laliga', 'la liga', 'bundesliga', 'serie a de italia', 'tenis', 'tenista', 'ciclismo', 'ciclista', 'tour de francia', 'giro de italia', 'nba', 'formula 1', 'f1', 'gran premio', 'mundial de clubes', 'eliminatorias', 'millonarios', 'atletico nacional', 'america de cali', 'junior de barranquilla', 'independiente santa fe', 'deportivo cali', 'real madrid', 'fc barcelona', 'barca', 'atletico de madrid', 'manchester', 'liverpool', 'chelsea', 'arsenal', 'juventus', 'psg', 'bayern', 'messi', 'cristiano ronaldo', 'mbappe', 'james rodriguez', 'luis diaz', 'egan bernal', 'entrenador', 'director tecnico', 'fichaje', 'delantero', 'arquero', 'portero', 'mediocampista', 'estadio', 'hinchas', 'medalla de oro', 'juegos olimpicos', 'boxeo', 'ufc', 'beisbol', 'mlb', 'nfl', 'atletismo', 'patinaje'],
   farandula: ['farandula', 'actriz', 'cantante', 'reality', 'influencer', 'influenciadora', 'celebridad', 'famosa', 'famoso', 'presentadora', 'presentador', 'boda', 'divorcio', 'romance', 'shakira', 'karol g', 'j balvin', 'maluma', 'feid', 'bad bunny', 'kardashian', 'taylor swift', 'princesa', 'reina letizia', 'familia real', 'alfombra roja', 'telenovela', 'protagonista', 'concierto', 'gira', 'grammy', 'latin grammy', 'videoclip', 'rapero', 'reggaeton', 'miss universo', 'la casa de los famosos'],
@@ -1668,7 +1701,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 103;
+const VER = 104;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2096,7 +2129,7 @@ $('#dLigas').addEventListener('click', e => {
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
 
 // Noticias deportivas en tarjetas (mismo gesto que el inicio)
-const FEEDS_NAC = new Set(['eltiempodep', 'eltdepfut', 'semanadep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol']);
+const FEEDS_NAC = new Set(['ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempodep', 'eltdepfut', 'semanadep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol']);
 const RE_COL = /colombi|betplay|dimayor|millonarios|atl[eé]tico nacional|am[eé]rica de cali|junior|santa fe|deportivo cali|medell[ií]n|once caldas|tolima|bucaramanga|pereira|james rodr|luis d[ií]az|egan bernal|nairo/i;
 const RE_DEP = {
   ciclismo: /ciclis|tour de francia|giro de italia|vuelta a espa|tour colombia|vuelta a colombia|pelot[oó]n|egan|nairo|rigoberto|pogacar|pogačar|vingegaard|contrarreloj|\buci\b|monumento/i,
@@ -2504,7 +2537,7 @@ const STOP = new Set('para como pero porque cuando donde desde hasta entre sobre
 const raiz6 = w => w.length > 6 ? w.slice(0, 6) : w;
 const GEN = new Set('fecha hora horas partid result video videos canal vivo minuto ultima ultimo nuevo nueva nuevos polemi asegur afirma afirmo segun tras cuando donde porque sobre entre ademas colomb mundo pais dias anos millon quien quienes moment conozca revela revelo habla hablo dijo esto estos estas otra otro despue antes mientr durant contra hasta desde tiene tienen sera seran puede pueden hacer hecho caso casos parte gente'.split(' ').map(raiz6));
 const fichas = t => new Set(sinTilde(t || '').replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)).map(raiz6).filter(w => !GEN.has(w)));
-const MEDIOS_COL = new Set(['eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'larepublica', 'portafolio', 'valora', 'semanaeco', 'eltiempodep', 'eltdepfut', 'semanadep', 'tiempotec', 'tecnosfera', 'eltiemposalud', 'eltentret', 'eltcine', 'semgente']);
+const MEDIOS_COL = new Set(['vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'colombneg', 'ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'larepublica', 'portafolio', 'valora', 'semanaeco', 'eltiempodep', 'eltdepfut', 'semanadep', 'tiempotec', 'tecnosfera', 'eltiemposalud', 'eltentret', 'eltcine', 'semgente']);
 let grupos = [], grupoDe = new Map();
 function agrupar() {
   grupos = []; grupoDe = new Map();
@@ -3073,14 +3106,22 @@ function clicPodcast(e, S) {
 
 /* ---------- Versículo del día (Reina-Valera 1960; se lee completo en YouVersion) ---------- */
 let versiculo = null;
-async function cargarVersiculo() { try { const v = await datos('versiculo', 'versiculo.php', 120); if (v && v.texto) versiculo = v; } catch {} pintarVersiculo(); }
+// v104: el versículo es del día de Colombia. Si lo guardado es de otro día, se pide de nuevo (y la fecha en la dirección evita copias viejas en el camino).
+const hoyVers = () => ymd(hoyCO());
+async function cargarVersiculo() {
+  const hoy = hoyVers(), c = store.get('c:versiculo', null);
+  if (c && c.d && c.d.fecha !== hoy) store.set('c:versiculo', { t: 0, d: c.d });
+  try { const v = await datos('versiculo', 'versiculo.php?d=' + hoy, 120); if (v && v.texto) versiculo = v; } catch {} pintarVersiculo();
+}
+const textoVers = t => String(t || '').trim().replace(/[,;:]+$/, '…');
 function htmlVersiculo() {
   const v = versiculo; if (!v) return '';
-  return `<div class="cardx vd"><div class="vd-fondo" style="background-image:url('${imgVersiculo()}')"></div><div class="lbl"><span>Versículo del día</span><span class="faint">${esc(v.version)}</span></div>
-    <blockquote>${esc(v.texto)}</blockquote><div class="vd-ref">${esc(v.ref)}</div>
+  const dia = v.fecha ? fCorta(deYmd(v.fecha)) : '';
+  return `<div class="cardx vd"><div class="vd-fondo" style="background-image:url('${imgVersiculo()}')"></div><div class="lbl"><span>Versículo del día${dia ? ` · ${esc(dia)}` : ''}</span><span class="faint">${esc(v.version)}</span></div>
+    <blockquote>${esc(textoVers(v.texto))}</blockquote><div class="vd-ref">${esc(v.ref)}</div>
     <div class="vd-acc"><a class="btn" href="${esc(v.yv)}" target="_blank" rel="noopener">Leer en YouVersion ↗</a><button class="btn pri" data-vimg>Compartir imagen</button></div></div>`;
 }
-function pintarVersiculo() { ['#hVers', '#sVers'].forEach(q => { const el = $(q); if (el) el.innerHTML = htmlVersiculo(); }); }   // v97: también en Social
+function pintarVersiculo() { $$('#sVers, [data-vers]').forEach(el => { el.innerHTML = htmlVersiculo(); }); }   // v104: también la tarjeta del scroll del inicio   // v97: también en Social
 // Imagen propia del versículo (fondo generado, nada copiado de otras apps): se ve en la tarjeta y se comparte como foto.
 const PALETAS_V = [['#0f3b46', '#1f8a70', '#f2c14e'], ['#1b1f3b', '#5b4b8a', '#f39c6b'], ['#0b2545', '#13315c', '#8da9c4'], ['#2d1e2f', '#a23b72', '#f18f01'], ['#102a43', '#1d6f72', '#c6e2a7'], ['#3a1c32', '#7b3f61', '#f7c59f'], ['#0d1b2a', '#415a77', '#e0e1dd']];
 let _vimg = null;
@@ -3100,7 +3141,7 @@ function lienzoVersiculo(w, h, conTexto) {
   if (!conTexto) return c;
   const pad = w * .09, maxW = w - pad * 2; g.textAlign = 'center'; g.fillStyle = '#fff'; g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = w * .02;
   let fs = w * .062; const lineas = t => { g.font = `500 ${fs}px Georgia, 'Times New Roman', serif`; const out = []; let cur = ''; for (const p of t.split(' ')) { const pr = cur ? cur + ' ' + p : p; if (g.measureText(pr).width > maxW && cur) { out.push(cur); cur = p; } else cur = pr; } if (cur) out.push(cur); return out; };
-  let L = lineas('“' + v.texto + '”'); while (L.length * fs * 1.4 > h * .52 && fs > w * .035) { fs *= .92; L = lineas('“' + v.texto + '”'); }
+  const tv = textoVers(v.texto); let L = lineas('“' + tv + '”'); while (L.length * fs * 1.4 > h * .52 && fs > w * .035) { fs *= .92; L = lineas('“' + tv + '”'); }
   const alto = L.length * fs * 1.4, y0 = h * .44 - alto / 2;
   L.forEach((t, i) => g.fillText(t, w / 2, y0 + (i + 1) * fs * 1.4 - fs * .35));
   g.font = `700 ${w * .038}px system-ui, sans-serif`; g.fillStyle = l; g.fillText(v.ref.toUpperCase(), w / 2, y0 + alto + w * .08);
@@ -3113,10 +3154,10 @@ async function compartirVersiculo() {
   if (!versiculo) return; metrica('versiculo_imagen');
   const c = lienzoVersiculo(1080, 1350, true), blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92));
   const archivo = new File([blob], `versiculo-${ymd(hoy0())}.jpg`, { type: 'image/jpeg' });
-  compartirTodo({ titulo: 'Versículo del día', texto: `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`, archivo, origen: 'versiculo' });
+  compartirTodo({ titulo: 'Versículo del día', texto: `«${textoVers(versiculo.texto)}» ${versiculo.ref} (RVR1960)`, archivo, origen: 'versiculo' });
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-vimg]')) compartirVersiculo(); });
-document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; compartirTodo({ origen: 'versiculo_texto', texto: `«${versiculo.texto}» ${versiculo.ref} (RVR1960)`, url: location.origin }); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-vcomp]'); if (!b || !versiculo) return; compartirTodo({ origen: 'versiculo_texto', texto: `«${textoVers(versiculo.texto)}» ${versiculo.ref} (RVR1960)`, url: location.origin }); });
 
 /* ---------- Encabezado: "Hoy." y la hora llevan a la pestaña Hoy ---------- */
 // "Hoy." es el botón de inicio (como en cualquier app); la fecha y la hora abren "Tu día"
@@ -3357,7 +3398,7 @@ const feedPortada = (() => {
     const i = destacado && destacado.img; if (!i) return null;
     return { unico: 1, html: `${cab('Foto del día', '', '#5cc8ff')}<a class="fd-foto" href="${esc(i.url || '#')}" target="_blank" rel="noopener" style="${fondo(i.th, '#5cc8ff')}"><span><b>${esc(recorta(i.desc || 'Foto del día en Wikimedia Commons', 160))}</b><small>${esc(i.autor)}${i.lic ? ' · ' + esc(i.lic) : ''}</small></span></a>` };
   }
-  function bVersiculo() { const h = htmlVersiculo(); return h ? { unico: 1, html: h } : null; }
+  function bVersiculo() { const h = htmlVersiculo(); return h ? { unico: 1, html: `<div data-vers>${h}</div>` } : null; }
 
   // v54: los otros deportes también salen en el inicio (tenis, NBA/Fórmula 1 y ciclismo)
   const aDep = id => () => { metrica('feed_ir:dep_' + id); irTab('p-deportes'); irDeporte(id); };
