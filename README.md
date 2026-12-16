@@ -96,3 +96,9 @@ En la app, "Lo más escuchado" y "En tendencia" van en orden y numerados; las ca
 - La variación es frente al cierre del día de mercado anterior (sábados y domingos no cuentan). Si una fuente falla, queda la copia anterior.
 
 En la app, la fila del oro sale bajo las tasas (onza en US$, onza y gramo en pesos con la TRM oficial); al tocarla se abre su gráfica (botón "Oro" del gráfico). También sale en la cinta y como bloque en el scroll del inicio (`bOro`). Son precios de referencia internacionales, no el precio de compra o venta de una joyería.
+
+## Lector de noticias (texto ampliado)
+Al abrir una noticia, la app muestra la entrada del medio (su resumen, si no se repite en el texto) y el texto en párrafos, con subtítulos y viñetas.
+- `noticias.php?ext=medio`: hasta ~3.500 caracteres y 14 bloques de lo que el medio publica en su propio feed (`content:encoded` o `description`). Los subtítulos van como `## ` y las viñetas como `• `; un bloque sin cortes se parte en párrafos de 3 o 4 líneas (`partir()`).
+- `noticias.php?nota=ENLACE&f=medio`: para medios cuyo feed trae solo dos líneas (El Tiempo, BBC, La República, Portafolio…), el servidor lee una vez la página de la nota y guarda la entrada (hasta ~1.500 caracteres del comienzo) en `cache/notas/` por 7 días (6 horas si no sacó nada). Solo acepta enlaces que están en los feeds del portal, máximo 30 descargas de páginas por minuto en total, y no aplica a las notas que llegan vía Google Noticias. Se borra lo de más de 8 días una vez al día.
+- Siempre con crédito al medio y el botón "Leer completa" a la nota original. `noticias.php?medir=1` incluye `_notas` (cuántas entradas hay guardadas y cuántas con texto).
