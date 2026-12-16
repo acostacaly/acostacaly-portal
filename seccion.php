@@ -15,8 +15,8 @@ $S = [
   'hoy' => ['p-hoy', 'Hoy en Colombia: festivos, clima y un día como hoy · Hoy',
     'Próximo festivo y puentes de Colombia, el clima de tu ciudad, las fechas que se conmemoran y lo que pasó un día como hoy.',
     'Hoy: festivos, clima y un día como hoy en Colombia'],
-  'juegos' => ['p-juegos', 'Juegos diarios gratis: Sudoku, Revuelto del día y más · Hoy',
-    'Un reto mental cada día, gratis y sin registrarte: Bloques, Sudoku, Acueducto, Frutería, Conecta 4 y Revuelto del día.',
+  'juegos' => ['p-juegos', 'Juegos diarios gratis: Sudoku, Enredo del día y más · Hoy',
+    'Un reto mental cada día, gratis y sin registrarte: Bloques, Sudoku, Acueducto, Frutería, Conecta 4 y Enredo del día.',
     'Juegos: un reto mental cada día'],
 ];
 $s = $_GET['s'] ?? '';

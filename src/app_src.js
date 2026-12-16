@@ -230,7 +230,7 @@ function irTab(id, sub) {
     metrica('tab:' + TAB_HASH[id]);
     { const ruta = id === 'p-noticias' ? '/' : '/' + TAB_HASH[id] + '/';   // cada sección tiene su propia URL
       if (location.pathname !== ruta) try { history.replaceState(history.state, '', ruta + location.search); } catch {}
-      const tit = { 'p-noticias': 'Hoy · Dólar TRM, noticias y festivos de Colombia', 'p-finanzas': 'Finanzas hoy: TRM, euro y conversor de monedas en Colombia · Hoy', 'p-deportes': 'Deportes hoy: partidos, resultados y tablas del fútbol · Hoy', 'p-social': 'Tendencias en redes hoy en Colombia · Hoy', 'p-hoy': 'Hoy en Colombia: festivos, clima y un día como hoy · Hoy', 'p-juegos': 'Juegos diarios gratis: Sudoku, Revuelto del día y más · Hoy' }[id];
+      const tit = { 'p-noticias': 'Hoy · Dólar TRM, noticias y festivos de Colombia', 'p-finanzas': 'Finanzas hoy: TRM, euro y conversor de monedas en Colombia · Hoy', 'p-deportes': 'Deportes hoy: partidos, resultados y tablas del fútbol · Hoy', 'p-social': 'Tendencias en redes hoy en Colombia · Hoy', 'p-hoy': 'Hoy en Colombia: festivos, clima y un día como hoy · Hoy', 'p-juegos': 'Juegos diarios gratis: Sudoku, Enredo del día y más · Hoy' }[id];
       if (tit) document.title = tit; }   // el título de la pestaña sigue a la sección
     document.dispatchEvent(new CustomEvent('tab', { detail: id }));
   }
@@ -1641,7 +1641,7 @@ function pintarCinta() {
     if (climaUlt && ciudad) it.push(`${esc(ciudad.nombre)} <b>${climaUlt.t}°</b> ${climaUlt.desc.toLowerCase()}`);
     const hoy = hoy0(), f = proximosFestivos(hoy, 1)[0], fa = diaN(f.d) - diaN(hoy);
     it.push(`Próximo festivo: <b>${esc(f.n)}</b> · ${fCorta(f.d)} (${enDias(fa)})`);
-    it.push(`Juegos: <b>Sudoku y Revuelto del día #${nJuego()}</b>`);
+    it.push(`Juegos: <b>Sudoku y Enredo del día #${nJuego()}</b>`);
     const y = hoy.getFullYear(), doy = diaN(hoy) - diaN(new Date(y, 0, 1)) + 1; it.push(`Día <b>${doy}</b> del año`);
     if (noti) itemsCat('destacadas').slice(0, 4).forEach(x => it.push(`${esc(x.src)}: <b>${esc(recorta(x.title, 90))}</b>`));
     const html = it.map(x => `<span class="ci">${x}</span>`).join('');
@@ -1759,7 +1759,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 115;
+const VER = 116;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -3421,7 +3421,7 @@ const feedPortada = (() => {
   const JG = () => { const n = nJuego(), f = ymd(hoy0()), h = k => (store.get(k, {})[f] || {}).ok;
     return [
       { a: 'sudoku', t: `Sudoku del día #${n}`, d: 'Uno nuevo cada día, nivel medio.', ic: '🧩', ok: h('sudHist'), c: '#4cc3ff' },
-      { a: 'palabra', t: `Revuelto del día #${n}`, d: 'Ordena las letras de 5 palabras con una pista. El mismo para todos.', ic: '🔀', ok: (store.get('palHist', {})[f] || {}).v === 2, c: '#ffb020' },
+      { a: 'palabra', t: `Enredo del día #${n}`, d: 'Desenreda 5 palabras con una pista. El mismo para todos.', ic: '🧶', ok: (store.get('palHist', {})[f] || {}).v === 2, c: '#ffb020' },
       { a: 'acueducto', t: `Acueducto del día #${n}`, d: 'Gira los tubos y lleva el agua a todas las casas.', ic: '🚰', ok: h('acuHist'), c: '#22d3ee' },
       { a: 'fruteria', t: `Frutería del día #${n}`, d: 'Ordena las frutas por vaso y prepara los jugos.', ic: '🍓', ok: h('frHist'), c: '#ff7eb6' },
       { a: 'bloques', t: 'Bloques', d: store.get('rec:bloques', 0) ? `Tu récord: ${nf(store.get('rec:bloques', 0), 0)}. ¿Lo superas?` : 'Encaja piezas, completa líneas y encadena combos.', ic: '🟩', c: '#7be495' },

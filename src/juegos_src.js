@@ -1,10 +1,10 @@
 'use strict';
 /* =========================================================
    Hoy · Juegos (v17) — se carga al abrir la pestaña Juegos
-   Bloques · Sudoku · Acueducto · Frutería · Conecta 4 · Revuelto del día
+   Bloques · Sudoku · Acueducto · Frutería · Conecta 4 · Enredo del día
    Capa común: cómo se juega, medallas, celebración, sonido, retos diarios y nivel de jugador.
    ========================================================= */
-// Revuelto: palabras comunes del español de Colombia, por pista. Se escriben con tilde; las fichas van sin tilde (la Ñ se queda).
+// Enredo: palabras comunes del español de Colombia, por pista. Se escriben con tilde; las fichas van sin tilde (la Ñ se queda).
 const RV_BANCO = {
   '🍲|Algo de comer': 'arepa tamal arroz queso yuca papa fríjol mazorca chorizo lenteja empanada sancocho ajiaco mondongo patacón morcilla lechona changua huevo pollo carne sopa torta galleta helado mojarra oblea pernil arequipe panela cuajada tajada hogao',
   '🥤|Algo de tomar': 'tinto café jugo avena leche chicha gaseosa masato agua kumis refajo lulada limonada colada sorbete batido champús malteada salpicón tisana',
@@ -449,41 +449,81 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
 @keyframes jFlotaQ{0%,100%{opacity:0}20%,80%{opacity:1}}
 [data-theme=light] .j-flota{color:#0b1020;-webkit-text-stroke:0;text-shadow:0 2px 10px rgba(255,255,255,.8)}
 [data-theme=light] .j-flota.grande{background:linear-gradient(135deg,#ff9500,#ff3d7f);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 6px rgba(255,255,255,.9))}
-/* Revuelto (v110): pista arriba, casillas, fichas que se tocan y tres ayudas */
-.rv{gap:12px;width:100%;max-width:460px}
+/* Enredo (v116): mesa con el color de la pista, fichas de madera clara que vuelan a su casilla */
+.rv{gap:12px;width:100%;max-width:480px}
 .rv .j-cab{max-width:none}
-.rv-hud{display:flex;align-items:center;gap:10px}
-.rv-pts{display:flex;gap:5px}
-.rv-pts i{width:10px;height:10px;border-radius:50%;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line)}
-.rv-pts i.act{background:#ffb020;box-shadow:0 0 0 3px color-mix(in srgb,#ffb020 30%,transparent)}
-.rv-pts i.v{background:#2ec27e;box-shadow:none}
-.rv-pts i.a{background:#ffb020;box-shadow:none;opacity:.75}
-.rv-t{font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums;min-width:42px;text-align:right}
-.rv-tab{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
-.rv-pista{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;border-radius:18px;text-align:left;background:linear-gradient(150deg,color-mix(in srgb,#ffb020 20%,var(--card)),var(--card) 75%);border:1px solid color-mix(in srgb,#ffb020 30%,var(--line))}
-.rv-ic{font-size:34px;line-height:1}
-.rv-pista small{display:block;font-size:12px;color:var(--muted)}
-.rv-pista b{display:block;font-size:19px;font-weight:850;line-height:1.2}
-.rv-sl,.rv-fi{display:flex;gap:6px;justify-content:center;width:100%}
-.rv-c,.rv-f{--s:min(calc((100vw - 52px - (var(--n) - 1) * 6px) / var(--n)),56px,7.2dvh);width:var(--s);height:var(--s);flex:none;border-radius:12px;display:grid;place-items:center;padding:0;font-family:var(--mono);font-size:calc(var(--s) * .5);font-weight:800;color:var(--text);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.rv-c{border:2px dashed var(--line);background:transparent}
-.rv-c.cur{border-style:solid;border-color:color-mix(in srgb,#ffb020 60%,var(--line));animation:plCur 1.1s ease-in-out infinite}
-.rv-c.llena{border-style:solid;border-color:var(--a1);background:color-mix(in srgb,var(--a1) 10%,transparent)}
-.rv-c.fija{border-style:solid;border-color:#ffb020;background:color-mix(in srgb,#ffb020 22%,transparent);cursor:default}
-.rv-c.ok{border-color:#2ec27e;background:#2ec27e;color:#fff;animation:plGira .45s ease}
-.rv-sl.mal .rv-c.llena:not(.fija){border-color:#ff4757;background:color-mix(in srgb,#ff4757 14%,transparent)}
-.rv-f{border:0;background:linear-gradient(160deg,#ffc24d,#ff8a2b);color:#2a1600;box-shadow:0 4px 0 #b85d12,0 10px 18px -10px #ff8a2b;transition:transform .08s,box-shadow .08s;cursor:pointer}
-.rv-f:active{transform:translateY(3px);box-shadow:0 1px 0 #b85d12}
-.rv-f.usada{background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);opacity:.4;cursor:default}
-.rv-acc{display:flex;gap:8px;justify-content:center;width:100%}
-.rv-acc .btn{flex:1;min-width:0;padding:10px 6px;font-size:14px;white-space:nowrap}
-.rv-acc small{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:3px;border-radius:9px;background:#ffb020;color:#2a1600;font-size:11px;font-weight:800}
+.rv-hud{display:flex;align-items:center;gap:10px;flex:1;justify-content:center;min-width:0}
+.rv-prog{display:flex;gap:4px;width:min(150px,34vw)}
+.rv-prog i{height:7px;border-radius:4px;background:color-mix(in srgb,var(--text) 12%,transparent);position:relative;overflow:hidden}
+.rv-prog i.v{background:linear-gradient(90deg,#2ec27e,#5be3a0)}
+.rv-prog i.a{background:linear-gradient(90deg,#f5a524,#ffd166)}
+.rv-prog i.act{background:color-mix(in srgb,var(--ac,#ff8a3d) 35%,transparent)}
+.rv-prog i.act::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);transform:translateX(-100%);animation:rvBrillo 1.8s ease-in-out infinite}
+@keyframes rvBrillo{to{transform:translateX(100%)}}
+.rv-t{display:inline-flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:99px;background:color-mix(in srgb,var(--text) 7%,transparent);font-family:var(--mono);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.rv-t svg{width:14px;height:14px;opacity:.7}
+.rv-tab{--ac:#ff8a3d;position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;width:100%;padding:16px 14px 18px;border-radius:28px;isolation:isolate;
+  background:radial-gradient(120% 70% at 50% -10%,color-mix(in srgb,var(--ac) 26%,transparent),transparent 62%),linear-gradient(180deg,color-mix(in srgb,var(--card) 92%,transparent),color-mix(in srgb,var(--card) 70%,transparent));
+  border:1px solid color-mix(in srgb,var(--ac) 22%,var(--line));box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 50px -28px color-mix(in srgb,var(--ac) 60%,#000);transition:border-color .4s,box-shadow .4s}
+.rv-tab::before{content:'';position:absolute;inset:0;border-radius:inherit;z-index:-1;opacity:.5;pointer-events:none;
+  background-image:radial-gradient(color-mix(in srgb,var(--text) 14%,transparent) 1px,transparent 1.3px);background-size:16px 16px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
+.rv-tab.gana{border-color:color-mix(in srgb,#2ec27e 60%,var(--line));box-shadow:0 0 0 4px color-mix(in srgb,#2ec27e 18%,transparent),0 24px 50px -24px #2ec27e}
+.rv-pista{display:flex;align-items:center;gap:14px;width:100%;text-align:left}
+.rv-ic{flex:none;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:31px;line-height:1;position:relative;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--ac) 38%,var(--card)),color-mix(in srgb,var(--ac) 12%,var(--card)));box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 45%,transparent) inset,0 10px 24px -10px var(--ac)}
+.rv-pista>div{flex:1;min-width:0}
+.rv-pista small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ac) 70%,var(--text))}
+.rv-pista b{display:block;font-size:20px;font-weight:850;line-height:1.15;letter-spacing:-.01em;margin-top:2px}
+.rv-lt{flex:none;display:grid;place-items:center;min-width:46px;padding:6px 8px;border-radius:14px;background:color-mix(in srgb,var(--text) 6%,transparent);font-family:var(--mono);font-size:20px;font-weight:700;line-height:1}
+.rv-lt small{font-family:var(--sans);font-size:10px;font-weight:600;color:var(--muted);margin-top:3px;text-transform:none;letter-spacing:0}
+.rv-sl,.rv-fi{display:flex;gap:7px;justify-content:center;width:100%}
+.rv-fi{padding:14px 10px 16px;border-radius:20px;background:linear-gradient(180deg,color-mix(in srgb,var(--text) 3%,transparent),color-mix(in srgb,var(--text) 7%,transparent));box-shadow:0 1px 0 color-mix(in srgb,var(--text) 8%,transparent) inset,0 -3px 0 color-mix(in srgb,var(--text) 6%,transparent) inset}
+.rv-c,.rv-f{--s:min(calc((100vw - 64px - (var(--n) - 1) * 7px) / var(--n)),58px,7.4dvh);width:var(--s);height:var(--s);flex:none;border-radius:calc(var(--s) * .24);display:grid;place-items:center;padding:0;font-family:var(--sans);font-size:calc(var(--s) * .52);font-weight:850;line-height:1;color:var(--text);-webkit-tap-highlight-color:transparent;touch-action:manipulation;position:relative}
+.rv-c{border:1.5px solid color-mix(in srgb,var(--text) 13%,transparent);background:color-mix(in srgb,var(--text) 4%,transparent);box-shadow:inset 0 3px 8px rgba(0,0,0,.18);transition:border-color .15s,box-shadow .15s,background .15s}
+.rv-c.cur{border-color:var(--ac);box-shadow:0 0 0 4px color-mix(in srgb,var(--ac) 22%,transparent),inset 0 3px 8px rgba(0,0,0,.12)}
+.rv-c.cur::after{content:'';position:absolute;left:28%;right:28%;bottom:18%;height:3px;border-radius:2px;background:var(--ac);animation:rvCursor 1s steps(2) infinite}
+@keyframes rvCursor{50%{opacity:0}}
+.rv-c.llena,.rv-f{color:#2b1d0e;border:0;background:linear-gradient(180deg,#fffdf8 0%,#f7ecd6 100%)}
+.rv-c.llena{box-shadow:0 1px 0 #fff inset,0 3px 0 #d8c39c,0 8px 14px -8px rgba(0,0,0,.55);cursor:pointer}
+.rv-c.llega{color:transparent}
+.rv-c.fija{background:linear-gradient(180deg,#ffe08a,#ffc93c);color:#3a2600;box-shadow:0 1px 0 #fff6cf inset,0 3px 0 #d69a12,0 8px 14px -8px rgba(0,0,0,.5);cursor:default}
+.rv-c.fija::before{content:'';position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:#a86a00;opacity:.55}
+.rv-c.ok{background:linear-gradient(180deg,#43d98e,#21b26a);color:#fff;box-shadow:0 3px 0 #168a50,0 10px 20px -10px #2ec27e;animation:plGira .45s ease}
+.rv-sl.mal .rv-c.llena:not(.fija){background:linear-gradient(180deg,#ff8a8f,#ff4757);color:#fff;box-shadow:0 3px 0 #c22838}
+.rv-f{transform:rotate(var(--r,0deg));box-shadow:0 1px 0 #fff inset,0 -2px 0 rgba(120,80,20,.08) inset,0 5px 0 #d4bd92,0 14px 22px -10px rgba(0,0,0,.6);transition:transform .14s cubic-bezier(.3,1.6,.5,1),box-shadow .14s;cursor:pointer}
+.rv-f::after{content:'';position:absolute;inset:3px 3px auto;height:38%;border-radius:calc(var(--s) * .2) calc(var(--s) * .2) 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,0));pointer-events:none}
+@media (hover:hover){.rv-f:not(.usada):hover{transform:translateY(-4px) rotate(0);box-shadow:0 1px 0 #fff inset,0 9px 0 #d4bd92,0 20px 26px -12px rgba(0,0,0,.6)}}
+.rv-f:not(.usada):active{transform:translateY(4px) rotate(0);box-shadow:0 1px 0 #fff inset,0 1px 0 #d4bd92,0 4px 8px -4px rgba(0,0,0,.5)}
+.rv-f.usada{background:transparent;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--text) 10%,transparent);transform:none;cursor:default}
+.rv-f.usada::after{display:none}
+.rv-vuela{position:fixed;z-index:80;display:grid;place-items:center;pointer-events:none;color:#2b1d0e;font-family:var(--sans);font-weight:850;line-height:1;background:linear-gradient(180deg,#fffdf8,#f7ecd6);box-shadow:0 1px 0 #fff inset,0 3px 0 #d8c39c,0 16px 24px -10px rgba(0,0,0,.6)}
+.rv-acc{display:flex;gap:10px;justify-content:center;width:100%}
+.rv-b{flex:1;min-width:0;max-width:120px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:4px 0;background:none;border:0;color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rv-b span{position:relative;width:48px;height:48px;border-radius:16px;display:grid;place-items:center;color:var(--text);background:color-mix(in srgb,var(--text) 7%,transparent);box-shadow:0 1px 0 color-mix(in srgb,var(--text) 10%,transparent) inset;transition:transform .12s,background .15s}
+.rv-b svg{width:22px;height:22px}
+.rv-b.pis span{color:#3a2600;background:linear-gradient(180deg,#ffd76a,#ffb020);box-shadow:0 3px 0 #c98200,0 10px 18px -10px #ffb020}
+.rv-b em{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;display:grid;place-items:center;background:var(--text);color:var(--bg,#000);font-style:normal;font-size:11px;font-weight:800}
+.rv-b:active span{transform:scale(.92)}
+@media (hover:hover){.rv-b:not(:disabled):hover span{transform:translateY(-2px)}.rv-b:not(:disabled):hover{color:var(--text)}}
+.rv-b:disabled{opacity:.35;cursor:default}
 .rv-hechas{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.rv-hechas span{padding:5px 10px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,#2ec27e 16%,var(--card));border:1px solid color-mix(in srgb,#2ec27e 35%,var(--line))}
-.rv-hechas span.a{background:color-mix(in srgb,#ffb020 16%,var(--card));border-color:color-mix(in srgb,#ffb020 35%,var(--line))}
-.rv-fin{gap:10px;width:100%}.rv-fin .rv-hechas{margin:6px 0}.rv-fin>span b{font-size:inherit;color:var(--text)}
-.rv-st{max-width:420px}.rv-st .pl-st-n div{flex:1}.rv-st .pl-st-n b{font-size:21px}
-@media (min-width:700px){.rv-c,.rv-f{--s:min(calc((460px - (var(--n) - 1) * 6px) / var(--n)),60px,7.2dvh)}}
+.rv-hechas span{display:inline-flex;align-items:center;gap:5px;padding:5px 11px 5px 8px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,#2ec27e 14%,var(--card));border:1px solid color-mix(in srgb,#2ec27e 35%,var(--line))}
+.rv-hechas span.a{background:color-mix(in srgb,#ffb020 14%,var(--card));border-color:color-mix(in srgb,#ffb020 35%,var(--line))}
+.rv-fin{gap:14px;width:100%;align-items:center}
+.rv-res{position:relative;width:100%;padding:22px 18px 20px;border-radius:28px;text-align:center;overflow:hidden;isolation:isolate;
+  background:radial-gradient(90% 80% at 50% 0%,rgba(255,138,61,.35),transparent 65%),linear-gradient(180deg,color-mix(in srgb,var(--card) 95%,transparent),color-mix(in srgb,var(--card) 75%,transparent));border:1px solid color-mix(in srgb,#ff8a3d 30%,var(--line));box-shadow:0 24px 50px -28px #ff8a3d}
+.rv-res small{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ff9d57}
+.rv-res>b{display:block;margin:6px 0 2px;font-family:var(--mono);font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.rv-res>span{display:block;font-size:14px;color:var(--muted)}
+.rv-cuad{display:flex;justify-content:center;gap:6px;margin-top:14px}
+.rv-cuad i{width:30px;height:30px;border-radius:9px;background:linear-gradient(180deg,#43d98e,#21b26a);box-shadow:0 3px 0 #168a50}
+.rv-cuad i.a{background:linear-gradient(180deg,#ffd76a,#ffb020);box-shadow:0 3px 0 #c98200}
+.rv-fin .rv-hechas{margin:0}
+.rv-st{max-width:440px;width:100%}.rv-st .pl-st-n div{flex:1}.rv-st .pl-st-n b{font-size:21px}
+[data-theme=light] .rv-c{box-shadow:inset 0 2px 6px rgba(0,0,0,.08)}
+[data-theme=light] .rv-tab{box-shadow:0 20px 40px -26px color-mix(in srgb,var(--ac) 70%,#000)}
+@media (min-width:700px){.rv-c,.rv-f{--s:min(calc((470px - (var(--n) - 1) * 7px) / var(--n)),62px,7.4dvh)}}
+@media (prefers-reduced-motion:reduce){.rv-prog i.act::after,.rv-c.cur::after{animation:none}}
 [data-theme=light] .bq-tab,[data-theme=light] .ac-t{box-shadow:inset 0 2px 8px rgba(15,23,42,.08)}`; document.head.appendChild(st); })();
 
 /* ---------- Capa de diversión: movimiento, chispas, textos que saltan (v28) ----------
@@ -560,8 +600,8 @@ const RETOS = [
   { id: 'sfac', j: 'sudokul', t: 'Resuelve un Sudoku libre sin errores', ok: (e, d) => e === 'sudoku_libre' && d.err === 0 },
   { id: 'c4g', j: 'c4', t: 'Gánale a la máquina en Conecta 4', ok: (e, d) => e === 'c4' && d.res === 'g' },
   { id: 'c4n', j: 'c4', t: 'Gánale a la máquina en Conecta 4 en Normal o Difícil', ok: (e, d) => e === 'c4' && d.res === 'g' && d.niv !== 'facil' },
-  { id: 'rdia', j: 'palabra', t: 'Resuelve el Revuelto del día', ok: (e, d) => e === 'palabra_dia' && d.ok },
-  { id: 'r0', j: 'palabra', t: 'Resuelve el Revuelto del día sin pedir pistas', ok: (e, d) => e === 'palabra_dia' && d.ok && d.p === 0 },
+  { id: 'rdia', j: 'palabra', t: 'Resuelve el Enredo del día', ok: (e, d) => e === 'palabra_dia' && d.ok },
+  { id: 'r0', j: 'palabra', t: 'Resuelve el Enredo del día sin pedir pistas', ok: (e, d) => e === 'palabra_dia' && d.ok && d.p === 0 },
 ];
 function retosHoy() {
   const f = ymd(hoy0()); let R = store.get('retos', null);
@@ -601,7 +641,7 @@ const AYUDA = {
     ['Jugadas especiales', 'Enroque: arrastra el rey dos casillas hacia una torre y la torre salta a su lado. Coronación: el peón que llega al otro extremo se vuelve dama (u otra pieza). Al paso: si un peón rival avanza dos y queda junto al tuyo, puedes capturarlo en la siguiente jugada.'],
     ['Tablas y reloj', 'Es empate si el que mueve no tiene jugadas y no está en jaque (ahogado), si no quedan piezas para dar mate, si la posición se repite 3 veces o por acuerdo. En vivo cada uno tiene su reloj: si se te acaba, pierdes.']],
     'Medallas: ganarle a la máquina en Fácil bronce · Medio plata · Difícil oro. El botón 💡 activa o quita las explicaciones.'],
-  palabra: ['Revuelto', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Cinco palabras', 'Van de 4 a 7 letras. Si te trabas, 🔀 revuelve las fichas o pide una 💡 pista: te pone la siguiente letra.'], ['Todos igual', 'El Revuelto del día es el mismo para todos. Gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
+  palabra: ['Enredo', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Cinco palabras', 'Van de 4 a 7 letras. Si te trabas, toca Revolver para cambiar el orden o pide una 💡 pista: te pone la siguiente letra.'], ['Todos igual', 'El Enredo del día es el mismo para todos. Gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
 };
 function ayuda(id, alCerrar) {
   const [t, pasos, med] = AYUDA[id]; const ov = document.createElement('div'); ov.className = 'j-ayuda';
@@ -726,13 +766,13 @@ function pintarJuegos() {
   const sv = store.get('ajVivo', { g: 0, p: 0, j: 0 }), cv = store.get('c4Vivo', { g: 0, p: 0, j: 0 }), sa = store.get('ajStats', { g: 0, p: 0, j: 0 }), sc = store.get('c4Stats', { g: 0, p: 0, j: 0 });
   // Los cuatro del día, en el orden en que se proponen.
   const DIA = [
-    { id: 'palabra', a: 'palabra', t: 'Revuelto', d: 'Ordena las letras · 5 palabras', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? `Listo en ${fmtT(pw.t)}${pw.p ? '' : ' sin pistas'}` : '' },
+    { id: 'palabra', a: 'palabra', t: 'Enredo', d: 'Desenreda 5 palabras con pista', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? `Listo en ${fmtT(pw.t)}${pw.p ? '' : ' sin pistas'}` : '' },
     { id: 'sudoku', a: 'sudoku', t: 'Sudoku', d: 'Nivel medio, sin afán', ok: !!(sd && sd.ok), k: '#9b7bff', k2: '#4b3bd6', hecho: sd && sd.ok ? `Resuelto en ${fmtT(sd.t)}` : sd ? 'Sigue donde ibas' : '' },
     { id: 'acueducto', a: 'acueducto', t: 'Acueducto', d: 'Lleva el agua a todas las casas', ok: !!(hAcu && hAcu.ok), k: '#2bb8ff', k2: '#1a5fd6', hecho: hAcu && hAcu.ok ? `Listo en ${fmtT(hAcu.t)}` : '' },
     { id: 'fruteria', a: 'fruteria', t: 'Frutería', d: 'Ordena las frutas por vaso', ok: !!(hFr && hFr.ok), k: '#ff5fa8', k2: '#ff7a2e', hecho: hFr && hFr.ok ? `Lista en ${fmtT(hFr.t)}` : '' }
   ];
   const ART = {
-    palabra: '<span class="jg-pl"><i class="a">Y</i><i>H</i><i class="v">O</i></span>',
+    palabra: '<span class="jg-pl"><i class="a">E</i><i>N</i><i class="v">R</i></span>',
     sudoku: '<span class="jg-sd">' + [5, '', 3, '', 7, '', 1, '', 9].map(x => `<i>${x}</i>`).join('') + '</span>',
     acueducto: '<span class="jg-em"><span>💧</span><span>🏠</span></span>',
     fruteria: '<span class="jg-em"><span>🍍</span><span>🍓</span><span>🥭</span></span>',
@@ -788,7 +828,7 @@ function pintarJuegos() {
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
     else if (a === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
     else if (a === 'sudokul') hojaJuego('Sudoku', 'sudoku', () => jSudokuMenu());
-    else if (a === 'palabra') hojaJuego(`Revuelto del día #${n}`, 'palabra', () => jPalabra(true));
+    else if (a === 'palabra') hojaJuego(`Enredo del día #${n}`, 'palabra', () => jPalabra(true));
     else if (a === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
     else if (a === 'acueductol') hojaJuego('Acueducto', 'acueducto', jAcueductoMenu);
     else if (a === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
@@ -1502,7 +1542,7 @@ function jC4(niv) {
 }
 
 /* =========================================================
-   REVUELTO DEL DÍA (v115): cinco palabras con las letras revueltas y una pista.
+   ENREDO DEL DÍA (v115, antes Revuelto; nombre y mesa nueva en v116): cinco palabras con las letras revueltas y una pista.
    Reemplaza a la Palabra (5 letras, 6 intentos), que costaba arrancar. Usa el mismo id ('palabra'),
    la misma semilla del día y las mismas claves (palHist, palProg) con v: 2, así no se pierde la racha.
    ========================================================= */
@@ -1547,6 +1587,26 @@ function rvPalabras(sem) {
   }
   return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
 }
+// Un color por pista: la mesa se tiñe según la categoría.
+const RV_TONOS = ['#ff8a3d', '#22c3e6', '#f5b700', '#d0884a', '#2bbf9f', '#35c759', '#d65cff', '#ff5a5f', '#6c7cff', '#3fbf6a', '#4aa8e8', '#ff6fa5', '#3d8bff', '#9b6bff', '#e8453c', '#f08c2e'];
+const RV_ICO = {
+  mez: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
+  pis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>',
+  bor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6"/></svg>',
+  rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>'
+};
+// La ficha vuela de la repisa a su casilla (se salta si la persona pidió menos movimiento).
+function rvVuelo(de, el, letra, listo) {
+  if (!de || !el || !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return listo();
+  const a = el.getBoundingClientRect(), v = document.createElement('span');
+  v.className = 'rv-vuela'; v.textContent = letra;
+  Object.assign(v.style, { left: de.left + 'px', top: de.top + 'px', width: de.width + 'px', height: de.height + 'px', borderRadius: getComputedStyle(el).borderRadius, fontSize: getComputedStyle(el).fontSize });
+  document.body.appendChild(v);
+  const dx = a.left - de.left, dy = a.top - de.top, k = a.width / de.width;
+  let an; try { an = v.animate([{ transform: 'translate(0,0) scale(1)' }, { transform: `translate(${dx / 2}px,${dy / 2 - 18}px) scale(${(1 + k) / 2 * 1.08}) rotate(-4deg)`, offset: .55 }, { transform: `translate(${dx}px,${dy}px) scale(${k})` }], { duration: 230, easing: 'cubic-bezier(.3,.7,.4,1)' }); } catch (e) { v.remove(); return listo(); }
+  let hecho = false; const fin = () => { if (hecho) return; hecho = true; v.remove(); listo(); };
+  an.onfinish = fin; setTimeout(fin, 400);
+}
 function jPalabra(diaria) {
   limpiar(); limpiar = () => {};
   const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 1;
@@ -1558,7 +1618,7 @@ function jPalabra(diaria) {
   else if (lg && op && op.reto && !lg.r && !hoyH) { lg.r = op.reto; lg.rv = op.rival; }
   if (lg) ligaFicha(lg);
   const rival = lg && lg.m === 'reto' && lg.rv;
-  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t && !diaria) t.textContent = rival ? `Reto de ${rival.apodo}` : 'Revuelto libre'; }
+  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t && !diaria) t.textContent = rival ? `Reto de ${rival.apodo}` : 'Enredo libre'; }
   // El reloj arranca con la primera letra (no mientras se lee cómo se juega) y se guarda al salir.
   let i = hoyH ? N : enProg ? prog.i : 0, pw = hoyH ? (hoyH.w || []).slice() : enProg ? prog.pw.slice() : [], base = enProg ? prog.t || 0 : 0, desde = 0, corre = false, fin = !!hoyH, tFin = hoyH ? hoyH.t : 0, espera = false;
   let fichas = [], puestas = [], fijas = new Set(), pistasPal = 0, tick = 0;
@@ -1576,23 +1636,28 @@ function jPalabra(diaria) {
   const nueva = hp => { const p = P[i]; fichas = p.rev.map(l => ({ l, u: false })); puestas = Array(p.l.length).fill(-1); fijas = new Set(); pistasPal = 0; for (let q = 0; q < (hp || 0); q++) fijar(); };
   const totalPistas = () => pw.reduce((a, b) => a + (b || 0), 0);
   const pintaHud = () => {
-    const d = J.querySelector('.rv-pts'); if (d) d.innerHTML = P.map((_, k) => `<i class="${k < i ? (pw[k] ? 'a' : 'v') : k === i && !fin ? 'act' : ''}"></i>`).join('');
-    const t = J.querySelector('.rv-t'); if (t) t.textContent = fmtT(Math.floor(reloj()));
+    const d = J.querySelector('.rv-prog'); if (d) d.innerHTML = P.map((q, k) => `<i style="flex:${q.l.length}" class="${k < i ? (pw[k] ? 'a' : 'v') : k === i && !fin ? 'act' : ''}"></i>`).join('');
+    const t = J.querySelector('.rv-t b'); if (t) t.textContent = fmtT(Math.floor(reloj()));
   };
   const pintaTab = anim => {
     const p = P[i], T = J.querySelector('.rv-tab'); if (!T || !p) return;
     const cur = puestas.indexOf(-1);
-    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${p.ic}</span><div><small>Palabra ${i + 1} de ${N} · ${p.l.length} letras</small><b>${p.pista}</b></div></div>
+    const ac = RV_TONOS[p.c % RV_TONOS.length]; T.style.setProperty('--ac', ac); J.querySelector('.rv').style.setProperty('--ac', ac);
+    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${p.ic}</span><div><small>Palabra ${i + 1} de ${N}</small><b>${p.pista}</b></div><span class="rv-lt">${p.l.length}<small>letras</small></span></div>
       <div class="rv-sl" style="--n:${p.l.length}">${puestas.map((k, j) => `<button class="rv-c${k >= 0 ? ' llena' : ''}${fijas.has(j) ? ' fija' : ''}${j === cur ? ' cur' : ''}" data-s="${j}" aria-label="${k >= 0 ? 'Quitar la ' + fichas[k].l : 'Casilla ' + (j + 1)}">${k >= 0 ? fichas[k].l : ''}</button>`).join('')}</div>
-      <div class="rv-fi" style="--n:${p.l.length}">${fichas.map((x, k) => `<button class="rv-f${x.u ? ' usada' : ''}" data-f="${k}"${x.u ? ' disabled aria-hidden="true"' : ''}>${x.u ? '' : x.l}</button>`).join('')}</div>
-      <div class="rv-acc"><button class="btn" data-x="mez">🔀 Revolver</button><button class="btn" data-x="pis">💡 Pista${pistasPal ? ` <small>${pistasPal}</small>` : ''}</button><button class="btn" data-x="bor"${libresJ() ? '' : ' disabled'}>⌫ Borrar</button></div>
+      <div class="rv-fi" style="--n:${p.l.length}">${fichas.map((x, k) => `<button class="rv-f${x.u ? ' usada' : ''}" data-f="${k}" style="--r:${(k * 37 + i * 11) % 7 - 3}deg"${x.u ? ' disabled aria-hidden="true"' : ''}>${x.u ? '' : x.l}</button>`).join('')}</div>
+      <div class="rv-acc"><button class="rv-b" data-x="mez"><span>${RV_ICO.mez}</span>Revolver</button><button class="rv-b pis" data-x="pis"><span>${RV_ICO.pis}${pistasPal ? `<em>${pistasPal}</em>` : ''}</span>Pista</button><button class="rv-b" data-x="bor"${libresJ() ? '' : ' disabled'}><span>${RV_ICO.bor}</span>Borrar</button></div>
       ${i ? `<div class="rv-hechas">${P.slice(0, i).map((q, k) => `<span class="${pw[k] ? 'a' : ''}">${q.ic} ${rvBonita(q.w)}</span>`).join('')}</div>` : ''}`;
     if (anim) { entrada(T.querySelector('.rv-pista')); cascada([...T.querySelectorAll('.rv-f')], 9, 35); }
   };
   const casilla = j => J.querySelectorAll('.rv-c')[j];
   const poner = k => {
     if (fin || espera || !fichas[k] || fichas[k].u) return; const j = puestas.indexOf(-1); if (j < 0) return;
-    arrancar(); fichas[k].u = true; puestas[j] = k; sonar('tic'); pintaTab(); brinco(casilla(j), 1.2, 220); revisar();
+    const ori = J.querySelector(`[data-f="${k}"]`), de = ori && ori.getBoundingClientRect();
+    arrancar(); fichas[k].u = true; puestas[j] = k; sonar('tic'); pintaTab();
+    const c = casilla(j); if (c) c.classList.add('llega');
+    rvVuelo(de, c, fichas[k].l, () => { if (c && c.isConnected) { c.classList.remove('llega'); brinco(c, 1.15, 200); } });
+    revisar();
   };
   const quitar = j => { if (fin || espera || fijas.has(j) || !(puestas[j] >= 0)) return; fichas[puestas[j]].u = false; puestas[j] = -1; sonar('borra'); pintaTab(); };
   const mezclar = () => {
@@ -1614,7 +1679,8 @@ function jPalabra(diaria) {
   };
   const resuelta = () => {
     espera = true; pw[i] = pistasPal; ligaMarca(lg, i + 1); const usadas = pistasPal, w = P[i].w;
-    const C = [...J.querySelectorAll('.rv-c')], sl = J.querySelector('.rv-sl'), dur = C.length * 90;
+    const C = [...J.querySelectorAll('.rv-c')], sl = J.querySelector('.rv-sl'), dur = C.length * 90, T = J.querySelector('.rv-tab');
+    if (T) T.classList.add('gana');
     C.forEach((el, j) => setTimeout(() => { el.classList.add('ok'); sonar('voltea', j % 5, 'v'); }, j * 90));
     setTimeout(() => { if (sl && sl.isConnected) { flotarEn(sl, usadas ? `¡${rvBonita(w)}!` : elogio(), 'grande'); const [x, y] = centro(sl); confeti(J, 30, x, y); } sonar('combo', i); }, dur + 120);
     i++; pistasPal = 0; pintaHud();
@@ -1626,14 +1692,15 @@ function jPalabra(diaria) {
     return `<div class="pl-st rv-st"><div class="pl-st-n"><div><b>${v.length}</b><small>jugados</small></div><div><b>${rachaDe('palHist')}</b><small>racha</small></div><div><b>${mj ? fmtT(mj) : '–'}</b><small>mejor tiempo</small></div><div><b>${v.filter(h => !h.p).length}</b><small>sin pistas</small></div></div></div>`; };
   const pintaFin = () => {
     const pistas = totalPistas(), t = tFin;
-    J.innerHTML = `<div class="pl rv">${cabecera('palabra')}<div class="pl-fin rv-fin"><b>¡Listo!</b><span>${N} palabras en <b>${fmtT(t)}</b> · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
+    J.innerHTML = `<div class="pl rv">${cabecera('palabra')}<div class="pl-fin rv-fin"><div class="rv-res"><small>${diaria ? `Enredo del día #${n}` : 'Enredo libre'}</small><b>${fmtT(t)}</b><span>${N} palabras · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
+      <div class="rv-cuad">${P.map((_, k) => `<i class="${pw[k] ? 'a' : ''}"></i>`).join('')}</div></div>
       <div class="rv-hechas fin">${P.map((q, k) => `<span class="${pw[k] ? 'a' : ''}">${q.ic} ${rvBonita(q.w)}</span>`).join('')}</div>
-      ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otro' : 'Otro revuelto'}</button></div></div></div>`;
+      ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otro' : 'Otro enredo'}</button></div></div></div>`;
     conectarCabecera('palabra');
     if (lg && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
-    if ($('#plComp')) $('#plComp').onclick = () => compartir(`🔀 Revuelto del día #${n} en Hoy.\n⏱ ${fmtT(t)} · ${pistas ? `💡 ${plural(pistas, 'pista')}` : 'sin pistas'}\n${P.map((_, k) => pw[k] ? '🟨' : '🟩').join('')}\n${location.origin}/#juegos`);
+    if ($('#plComp')) $('#plComp').onclick = () => compartir(`🧶 Enredo del día #${n} en Hoy.\n⏱ ${fmtT(t)} · ${pistas ? `💡 ${plural(pistas, 'pista')}` : 'sin pistas'}\n${P.map((_, k) => pw[k] ? '🟨' : '🟩').join('')}\n${location.origin}/#juegos`);
     $('#plOtra').onclick = () => jPalabra(false);
-    entrada(J.querySelector('.rv-fin'));
+    entrada(J.querySelector('.rv-res')); cascada([...J.querySelectorAll('.rv-cuad i')], 9, 70);
   };
   const terminar = () => {
     if (fin) return;
@@ -1644,7 +1711,7 @@ function jPalabra(diaria) {
     if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: true, p: pistas }); if (!antes || t < antes) store.set('rvMejor', t); }
     pintaFin();
     const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4), rp = diaria ? rachaDe('palHist') : 0;
-    finJuego({ id: 'palabra', titulo: diaria ? `Revuelto del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Revuelto libre', valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
+    finJuego({ id: 'palabra', titulo: diaria ? `Enredo del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Enredo libre', valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
       record: diaria && antes > 0 && t < antes, vsRec: diaria ? { actual: t, antes, menor: true, fmt: fmtT } : undefined, online: lg && { lg, info: lg.ti },
       stats: [['💡', pistas, pistas === 1 ? 'pista' : 'pistas'], diaria ? ['🔥', rp, rp === 1 ? 'día seguido' : 'días seguidos'] : ['🔤', N, 'palabras'], ['🟩', pw.filter(x => !x).length, 'sin ayuda']],
       escalera: [['bronce', 'termínalo'], ['plata', 'con 2 pistas o menos'], ['oro', 'sin pistas']],
@@ -1652,7 +1719,7 @@ function jPalabra(diaria) {
       acciones: [['Ver resultado', ov => ov.remove()]] });
   };
   if (fin) { pintaFin(); return; }
-  J.innerHTML = `<div class="pl rv">${cabecera('palabra', `<span class="rv-hud"><span class="rv-pts"></span><b class="rv-t">0:00</b></span>`)}<div class="rv-tab"></div></div>`;
+  J.innerHTML = `<div class="pl rv">${cabecera('palabra', `<span class="rv-hud"><span class="rv-prog"></span><span class="rv-t">${RV_ICO.rel}<b>0:00</b></span></span>`)}<div class="rv-tab"></div></div>`;
   conectarCabecera('palabra'); nueva(enProg ? prog.hp : 0); pintaHud(); pintaTab(true);
   if (lg) ligaRival(lg, J.querySelector('.rv'), N);
   J.onclick = e => {
@@ -1672,6 +1739,6 @@ function jPalabra(diaria) {
     else if (/^[A-ZÑ]$/.test(k)) { const q = fichas.findIndex(x => !x.u && x.l === k); if (q >= 0) poner(q); else { sonar('mal'); sacudir(J.querySelector('.rv-fi'), 5); } }
   };
   document.addEventListener('keydown', fisica);
-  const iv = setInterval(() => { if (!J || !J.querySelector('.rv-t')) return; pintaHud(); if (corre && ++tick % 5 === 0) guardar(); }, 1000);
+  const iv = setInterval(() => { if (!J || !J.querySelector('.rv-t b')) return; pintaHud(); if (corre && ++tick % 5 === 0) guardar(); }, 1000);
   limpiar = () => { document.removeEventListener('keydown', fisica); clearInterval(iv); guardar(); };
 }

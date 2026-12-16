@@ -150,7 +150,7 @@ function valorDe(string $juego, array $i, int $trans): int {
         case 'fruteria':
             $tiempo(5); return $t + 8 * int_($i['desh'] ?? 0, 0, 999) + (empty($i['can']) ? 0 : 30);
         case 'palabra':
-            // Revuelto (v110): cinco palabras; gana el menor tiempo y cada pista suma 10 s.
+            // Enredo, antes Revuelto (v110): cinco palabras; gana el menor tiempo y cada pista suma 10 s.
             if (isset($i['pal'])) { if (int_($i['pal'], 0, 9) !== 5) falla('La partida no está completa.', 422); $tiempo(8); return $t + 10 * int_($i['pistas'] ?? 0, 0, 40); }
             $n = int_($i['intentos'] ?? 0, 1, 6); $tiempo(2 * $n);   // la Palabra vieja (versiones guardadas en el teléfono)
             return (!empty($i['ok']) ? $n * 1000 : 7000) + min($t, 999);
