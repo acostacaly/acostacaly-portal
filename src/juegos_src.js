@@ -469,7 +469,7 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
   background-image:radial-gradient(color-mix(in srgb,var(--text) 14%,transparent) 1px,transparent 1.3px);background-size:16px 16px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 70%);mask-image:linear-gradient(180deg,#000,transparent 70%)}
 .rv-tab.gana{border-color:color-mix(in srgb,#2ec27e 60%,var(--line));box-shadow:0 0 0 4px color-mix(in srgb,#2ec27e 18%,transparent),0 24px 50px -24px #2ec27e}
 .rv-pista{display:flex;align-items:center;gap:14px;width:100%;text-align:left}
-.rv-ic{flex:none;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;font-size:31px;line-height:1;position:relative;
+.rv-ic{flex:none;width:58px;height:58px;border-radius:18px;display:grid;place-items:center;color:#fff;line-height:1;position:relative;
   background:linear-gradient(145deg,color-mix(in srgb,var(--ac) 38%,var(--card)),color-mix(in srgb,var(--ac) 12%,var(--card)));box-shadow:0 0 0 1px color-mix(in srgb,var(--ac) 45%,transparent) inset,0 10px 24px -10px var(--ac)}
 .rv-pista>div{flex:1;min-width:0}
 .rv-pista small{display:block;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ac) 70%,var(--text))}
@@ -508,22 +508,76 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
 .rv-b:disabled{opacity:.35;cursor:default}
 .rv-hechas{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
 .rv-hechas span{display:inline-flex;align-items:center;gap:5px;padding:5px 11px 5px 8px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,#2ec27e 14%,var(--card));border:1px solid color-mix(in srgb,#2ec27e 35%,var(--line))}
+.rv-ic svg{width:30px;height:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.rv-hechas span svg{width:15px;height:15px;color:var(--ac)}
 .rv-hechas span.a{background:color-mix(in srgb,#ffb020 14%,var(--card));border-color:color-mix(in srgb,#ffb020 35%,var(--line))}
-.rv-fin{gap:14px;width:100%;align-items:center}
-.rv-res{position:relative;width:100%;padding:22px 18px 20px;border-radius:28px;text-align:center;overflow:hidden;isolation:isolate;
-  background:radial-gradient(90% 80% at 50% 0%,rgba(255,138,61,.35),transparent 65%),linear-gradient(180deg,color-mix(in srgb,var(--card) 95%,transparent),color-mix(in srgb,var(--card) 75%,transparent));border:1px solid color-mix(in srgb,#ff8a3d 30%,var(--line));box-shadow:0 24px 50px -28px #ff8a3d}
-.rv-res small{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#ff9d57}
-.rv-res>b{display:block;margin:6px 0 2px;font-family:var(--mono);font-size:52px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.rv-c.fija.dada{color:#2b1d0e;background:linear-gradient(180deg,#e9f9ef,#c9efd8);box-shadow:0 1px 0 #fff inset,0 3px 0 #8fcfa9,0 8px 14px -8px rgba(0,0,0,.5)}
+.rv-c.fija.dada::before{display:none}
+/* Nivel (v117): Fácil, Medio y Difícil, cada uno con su color */
+.rv-niv{display:flex;gap:4px;width:100%;padding:4px;border-radius:16px;background:color-mix(in srgb,var(--text) 6%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.15)}
+.rv-niv button{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 6px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:13.5px;font-weight:750;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s}
+.rv-niv button i{display:none;width:15px;height:15px;color:var(--k)}.rv-niv button.hecho i{display:block}.rv-niv button i svg{width:100%;height:100%}
+.rv-niv button.on{color:var(--text);background:var(--card);box-shadow:0 1px 0 color-mix(in srgb,var(--text) 8%,transparent) inset,0 6px 14px -8px rgba(0,0,0,.6),inset 0 -2px 0 var(--k)}
+@media (hover:hover){.rv-niv button:not(.on):hover{color:var(--text)}}
+/* Pantalla final (v117): resultado, siguiente nivel a un toque, acciones, liga, niveles y palabras */
+.rv-fin{gap:12px;width:100%;align-items:stretch;max-width:480px;margin:0 auto}
+.rv-res{--k:#ffb020;position:relative;width:100%;padding:18px 18px 20px;border-radius:28px;text-align:center;overflow:hidden;isolation:isolate;
+  background:radial-gradient(90% 80% at 50% 0%,color-mix(in srgb,var(--k) 32%,transparent),transparent 65%),linear-gradient(180deg,color-mix(in srgb,var(--card) 95%,transparent),color-mix(in srgb,var(--card) 75%,transparent));border:1px solid color-mix(in srgb,var(--k) 32%,var(--line));box-shadow:0 24px 50px -30px var(--k)}
+.rv-res-top{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.rv-res-top small{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rv-nv{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:850;letter-spacing:.04em;text-transform:uppercase;color:var(--k);background:color-mix(in srgb,var(--k) 16%,transparent);border:1px solid color-mix(in srgb,var(--k) 40%,transparent)}
+.rv-res>b{display:block;margin:8px 0 2px;font-family:var(--mono);font-size:54px;font-weight:700;letter-spacing:-.03em;line-height:1}
 .rv-res>span{display:block;font-size:14px;color:var(--muted)}
 .rv-cuad{display:flex;justify-content:center;gap:6px;margin-top:14px}
-.rv-cuad i{width:30px;height:30px;border-radius:9px;background:linear-gradient(180deg,#43d98e,#21b26a);box-shadow:0 3px 0 #168a50}
+.rv-cuad i{width:28px;height:28px;border-radius:8px;background:linear-gradient(180deg,#43d98e,#21b26a);box-shadow:0 3px 0 #168a50}
 .rv-cuad i.a{background:linear-gradient(180deg,#ffd76a,#ffb020);box-shadow:0 3px 0 #c98200}
-.rv-fin .rv-hechas{margin:0}
-.rv-st{max-width:440px;width:100%}.rv-st .pl-st-n div{flex:1}.rv-st .pl-st-n b{font-size:21px}
+.rv-sig{--k:#ff5a5f;display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:22px;text-align:left;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--k) 30%,var(--card)),color-mix(in srgb,var(--k) 10%,var(--card)));border:1px solid color-mix(in srgb,var(--k) 55%,transparent);box-shadow:0 16px 34px -20px var(--k);transition:transform .15s}
+.rv-sig:active{transform:scale(.98)}
+@media (hover:hover){.rv-sig:not(.listo):hover{transform:translateY(-2px)}}
+.rv-sig-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;background:var(--k);box-shadow:0 8px 16px -8px var(--k)}
+.rv-sig-ic svg{width:24px;height:24px}
+.rv-sig-tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.rv-sig-tx small{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--k) 75%,var(--text))}
+.rv-sig-tx b{font-size:19px;font-weight:850;line-height:1.2}
+.rv-sig-tx em{font-style:normal;font-size:13px;color:var(--muted);line-height:1.3}
+.rv-sig>i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--text) 10%,transparent)}
+.rv-sig>i svg{width:18px;height:18px}
+.rv-sig.listo{--k:#2ec27e;cursor:default}
+.rv-acc2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.rv-acc2 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;min-height:48px}
+.rv-acc2 .btn svg{width:18px;height:18px;flex:none}
+.rv-fin .lg-fin{margin:0}
+.rv-h{margin:6px 2px -4px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rv-nvs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rv-nvs button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:10px 12px;border-radius:16px;text-align:left;color:var(--text);cursor:pointer;background:color-mix(in srgb,var(--text) 5%,transparent);border:1px solid var(--line);border-top:3px solid var(--k);-webkit-tap-highlight-color:transparent}
+.rv-nvs button small{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--k)}
+.rv-nvs button b{font-family:var(--mono);font-size:18px;font-weight:700}
+.rv-nvs button em{font-style:normal;font-size:11.5px;color:var(--muted)}
+.rv-nvs button:not(.hecho):not(.es) b{font-family:var(--sans);font-size:16px;font-weight:850}
+.rv-nvs button.es{cursor:default;background:color-mix(in srgb,var(--k) 12%,transparent);border-color:color-mix(in srgb,var(--k) 40%,transparent);border-top-color:var(--k)}
+.rv-lista{display:flex;flex-direction:column;border-radius:20px;overflow:hidden;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 80%,transparent)}
+.rv-pal{display:flex;align-items:center;gap:12px;padding:10px 14px}
+.rv-pal+.rv-pal{border-top:1px solid var(--line)}
+.rv-pal>span{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,transparent)}
+.rv-pal>span svg{width:21px;height:21px}
+.rv-pal>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.rv-pal b{font-size:16px;font-weight:800}
+.rv-pal small{font-size:12.5px;color:var(--muted)}
+.rv-pal em{flex:none;font-style:normal;font-size:12px;font-weight:750;padding:4px 9px;border-radius:99px;color:#21b26a;background:color-mix(in srgb,#2ec27e 14%,transparent)}
+.rv-pal em.a{color:#c98200;background:color-mix(in srgb,#ffb020 16%,transparent)}
+.rv-st{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 6px;border-radius:20px;background:color-mix(in srgb,var(--text) 4%,transparent);text-align:center}
+.rv-st b{display:block;font-family:var(--mono);font-size:19px;font-weight:700}
+.rv-st small{display:block;font-size:11px;color:var(--muted);line-height:1.25}
+.jf-st span svg{width:20px;height:20px;vertical-align:middle;color:var(--t,currentColor)}
+.lg-pos>span svg,.lg-fa svg{width:24px;height:24px;color:#ffb020}
+.lg-fa svg{width:16px;height:16px;vertical-align:-3px;color:var(--muted)}
+.lg-retar svg,.lg-verrk svg{width:17px;height:17px;vertical-align:-3px;margin-right:2px}
+@media (max-width:380px){.rv-res>b{font-size:46px}.rv-nvs button{padding:9px 9px}.rv-sig{padding:12px 13px;gap:11px}.rv-sig-tx b{font-size:17px}}
 [data-theme=light] .rv-c{box-shadow:inset 0 2px 6px rgba(0,0,0,.08)}
 [data-theme=light] .rv-tab{box-shadow:0 20px 40px -26px color-mix(in srgb,var(--ac) 70%,#000)}
 @media (min-width:700px){.rv-c,.rv-f{--s:min(calc((470px - (var(--n) - 1) * 7px) / var(--n)),62px,7.4dvh)}}
-@media (prefers-reduced-motion:reduce){.rv-prog i.act::after,.rv-c.cur::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.rv-prog i.act::after,.rv-c.cur::after,.lg-gira{animation:none}}
 [data-theme=light] .bq-tab,[data-theme=light] .ac-t{box-shadow:inset 0 2px 8px rgba(15,23,42,.08)}`; document.head.appendChild(st); })();
 
 /* ---------- Capa de diversión: movimiento, chispas, textos que saltan (v28) ----------
@@ -641,7 +695,7 @@ const AYUDA = {
     ['Jugadas especiales', 'Enroque: arrastra el rey dos casillas hacia una torre y la torre salta a su lado. Coronación: el peón que llega al otro extremo se vuelve dama (u otra pieza). Al paso: si un peón rival avanza dos y queda junto al tuyo, puedes capturarlo en la siguiente jugada.'],
     ['Tablas y reloj', 'Es empate si el que mueve no tiene jugadas y no está en jaque (ahogado), si no quedan piezas para dar mate, si la posición se repite 3 veces o por acuerdo. En vivo cada uno tiene su reloj: si se te acaba, pierdes.']],
     'Medallas: ganarle a la máquina en Fácil bronce · Medio plata · Difícil oro. El botón 💡 activa o quita las explicaciones.'],
-  palabra: ['Enredo', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Cinco palabras', 'Van de 4 a 7 letras. Si te trabas, toca Revolver para cambiar el orden o pide una 💡 pista: te pone la siguiente letra.'], ['Todos igual', 'El Enredo del día es el mismo para todos. Gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
+  palabra: ['Enredo', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Elige tu nivel', 'Fácil trae palabras cortas y la primera letra puesta. Medio va de 4 a 7 letras. Difícil, de 7 y 8. Si te trabas, toca Revolver o pide una pista: te pone la siguiente letra.'], ['Todos igual', 'Cada nivel del día es el mismo para todos. El Medio cuenta para el ranking: gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
 };
 function ayuda(id, alCerrar) {
   const [t, pasos, med] = AYUDA[id]; const ov = document.createElement('div'); ov.className = 'j-ayuda';
@@ -757,7 +811,7 @@ function filtrarJuegos(el, b) {
 function irAVivo() { setTimeout(() => { const b = J && J.querySelector('.lg-c4m'); if (!b) return; b.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'center' }); anima(b, [{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 0 3px var(--a1)', offset: .4 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1100, easing: 'ease-out' }); }, 420); }
 function pintarJuegos() {
   const el = $('#jx'); if (!el) return;
-  const f = ymd(hoy0()), n = nJuego(), sd = store.get('sudHist', {})[f], pw = (h => h && h.v === 2 ? h : null)(store.get('palHist', {})[f]);
+  const f = ymd(hoy0()), n = nJuego(), sd = store.get('sudHist', {})[f], pw = rvHoyAlguno();
   const rec = k => store.get('rec:' + k, 0), bq = store.get('bqJuego', null), R = retosHoy(), lv = nivelDe(store.get('jXP', 0)), rr = store.get('retosRacha', { u: '', n: 0 });
   const rachaVig = rr.u === f || rr.u === ymd(addD(hoy0(), -1)) ? rr.n : 0;
   const med = id => { const m = store.get('mejorMedalla:' + id, ''); return m ? `<span class="mini-med" style="--m:${MEDALLA[m][1]}" title="Mejor medalla: ${MEDALLA[m][0]}">★</span>` : ''; };
@@ -766,7 +820,7 @@ function pintarJuegos() {
   const sv = store.get('ajVivo', { g: 0, p: 0, j: 0 }), cv = store.get('c4Vivo', { g: 0, p: 0, j: 0 }), sa = store.get('ajStats', { g: 0, p: 0, j: 0 }), sc = store.get('c4Stats', { g: 0, p: 0, j: 0 });
   // Los cuatro del día, en el orden en que se proponen.
   const DIA = [
-    { id: 'palabra', a: 'palabra', t: 'Enredo', d: 'Desenreda 5 palabras con pista', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? `Listo en ${fmtT(pw.t)}${pw.p ? '' : ' sin pistas'}` : '' },
+    { id: 'palabra', a: 'palabra', t: 'Enredo', d: 'Desenreda 5 palabras · 3 niveles', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? `Listo en ${fmtT(pw.t)}${pw.p ? '' : ' sin pistas'}` : '' },
     { id: 'sudoku', a: 'sudoku', t: 'Sudoku', d: 'Nivel medio, sin afán', ok: !!(sd && sd.ok), k: '#9b7bff', k2: '#4b3bd6', hecho: sd && sd.ok ? `Resuelto en ${fmtT(sd.t)}` : sd ? 'Sigue donde ibas' : '' },
     { id: 'acueducto', a: 'acueducto', t: 'Acueducto', d: 'Lleva el agua a todas las casas', ok: !!(hAcu && hAcu.ok), k: '#2bb8ff', k2: '#1a5fd6', hecho: hAcu && hAcu.ok ? `Listo en ${fmtT(hAcu.t)}` : '' },
     { id: 'fruteria', a: 'fruteria', t: 'Frutería', d: 'Ordena las frutas por vaso', ok: !!(hFr && hFr.ok), k: '#ff5fa8', k2: '#ff7a2e', hecho: hFr && hFr.ok ? `Lista en ${fmtT(hFr.t)}` : '' }
@@ -1547,6 +1601,24 @@ function jC4(niv) {
    la misma semilla del día y las mismas claves (palHist, palProg) con v: 2, así no se pierde la racha.
    ========================================================= */
 const RV_LARGOS = [4, 5, 5, 6, 7];
+// Tres niveles del día (v117). El Medio es el de siempre: misma semilla, mismas claves y el único que cuenta para el ranking.
+// Fácil y Difícil son también iguales para todos, con su propio historial; se pueden retar por enlace.
+const RV_NIV = {
+  facil: { n: 'Fácil', d: 'Palabras cortas y la primera letra ya puesta', largos: [4, 4, 5, 5, 5], h: 'palHist_f', p: 'palProg_f', m: 'rvMejor_f', ini: 1, o: 1, k: '#2ec27e' },
+  medio: { n: 'Medio', d: 'De 4 a 7 letras. Cuenta para el ranking', largos: RV_LARGOS, h: 'palHist', p: 'palProg', m: 'rvMejor', ini: 0, o: 0, k: '#ffb020' },
+  dificil: { n: 'Difícil', d: 'Cinco palabras largas, de 7 y 8 letras', largos: [7, 7, 7, 8, 8], h: 'palHist_d', p: 'palProg_d', m: 'rvMejor_d', ini: 0, o: 2, k: '#ff5a5f' }
+};
+const RV_NIVS = ['facil', 'medio', 'dificil'];
+const rvNivel = () => { const k = store.get('rvNivel', 'medio'); return RV_NIV[k] ? k : 'medio'; };
+const rvHoyDe = (nv, f) => (h => h && h.v === 2 ? h : null)(store.get(RV_NIV[nv].h, {})[f || ymd(hoy0())]);
+const rvHoyAlguno = () => rvHoyDe('medio') || rvHoyDe('dificil') || rvHoyDe('facil');
+// La racha cuenta cualquier nivel jugado ese día (y las partidas de la Palabra vieja).
+function rvRacha() {
+  const H = RV_NIVS.map(k => store.get(RV_NIV[k].h, {})), ok = d => H.some(h => h[d] && h[d].ok);
+  let d = hoy0(), c = 0; if (!ok(ymd(d))) d = addD(d, -1);
+  while (ok(ymd(d))) { c++; d = addD(d, -1); }
+  return c;
+}
 const rvNorm = s => s.toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'ñ').toUpperCase();
 const rvBonita = w => w.charAt(0).toUpperCase() + w.slice(1);
 const RV_PAL = (() => { const o = []; Object.entries(RV_BANCO).forEach(([k, txt], c) => { const [ic, pista] = k.split('|'); txt.split(' ').forEach(w => o.push({ w, l: rvNorm(w), c, ic, pista })); }); return o; })();
@@ -1562,39 +1634,76 @@ function rvRevolver(l, r) {
   return mejor ? mejor.a : [...l].reverse();
 }
 // Una palabra por largo, cada una de una pista distinta.
-function rvElegir(sem) {
+function rvElegir(sem, largos = RV_LARGOS) {
   const r = mulberry32(sem), usadas = new Set(), out = [];
-  for (const n of RV_LARGOS) {
-    let ops = RV_PAL.filter(p => p.l.length === n && !usadas.has(p.c));
+  for (const n of largos) {
+    let ops = RV_PAL.filter(p => p.l.length === n && !usadas.has(p.c)); if (!ops.length) ops = RV_PAL.filter(p => p.l.length === n);
     const p = ops[Math.floor(r() * ops.length)]; usadas.add(p.c); out.push(p);
   }
   return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
 }
 // Las del día recorren cada lista en un orden fijo, de 3 en 3: una palabra no vuelve en semanas.
-// Depende solo de la semilla: un reto del día, abierto otro día, sale igual.
+// Depende solo de la semilla (y del nivel): un reto del día, abierto otro día, sale igual.
 const RV_ORDEN = {};
-function rvPalabras(sem) {
+function rvPalabras(sem, nv = 'medio') {
+  const NV = RV_NIV[nv] || RV_NIV.medio, L0 = NV.largos;
   const b = (sem - 1) / 13, s = String(b);
-  if (!Number.isInteger(b) || !/^20\d{6}$/.test(s)) return rvElegir(sem);
+  if (!Number.isInteger(b) || !/^20\d{6}$/.test(s)) return rvElegir(sem, L0);
   const dia = Math.round((new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) - new Date(2026, 0, 1)) / 864e5);
-  const usadas = new Set(), out = [], r = mulberry32(sem), vez = {};
-  for (const n of RV_LARGOS) {
-    const L = RV_ORDEN[n] || (RV_ORDEN[n] = shuffle(RV_PAL.filter(p => p.l.length === n), mulberry32(7919 + n)));
-    const k = vez[n] = (vez[n] || 0) + 1, paso = RV_LARGOS.filter(x => x === n).length * 3;
+  // Fácil y Difícil no repiten ninguna palabra del Medio de ese mismo día.
+  const evita = NV.o ? new Set(rvPalabras(sem, 'medio').map(p => p.l)) : new Set();
+  const usadas = new Set(), out = [], r = mulberry32(sem + NV.o * 977), vez = {};
+  for (const n of L0) {
+    const clave = NV.o + ':' + n;
+    const L = RV_ORDEN[clave] || (RV_ORDEN[clave] = shuffle(RV_PAL.filter(p => p.l.length === n), mulberry32(7919 + n + 1000 * NV.o)));
+    const k = vez[n] = (vez[n] || 0) + 1, paso = L0.filter(x => x === n).length * 3;
     let q = ((dia * paso + (k - 1) * 3) % L.length + L.length) % L.length, p = L[q];
-    for (let t = 0; t < L.length && usadas.has(p.c); t++) p = L[q = (q + 1) % L.length];
+    for (let t = 0; t < L.length && (usadas.has(p.c) || evita.has(p.l)); t++) p = L[q = (q + 1) % L.length];
     usadas.add(p.c); out.push(p);
   }
   return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
 }
 // Un color por pista: la mesa se tiñe según la categoría.
 const RV_TONOS = ['#ff8a3d', '#22c3e6', '#f5b700', '#d0884a', '#2bbf9f', '#35c759', '#d65cff', '#ff5a5f', '#6c7cff', '#3fbf6a', '#4aa8e8', '#ff6fa5', '#3d8bff', '#9b6bff', '#e8453c', '#f08c2e'];
+const rvSvg = (d, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+// Un ícono dibujado por pista (v117), en el mismo orden de RV_BANCO. Reemplazan a los emojis.
+const RV_CAT_ICO = [
+  '<path d="M3 12h18a9 8 0 0 1-18 0z"/><path d="M9 21h6"/><path d="M8.5 8c-.8-1 .8-2 0-3.2M12 8c-.8-1 .8-2 0-3.2M15.5 8c-.8-1 .8-2 0-3.2"/>',
+  '<path d="M5.5 8h13l-1.6 12.2a2 2 0 0 1-2 1.8H9.1a2 2 0 0 1-2-1.8z"/><path d="M12 8l1.8-6H17"/><path d="M6.4 13h11.2"/>',
+  '<path d="M12 8.2C9.6 6.6 4.5 6.6 4.5 12.4c0 4.6 3.1 8.6 5.6 8.6 1 0 1.3-.5 1.9-.5s.9.5 1.9.5c2.5 0 5.6-4 5.6-8.6 0-5.8-5.1-5.8-7.5-4.2z"/><path d="M12 8.2c0-2.2.8-4 2.6-5.2"/><path d="M11.6 6.4C10.2 4.4 8 4 6.8 4.6c.6 1.8 2.8 2.8 4.8 1.8z"/>',
+  '<path d="M12 12.5c-3 0-5.5 3.2-5.5 5.4 0 1.6 1.4 2.6 3 2.2 1-.3 1.6-.6 2.5-.6s1.5.3 2.5.6c1.6.4 3-.6 3-2.2 0-2.2-2.5-5.4-5.5-5.4z"/><circle cx="5.2" cy="10.2" r="1.8"/><circle cx="9.3" cy="5.8" r="1.9"/><circle cx="14.7" cy="5.8" r="1.9"/><circle cx="18.8" cy="10.2" r="1.8"/>',
+  '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.6V20h13V9.6"/><path d="M10 20v-5.5h4V20"/>',
+  '<circle cx="12" cy="12" r="9"/><path d="m12 7.5 3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/><path d="M12 7.5V3.2M15.6 10.1l4.1-1.4M14.2 14.3l2.6 3.6M9.8 14.3l-2.6 3.6M8.4 10.1 4.3 8.7"/>',
+  '<path d="M9 18V5.5l11-2.3v12.6"/><path d="M9 9.6l11-2.3"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="15.8" r="3"/>',
+  '<path d="M12 21.5s-7-6.1-7-11.6a7 7 0 0 1 14 0c0 5.5-7 11.6-7 11.6z"/><circle cx="12" cy="9.8" r="2.6"/>',
+  '<path d="M8.5 3.5 3 6.3l1.9 4.6 2.8-1.1V20.5h8.6V9.8l2.8 1.1L21 6.3l-5.5-2.8c-.5 1.6-1.8 2.6-3.5 2.6s-3-1-3.5-2.6z"/>',
+  '<path d="M2.5 20 9 9.5l3.6 5.6 2.6-3.6L21.5 20z"/><circle cx="17" cy="5.8" r="2.4"/>',
+  '<rect x="3" y="7" width="18" height="13.5" rx="2.2"/><path d="M8.8 7V5.2A2.2 2.2 0 0 1 11 3h2a2.2 2.2 0 0 1 2.2 2.2V7"/><path d="M3 12.8h18M10.5 12.8v1.6h3v-1.6"/>',
+  '<circle cx="12" cy="4.6" r="2.4"/><path d="M5.5 9h13M12 9v5.5M12 14.5 8.5 21M12 14.5l3.5 6.5"/>',
+  '<path d="M3.5 11.2 20.5 3.5l-7.7 17-2-7.3z"/>',
+  '<path d="M2.5 5h6a3.5 3.5 0 0 1 3.5 3.5V20a2.8 2.8 0 0 0-2.8-2.8H2.5z"/><path d="M21.5 5h-6A3.5 3.5 0 0 0 12 8.5V20a2.8 2.8 0 0 1 2.8-2.8h6.7z"/>',
+  '<path d="M10 3.5 11.6 8a3 3 0 0 0 1.9 1.9L18 11.5l-4.5 1.6a3 3 0 0 0-1.9 1.9L10 19.5 8.4 15a3 3 0 0 0-1.9-1.9L2 11.5l4.5-1.6A3 3 0 0 0 8.4 8z"/><path d="M18.5 2.5v4M16.5 4.5h4M19 16.5v3.5M17.2 18.2h3.6"/>',
+  '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>'
+];
+const rvCat = p => rvSvg(RV_CAT_ICO[p.c] || RV_CAT_ICO[0], 2);
 const RV_ICO = {
   mez: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
   pis: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>',
   bor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 5H9l-7 7 7 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6"/></svg>',
-  rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>'
+  rel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg>',
+  sube: rvSvg('<path d="M4 20h4v-6h4v-6h4V4h4"/><path d="M4 12l6-6M10 6H6M10 6v4"/>', 2.2),
+  sig: rvSvg('<path d="M5 12h14M13 6l6 6-6 6"/>', 2.4),
+  comp: rvSvg('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>', 2.2),
+  otra: rvSvg('<path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/>', 2.2),
+  ok: rvSvg('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.8),
+  copa: rvSvg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>', 2),
+  reto: rvSvg('<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/><path d="M9.5 6.5 6 3H3v3l3.5 3.5"/>', 2),
+  fant: rvSvg('<path d="M5 21V11a7 7 0 0 1 14 0v10l-2.3-1.8L14.3 21 12 19.2 9.7 21l-2.4-1.8z"/><path d="M9.5 10.5v1M14.5 10.5v1"/>', 2.2),
+  fuego: rvSvg('<path d="M12 22c4 0 7-2.8 7-6.8 0-4.6-4-6.7-4.6-11.2-2.6 1.6-4 4.2-3.9 7-1.4-.8-2.3-2.2-2.5-3.7C6 9.3 5 11.7 5 15.2 5 19.2 8 22 12 22z"/>', 2),
+  letras: rvSvg('<path d="M4 18 8 6l4 12M5.5 14h5M14 18V6h3.5a3 3 0 0 1 0 6H14h4a3 3 0 0 1 0 6z"/>', 2),
+  libre: rvSvg('<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>', 2)
 };
+const RV_LIGA_IC = { trofeo: RV_ICO.copa, retar: RV_ICO.reto, fantasma: RV_ICO.fant };
 // La ficha vuela de la repisa a su casilla (se salta si la persona pidió menos movimiento).
 function rvVuelo(de, el, letra, listo) {
   if (!de || !el || !Element.prototype.animate || matchMedia('(prefers-reduced-motion:reduce)').matches) return listo();
@@ -1607,47 +1716,60 @@ function rvVuelo(de, el, letra, listo) {
   let hecho = false; const fin = () => { if (hecho) return; hecho = true; v.remove(); listo(); };
   an.onfinish = fin; setTimeout(fin, 400);
 }
-function jPalabra(diaria) {
+// Cuánto falta para las palabras de mañana.
+const rvFalta = () => { const s = Math.max(60, Math.round((addD(hoy0(), 1) - new Date()) / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${m} min` : `${m} min`; };
+// El siguiente nivel para proponer: el más difícil que sigue, y si no, el que falte.
+function rvSiguiente(nv, diaria) {
+  const i = RV_NIVS.indexOf(nv), orden = [...RV_NIVS.slice(i + 1), ...RV_NIVS.slice(0, i).reverse()];
+  return diaria ? orden.find(k => !rvHoyDe(k)) || null : RV_NIVS[i + 1] || null;
+}
+function jPalabra(diaria, nivelPedido) {
   limpiar(); limpiar = () => {};
-  const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 1;
-  const sem = diaria ? semD : op ? op.semilla : semAzar(), P = rvPalabras(sem), N = P.length;
+  const f = ymd(hoy0()), n = nJuego(), op = tomarOp(), semD = semillaJ() * 13 + 1;
+  let nv = (op && op.nivel) || nivelPedido || rvNivel(); if (!RV_NIV[nv]) nv = 'medio';
+  const NV = RV_NIV[nv], hist = store.get(NV.h, {}), cuenta = diaria && nv === 'medio';   // solo el Medio del día entra al ranking
+  const sem = diaria ? semD : op ? op.semilla : semAzar(), P = rvPalabras(sem, nv), N = P.length;
   const hoyH = diaria && hist[f] && hist[f].v === 2 ? hist[f] : null;   // una partida de la Palabra vieja no cuenta como jugada
-  const prog = store.get('palProg', null), enProg = diaria && !hoyH && prog && prog.v === 2 && prog.fecha === f && prog.s === sem;
+  const prog = store.get(NV.p, null), enProg = diaria && !hoyH && prog && prog.v === 2 && prog.fecha === f && prog.s === sem;
   let lg = hoyH ? hoyH.lg || null : enProg ? prog.lg || null : null;
-  if (!lg && !hoyH) { lg = ligaNueva('palabra', diaria ? 'dia' : 'libre', sem, '', op); if (enProg && (prog.i || prog.t)) lg.x = 1; }
+  if (!lg && !hoyH) { lg = ligaNueva('palabra', cuenta ? 'dia' : 'libre', sem, nv === 'medio' ? '' : nv, op); if (enProg && (prog.i || prog.t)) lg.x = 1; }
   else if (lg && op && op.reto && !lg.r && !hoyH) { lg.r = op.reto; lg.rv = op.rival; }
   if (lg) ligaFicha(lg);
   const rival = lg && lg.m === 'reto' && lg.rv;
-  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t && !diaria) t.textContent = rival ? `Reto de ${rival.apodo}` : 'Enredo libre'; }
+  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t) t.textContent = diaria ? `Enredo del día #${n}` : rival ? `Reto de ${rival.apodo}` : 'Enredo libre'; }
   // El reloj arranca con la primera letra (no mientras se lee cómo se juega) y se guarda al salir.
   let i = hoyH ? N : enProg ? prog.i : 0, pw = hoyH ? (hoyH.w || []).slice() : enProg ? prog.pw.slice() : [], base = enProg ? prog.t || 0 : 0, desde = 0, corre = false, fin = !!hoyH, tFin = hoyH ? hoyH.t : 0, espera = false;
-  let fichas = [], puestas = [], fijas = new Set(), pistasPal = 0, tick = 0;
+  let fichas = [], puestas = [], fijas = new Set(), dadas = new Set(), pistasPal = 0, tick = 0;
   const reloj = () => fin ? tFin : base + (corre ? (Date.now() - desde) / 1000 : 0);
   const arrancar = () => { if (!corre && !fin) { corre = true; desde = Date.now(); } };
   if (lg) lg.reloj = reloj;
-  const guardar = () => { if (diaria && !fin) store.set('palProg', { v: 2, fecha: f, s: sem, i, pw, hp: pistasPal, t: Math.round(reloj()), lg }); };
+  const guardar = () => { if (diaria && !fin) store.set(NV.p, { v: 2, fecha: f, s: sem, i, pw, hp: pistasPal, t: Math.round(reloj()), lg }); };
   const libresJ = () => puestas.some((k, j) => k >= 0 && !fijas.has(j));
   const borrar = () => puestas.forEach((k, j) => { if (k >= 0 && !fijas.has(j)) { fichas[k].u = false; puestas[j] = -1; } });
-  const fijar = () => {   // pista: pone en su sitio la siguiente letra que falta, de izquierda a derecha
+  const fijar = (pide = true) => {   // pista: pone en su sitio la siguiente letra que falta, de izquierda a derecha
     const p = P[i], j = [...p.l].findIndex((_, q) => !fijas.has(q)); if (j < 0) return -1;
     borrar(); const k = fichas.findIndex(x => !x.u && x.l === p.l[j]);
-    fichas[k].u = true; puestas[j] = k; fijas.add(j); pistasPal++; return j;
+    fichas[k].u = true; puestas[j] = k; fijas.add(j); if (pide) pistasPal++; else dadas.add(j); return j;
   };
-  const nueva = hp => { const p = P[i]; fichas = p.rev.map(l => ({ l, u: false })); puestas = Array(p.l.length).fill(-1); fijas = new Set(); pistasPal = 0; for (let q = 0; q < (hp || 0); q++) fijar(); };
+  const nueva = hp => { const p = P[i]; fichas = p.rev.map(l => ({ l, u: false })); puestas = Array(p.l.length).fill(-1); fijas = new Set(); dadas = new Set(); pistasPal = 0; if (NV.ini) fijar(false); for (let q = 0; q < (hp || 0); q++) fijar(); };
   const totalPistas = () => pw.reduce((a, b) => a + (b || 0), 0);
   const pintaHud = () => {
     const d = J.querySelector('.rv-prog'); if (d) d.innerHTML = P.map((q, k) => `<i style="flex:${q.l.length}" class="${k < i ? (pw[k] ? 'a' : 'v') : k === i && !fin ? 'act' : ''}"></i>`).join('');
     const t = J.querySelector('.rv-t b'); if (t) t.textContent = fmtT(Math.floor(reloj()));
   };
+  // Selector de nivel: en el del día muestra cuáles ya jugaste hoy.
+  const selector = () => rival ? '' : `<div class="rv-niv" role="tablist" aria-label="Nivel">${RV_NIVS.map(k => { const h = diaria && rvHoyDe(k);
+    return `<button role="tab" aria-selected="${k === nv}" class="${k === nv ? 'on' : ''}${h ? ' hecho' : ''}" data-nv="${k}" style="--k:${RV_NIV[k].k}"><i>${h ? RV_ICO.ok : ''}</i>${RV_NIV[k].n}</button>`; }).join('')}</div>`;
+  const irNivel = k => { if (!RV_NIV[k] || (k === nv && !fin)) return; store.set('rvNivel', k); sonar('tic'); metrica('palabra:nivel:' + k); jPalabra(diaria, k); };
   const pintaTab = anim => {
     const p = P[i], T = J.querySelector('.rv-tab'); if (!T || !p) return;
     const cur = puestas.indexOf(-1);
     const ac = RV_TONOS[p.c % RV_TONOS.length]; T.style.setProperty('--ac', ac); J.querySelector('.rv').style.setProperty('--ac', ac);
-    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${p.ic}</span><div><small>Palabra ${i + 1} de ${N}</small><b>${p.pista}</b></div><span class="rv-lt">${p.l.length}<small>letras</small></span></div>
-      <div class="rv-sl" style="--n:${p.l.length}">${puestas.map((k, j) => `<button class="rv-c${k >= 0 ? ' llena' : ''}${fijas.has(j) ? ' fija' : ''}${j === cur ? ' cur' : ''}" data-s="${j}" aria-label="${k >= 0 ? 'Quitar la ' + fichas[k].l : 'Casilla ' + (j + 1)}">${k >= 0 ? fichas[k].l : ''}</button>`).join('')}</div>
+    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${rvCat(p)}</span><div><small>Palabra ${i + 1} de ${N}</small><b>${p.pista}</b></div><span class="rv-lt">${p.l.length}<small>letras</small></span></div>
+      <div class="rv-sl" style="--n:${p.l.length}">${puestas.map((k, j) => `<button class="rv-c${k >= 0 ? ' llena' : ''}${fijas.has(j) ? ' fija' : ''}${dadas.has(j) ? ' dada' : ''}${j === cur ? ' cur' : ''}" data-s="${j}" aria-label="${k >= 0 ? 'Quitar la ' + fichas[k].l : 'Casilla ' + (j + 1)}">${k >= 0 ? fichas[k].l : ''}</button>`).join('')}</div>
       <div class="rv-fi" style="--n:${p.l.length}">${fichas.map((x, k) => `<button class="rv-f${x.u ? ' usada' : ''}" data-f="${k}" style="--r:${(k * 37 + i * 11) % 7 - 3}deg"${x.u ? ' disabled aria-hidden="true"' : ''}>${x.u ? '' : x.l}</button>`).join('')}</div>
       <div class="rv-acc"><button class="rv-b" data-x="mez"><span>${RV_ICO.mez}</span>Revolver</button><button class="rv-b pis" data-x="pis"><span>${RV_ICO.pis}${pistasPal ? `<em>${pistasPal}</em>` : ''}</span>Pista</button><button class="rv-b" data-x="bor"${libresJ() ? '' : ' disabled'}><span>${RV_ICO.bor}</span>Borrar</button></div>
-      ${i ? `<div class="rv-hechas">${P.slice(0, i).map((q, k) => `<span class="${pw[k] ? 'a' : ''}">${q.ic} ${rvBonita(q.w)}</span>`).join('')}</div>` : ''}`;
+      ${i ? `<div class="rv-hechas">${P.slice(0, i).map((q, k) => `<span class="${pw[k] ? 'a' : ''}" style="--ac:${RV_TONOS[q.c % RV_TONOS.length]}">${rvCat(q)}${rvBonita(q.w)}</span>`).join('')}</div>` : ''}`;
     if (anim) { entrada(T.querySelector('.rv-pista')); cascada([...T.querySelectorAll('.rv-f')], 9, 35); }
   };
   const casilla = j => J.querySelectorAll('.rv-c')[j];
@@ -1688,43 +1810,61 @@ function jPalabra(diaria) {
     guardar();
     setTimeout(() => { if (fin || !J.querySelector('.rv-tab')) return; nueva(0); espera = false; pintaTab(true); }, dur + 950);
   };
-  const stats = () => { const v = Object.values(hist).filter(h => h && h.v === 2), mj = store.get('rvMejor', 0);
-    return `<div class="pl-st rv-st"><div class="pl-st-n"><div><b>${v.length}</b><small>jugados</small></div><div><b>${rachaDe('palHist')}</b><small>racha</small></div><div><b>${mj ? fmtT(mj) : '–'}</b><small>mejor tiempo</small></div><div><b>${v.filter(h => !h.p).length}</b><small>sin pistas</small></div></div></div>`; };
+  const stats = () => { const H = RV_NIVS.map(k => store.get(RV_NIV[k].h, {})), jug = H.reduce((a, h) => a + Object.values(h).filter(x => x && x.v === 2).length, 0);
+    const v = Object.values(hist).filter(h => h && h.v === 2), mj = store.get(NV.m, 0);
+    return `<div class="rv-st"><div><b>${jug}</b><small>jugados</small></div><div><b>${rvRacha()}</b><small>días seguidos</small></div><div><b>${mj ? fmtT(mj) : '–'}</b><small>mejor en ${NV.n}</small></div><div><b>${v.filter(h => !h.p).length}</b><small>sin pistas</small></div></div>`; };
   const pintaFin = () => {
-    const pistas = totalPistas(), t = tFin;
-    J.innerHTML = `<div class="pl rv">${cabecera('palabra')}<div class="pl-fin rv-fin"><div class="rv-res"><small>${diaria ? `Enredo del día #${n}` : 'Enredo libre'}</small><b>${fmtT(t)}</b><span>${N} palabras · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
-      <div class="rv-cuad">${P.map((_, k) => `<i class="${pw[k] ? 'a' : ''}"></i>`).join('')}</div></div>
-      <div class="rv-hechas fin">${P.map((q, k) => `<span class="${pw[k] ? 'a' : ''}">${q.ic} ${rvBonita(q.w)}</span>`).join('')}</div>
-      ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otro' : 'Otro enredo'}</button></div></div></div>`;
+    const pistas = totalPistas(), t = tFin, sig = rival ? null : rvSiguiente(nv, diaria), SG = sig && RV_NIV[sig];
+    const cta = SG ? `<button class="rv-sig" data-nv="${sig}" style="--k:${SG.k}"><span class="rv-sig-ic">${RV_ICO.sube}</span><span class="rv-sig-tx"><small>${diaria ? 'Sigue con el' : 'Practica en'}</small><b>Nivel ${SG.n}</b><em>${SG.d}</em></span><i>${RV_ICO.sig}</i></button>`
+      : diaria && !rival ? `<div class="rv-sig listo"><span class="rv-sig-ic">${RV_ICO.ok}</span><span class="rv-sig-tx"><small>¡Completo!</small><b>Hiciste los 3 niveles de hoy</b><em>Palabras nuevas en ${rvFalta()}</em></span></div>` : '';
+    const niveles = diaria && !rival ? `<div class="rv-nvs">${RV_NIVS.map(k => { const h = rvHoyDe(k), es = k === nv;
+      return `<button class="${es ? 'es' : ''}${h ? ' hecho' : ''}" data-nv="${k}" style="--k:${RV_NIV[k].k}"${es ? ' disabled' : ''}><small>${RV_NIV[k].n}</small><b>${h ? fmtT(h.t) : 'Jugar'}</b><em>${es ? 'Este' : h ? (h.p ? plural(h.p, 'pista') : 'sin pistas') : 'pendiente'}</em></button>`; }).join('')}</div>` : '';
+    const lista = `<div class="rv-lista">${P.map((q, k) => `<div class="rv-pal" style="--ac:${RV_TONOS[q.c % RV_TONOS.length]}"><span>${rvCat(q)}</span><div><b>${rvBonita(q.w)}</b><small>${q.pista}</small></div><em class="${pw[k] ? 'a' : ''}">${pw[k] ? plural(pw[k], 'pista') : 'Sin ayuda'}</em></div>`).join('')}</div>`;
+    J.innerHTML = `<div class="pl rv">${cabecera('palabra')}<div class="pl-fin rv-fin">
+      <div class="rv-res" style="--k:${NV.k}"><div class="rv-res-top"><span class="rv-nv">${NV.n}</span><small>${diaria ? `Enredo del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Enredo libre'}</small></div>
+        <b>${fmtT(t)}</b><span>${N} palabras · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
+        <div class="rv-cuad">${P.map((_, k) => `<i class="${pw[k] ? 'a' : ''}"></i>`).join('')}</div></div>
+      ${cta}
+      <div class="rv-acc2">${diaria ? `<button class="btn pri" id="plComp">${RV_ICO.comp}Compartir</button>` : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${RV_ICO.otra}${diaria ? 'Practicar' : 'Otro enredo'}</button></div>
+      <div class="lg-fin rv-lg"></div>
+      ${niveles ? `<h4 class="rv-h">Tus niveles de hoy</h4>${niveles}` : ''}
+      <h4 class="rv-h">Tus palabras</h4>${lista}
+      ${diaria ? stats() : ''}</div></div>`;
     conectarCabecera('palabra');
-    if (lg && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
-    if ($('#plComp')) $('#plComp').onclick = () => compartir(`🧶 Enredo del día #${n} en Hoy.\n⏱ ${fmtT(t)} · ${pistas ? `💡 ${plural(pistas, 'pista')}` : 'sin pistas'}\n${P.map((_, k) => pw[k] ? '🟨' : '🟩').join('')}\n${location.origin}/#juegos`);
-    $('#plOtra').onclick = () => jPalabra(false);
+    const box = J.querySelector('.rv-lg');
+    if (lg && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti, ic: RV_LIGA_IC }); else if (box) box.remove();
+    if ($('#plComp')) $('#plComp').onclick = () => compartir(`🧶 Enredo del día #${n} · ${NV.n} en Hoy.\n⏱ ${fmtT(t)} · ${pistas ? `💡 ${plural(pistas, 'pista')}` : 'sin pistas'}\n${P.map((_, k) => pw[k] ? '🟨' : '🟩').join('')}\n${location.origin}/#juegos`);
+    $('#plOtra').onclick = () => jPalabra(false, nv);
+    J.querySelector('.rv-fin').addEventListener('click', e => { const b = e.target.closest('[data-nv]'); if (b && !b.disabled) irNivel(b.dataset.nv); });
     entrada(J.querySelector('.rv-res')); cascada([...J.querySelectorAll('.rv-cuad i')], 9, 70);
+    const s = J.querySelector('.rv-sig:not(.listo)'); if (s) setTimeout(() => s.isConnected && brinco(s, 1.04, 420), 700);
   };
   const terminar = () => {
     if (fin) return;
     tFin = Math.max(1, Math.round(reloj())); fin = true; clearInterval(iv); limpiar();
-    const t = tFin, pistas = totalPistas(), antes = store.get('rvMejor', 0);
-    metrica('juego:palabra' + (diaria ? '_dia' : ''));
+    const t = tFin, pistas = totalPistas(), antes = store.get(NV.m, 0);
+    metrica('juego:palabra' + (diaria ? '_dia' : '') + (nv === 'medio' ? '' : '_' + nv));
     if (lg) { lg.ti = { t, pal: N, pistas, ok: 1 }; lg.reloj = () => t; }
-    if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: true, p: pistas }); if (!antes || t < antes) store.set('rvMejor', t); }
+    if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set(NV.h, hist); store.set(NV.p, null); evento('palabra_dia', { ok: true, p: pistas, nivel: nv }); if (!antes || t < antes) store.set(NV.m, t); }
     pintaFin();
-    const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4), rp = diaria ? rachaDe('palHist') : 0;
-    finJuego({ id: 'palabra', titulo: diaria ? `Enredo del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Enredo libre', valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
-      record: diaria && antes > 0 && t < antes, vsRec: diaria ? { actual: t, antes, menor: true, fmt: fmtT } : undefined, online: lg && { lg, info: lg.ti },
-      stats: [['💡', pistas, pistas === 1 ? 'pista' : 'pistas'], diaria ? ['🔥', rp, rp === 1 ? 'día seguido' : 'días seguidos'] : ['🔤', N, 'palabras'], ['🟩', pw.filter(x => !x).length, 'sin ayuda']],
+    const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4 + (nv === 'dificil' ? 10 : 0)), rp = diaria ? rvRacha() : 0;
+    const sig = rival ? null : rvSiguiente(nv, diaria);
+    const acciones = sig ? [[`Nivel ${RV_NIV[sig].n}`, ov => { ov.remove(); irNivel(sig); }], ['Ver resultado', ov => ov.remove()]] : [['Ver resultado', ov => ov.remove()]];
+    finJuego({ id: 'palabra', titulo: diaria ? `Enredo del día #${n} · ${NV.n}` : rival ? `Reto de ${esc(rival.apodo)}` : `Enredo libre · ${NV.n}`, valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
+      record: diaria && antes > 0 && t < antes, vsRec: diaria ? { actual: t, antes, menor: true, fmt: fmtT } : undefined, online: lg && { lg, info: lg.ti, ic: RV_LIGA_IC },
+      stats: [[RV_ICO.pis, pistas, pistas === 1 ? 'pista' : 'pistas'], diaria ? [RV_ICO.fuego, rp, rp === 1 ? 'día seguido' : 'días seguidos'] : [RV_ICO.letras, N, 'palabras'], [RV_ICO.ok, pw.filter(x => !x).length, 'sin ayuda']],
       escalera: [['bronce', 'termínalo'], ['plata', 'con 2 pistas o menos'], ['oro', 'sin pistas']],
-      reto: diaria ? `Vuelve mañana: cinco palabras nuevas${rp ? ` y racha de ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas' : `Bájale de ${fmtT(t)}`,
-      acciones: [['Ver resultado', ov => ov.remove()]] });
+      reto: sig ? `Ahora el nivel ${RV_NIV[sig].n}: ${RV_NIV[sig].d.charAt(0).toLowerCase() + RV_NIV[sig].d.slice(1)}` : diaria ? `Vuelve mañana: palabras nuevas${rp ? ` y racha de ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas' : `Bájale de ${fmtT(t)}`,
+      acciones });
   };
   if (fin) { pintaFin(); return; }
-  J.innerHTML = `<div class="pl rv">${cabecera('palabra', `<span class="rv-hud"><span class="rv-prog"></span><span class="rv-t">${RV_ICO.rel}<b>0:00</b></span></span>`)}<div class="rv-tab"></div></div>`;
+  J.innerHTML = `<div class="pl rv">${cabecera('palabra', `<span class="rv-hud"><span class="rv-prog"></span><span class="rv-t">${RV_ICO.rel}<b>0:00</b></span></span>`)}${selector()}<div class="rv-tab"></div></div>`;
   conectarCabecera('palabra'); nueva(enProg ? prog.hp : 0); pintaHud(); pintaTab(true);
   if (lg) ligaRival(lg, J.querySelector('.rv'), N);
   J.onclick = e => {
     if (fin) return; const b = e.target.closest('button'); if (!b || !J.contains(b)) return;
-    if (b.dataset.f !== undefined) poner(+b.dataset.f);
+    if (b.dataset.nv !== undefined) irNivel(b.dataset.nv);
+    else if (b.dataset.f !== undefined) poner(+b.dataset.f);
     else if (b.dataset.s !== undefined) quitar(+b.dataset.s);
     else if (b.dataset.x === 'mez') mezclar();
     else if (b.dataset.x === 'pis') pista();
