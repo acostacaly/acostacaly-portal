@@ -1982,6 +1982,8 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
 }
 /* v111 · teclado en pantalla de Palabra más ancho en pantallas grandes */
 @media (min-width:620px){ .pl .pl-t{width:min(480px,86vw)} }
+/* Palabra en pantallas bajas de computador (laptop de 650 a 780 px de alto): todo cabe, con Enviar a la vista */
+@media (min-width:820px) and (max-height:780px){ .app .pl{gap:8px} .app .pl .pl-c{width:min(50px,5.6dvh);height:min(50px,5.6dvh);font-size:min(24px,3dvh)} .app .pl .pl-g,.app .pl .pl-f{gap:5px} .app .pl .pl-t button{height:min(44px,5.4dvh)} .app .pl .pl-t .pl-env{height:46px} }
 </style>
 </head>
 <body>
@@ -2169,7 +2171,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=113" defer onerror="__reparar()"></script>
+<script src="app.js?v=114" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
