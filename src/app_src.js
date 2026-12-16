@@ -1710,7 +1710,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 105;
+const VER = 106;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2279,11 +2279,11 @@ function compactaTenis(j, tour) {
    primero colombianos y latinos, luego grandes torneos y figuras; los torneos menores quedan plegados. */
 const TN_LAT = new Set('arg bra chi chl mex ecu per uru ury par pry bol ven crc cri dom pur pri esa slv gua gtm hon hnd pan cub nca nic'.split(' '));
 const RE_TN_LAT = /camila osorio|daniel gal[aá]n|nicol[aá]s mej[ií]a|emiliana arango|cer[uú]ndolo|etcheverry|sebasti[aá]n b[aá]ez|jo[aã]o fonseca|nicol[aá]s jarry|tabilo|haddad maia|navone|comesa[ñn]a|ugo carabelli|tom[aá]s barrios|garin|thiago monteiro|renata zarazua|podoroska|colsanitas|colombian|latinoameric/i;
-const RE_TN_FIG = /alcaraz|sinner|djokovic|zverev|fritz|draper|medvedev|rune|ruud|de minaur|shelton|mensik|men[sš]ík|fonseca|musetti|tsitsipas|tommy paul|sabalenka|swiatek|[sś]wi[aą]tek|gauff|rybakina|pegula|paolini|andreeva|zheng|keys|navarro|anisimova|osaka|mboko|svitolina/i;
+const RE_TN_FIG = /\b(alcaraz|sinner|djokovic|zverev|fritz|draper|medvedev|rune|ruud|de minaur|shelton|mensik|men[sš]ík|fonseca|musetti|tsitsipas|tommy paul|sabalenka|swiatek|[sś]wi[aą]tek|gauff|rybakina|pegula|paolini|andreeva|zheng|keys|navarro|anisimova|osaka|mboko|svitolina)\b/i;
 const RE_TN_GRAN = /australian open|abierto de australia|roland garros|french open|wimbledon|us open|finals|finales|masters|1000|davis|billie jean|united cup|indian wells|miami|madrid|roma|rome|montreal|toronto|cincinnati|shanghai|par[ií]s|bogot[aá]|r[ií]o|buenos aires|santiago|acapulco|monterrey|los cabos|guadalajara|s[aã]o paulo/i;
 const tnLat = k => k.pais === 'col' ? 3 : TN_LAT.has(k.pais) ? 2 : 0;
 function pesoTenis(m) {
-  const j = k => Math.max(tnLat(k), RE_TN_FIG.test(k.full || k.n) || (k.rk && k.rk <= 10) ? 1.5 : 0);
+  const j = k => Math.max(tnLat(k), RE_TN_FIG.test(k.full || k.n) ? 1.5 : 0);   // el número entre paréntesis es la siembra del torneo, no el ranking: no cuenta
   return Math.max(j(m.a), j(m.b)) + (RE_TN_GRAN.test(m.torneo) ? 1 : 0);
 }
 const tnEsLat = m => tnLat(m.a) || tnLat(m.b);
@@ -3252,7 +3252,13 @@ const feedPortada = (() => {
   const temas = () => CATS.filter(c => c.f && !c.oculta).map(c => c.id);
   function notasDe(id) {   // sin repetir nada que ya salió en el feed; primero lo que aún no has visto
     const l = itemsCat(id).filter(x => !usados.has(x.link));
-    return l.filter(x => !vistas[x.link]).concat(l.filter(x => vistas[x.link]));
+    return variedad(l.filter(x => !vistas[x.link]).concat(l.filter(x => vistas[x.link])));
+  }
+  // v104: en cada bloque, máximo 2 notas por medio mientras haya otros medios; las que sobran van al final
+  function variedad(l) {
+    const n = {}, pri = [], resto = [];
+    for (const x of l) ((n[x.src] = (n[x.src] || 0) + 1) <= 2 ? pri : resto).push(x);
+    return mezclaMedios(pri).concat(resto);
   }
   function bTema() {
     const recientes = hist.filter(h => h.c).slice(-4).map(h => h.c);
