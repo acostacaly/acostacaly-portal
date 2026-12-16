@@ -691,22 +691,34 @@ const TEMAS = {
   tecnologia: ['tecnologia', 'tecnologica', 'iphone', 'android', 'smartphone', 'apple', 'samsung', 'xiaomi', 'microsoft', 'windows', 'software', 'ciberseguridad', 'hacker', 'hackers', 'ciberataque', 'videojuego', 'videojuegos', 'consola', 'playstation', 'xbox', 'nintendo', 'redes sociales', 'whatsapp', 'tiktok', 'instagram', 'chip', 'chips', 'semiconductores', 'gadget', 'portatil', 'robot', 'startup', 'elon musk', 'spacex', 'tesla'],
   ia: ['inteligencia artificial', 'ia', 'chatgpt', 'openai', 'gemini', 'claude', 'anthropic', 'copilot', 'llm', 'modelo de lenguaje', 'modelos de lenguaje', 'ia generativa', 'deepseek', 'nvidia', 'aprendizaje automatico', 'machine learning', 'agentes de ia', 'agente de ia', 'sam altman', 'ias', 'chatbot', 'chatbots', 'deepmind', 'grok', 'mistral', 'algoritmo', 'algoritmos', 'automatizacion', 'robots humanoides', 'deepfake', 'deepfakes'],
   ciencia: ['cientificos', 'cientifico', 'investigadores', 'estudio revela', 'nasa', 'telescopio', 'astronomia', 'astronomos', 'planeta', 'galaxia', 'asteroide', 'fosil', 'fosiles', 'especie', 'especies', 'dinosaurio', 'evolucion', 'genetica', 'adn', 'fisica', 'quimica', 'biologia', 'oceano', 'glaciar', 'cambio climatico', 'volcan', 'arqueologos', 'arqueologia'],
-  salud: ['salud', 'medico', 'medicos', 'medica', 'hospital', 'clinica', 'enfermedad', 'enfermedades', 'cancer', 'vacuna', 'vacunacion', 'eps', 'paciente', 'pacientes', 'diabetes', 'virus', 'dengue', 'nutricion', 'dieta', 'obesidad', 'cardiaco', 'colesterol', 'ansiedad', 'depresion', 'salud mental', 'sintomas', 'tratamiento', 'medicamento', 'medicamentos', 'pandemia'],
+  salud: ['salud', 'medico', 'medicos', 'medica', 'medicas', 'medicina', 'hospital', 'hospitales', 'clinica', 'clinicas', 'enfermedad', 'enfermedades', 'cancer', 'tumor', 'quimioterapia', 'vacuna', 'vacunas', 'vacunacion', 'eps', 'nueva eps', 'supersalud', 'minsalud', 'oms', 'ops', 'paciente', 'pacientes', 'diabetes', 'virus', 'dengue', 'sarampion', 'influenza', 'vih', 'nutricion', 'alimentacion', 'dieta', 'obesidad', 'cardiaco', 'cardiaca', 'corazon', 'infarto', 'hipertension', 'presion arterial', 'colesterol', 'cerebro', 'alzheimer', 'demencia', 'ansiedad', 'depresion', 'estres', 'salud mental', 'psicologo', 'psicologa', 'psicologos', 'psiquiatra', 'terapia', 'sintoma', 'sintomas', 'tratamiento', 'medicamento', 'medicamentos', 'farmaco', 'farmacos', 'cirugia', 'trasplante', 'embarazo', 'lupus', 'psoriasis', 'endometriosis', 'eutanasia', 'dispensario', 'pandemia'],
   finanzas: ['dolar', 'peso colombiano', 'inflacion', 'banco de la republica', 'tasas de interes', 'tasa de interes', 'bolsa de valores', 'economia', 'economico', 'economica', 'pib', 'impuestos', 'reforma tributaria', 'petroleo', 'ecopetrol', 'mercados', 'inversion', 'inversionistas', 'credito', 'bancos', 'banca', 'empresas', 'exportaciones', 'aranceles', 'desempleo', 'salario minimo', 'presupuesto', 'deuda', 'bitcoin', 'criptomonedas'],
   geopolitica: ['otan', 'guerra', 'ucrania', 'rusia', 'putin', 'zelenski', 'china', 'xi jinping', 'taiwan', 'aranceles', 'sanciones', 'diplomacia', 'diplomatico', 'onu', 'consejo de seguridad', 'gaza', 'israel', 'hamas', 'iran', 'corea del norte', 'cumbre', 'trump', 'casa blanca', 'union europea', 'bruselas', 'migrantes', 'tratado'],
 };
+// Palabras de política, crimen y diplomacia: no forman sección, solo frenan que una nota de ese mundo
+// caiga en Salud porque usa "cáncer" o "vacuna" como figura ("el comunismo es un cáncer").
+const POLITICA = ['presidente', 'presidenta', 'expresidente', 'candidato', 'candidata', 'candidatos', 'elecciones', 'electoral', 'campana presidencial', 'congreso', 'senado', 'senador', 'senadora', 'partido', 'canciller', 'cancilleria', 'diplomaticos', 'diplomatica', 'relaciones diplomaticas', 'ruptura de relaciones', 'rompe relaciones', 'embajada', 'embajador', 'indulto', 'presos', 'comunismo', 'comunista', 'democracia', 'dictadura', 'oposicion', 'petro', 'de la espriella', 'uribe', 'maduro', 'delcy rodriguez', 'trump', 'homicidio', 'asesinato', 'fiscalia', 'capturado', 'ejecucion', 'patrulla fronteriza', 'inmigracion', 'gaza', 'guerra'];
 const _norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const _esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const TEMAS_RE = Object.fromEntries(Object.entries(TEMAS).map(([k, l]) => [k, new RegExp('(^|[^a-z0-9])(' + l.map(_esc).join('|') + ')(?=$|[^a-z0-9])', 'g')]));
+const _reTema = l => new RegExp('(^|[^a-z0-9])(' + l.map(_esc).join('|') + ')(?=$|[^a-z0-9])', 'g');
+const TEMAS_RE = Object.fromEntries(Object.entries(TEMAS).map(([k, l]) => [k, _reTema(l)]));
+const POLITICA_RE = _reTema(POLITICA);
 function puntajes(x) {
   const t = _norm(x.title), s = _norm(x.summary), out = {};
   for (const k in TEMAS_RE) out[k] = ((t.match(TEMAS_RE[k]) || []).length * 2) + (s.match(TEMAS_RE[k]) || []).length;
+  out._pol = ((t.match(POLITICA_RE) || []).length * 2) + (s.match(POLITICA_RE) || []).length;
   return out;
 }
 function clasificar(feed, x) {
   const def = catDeFeed[feed]; if (def === 'social') return ['social'];
   const p = puntajes(x), cats = new Set();
-  let best = null; for (const k in p) if (k !== def && (!best || p[k] > p[best])) best = k;
+  // Salud solo si la nota habla de salud y no es, sobre todo, política o crimen
+  const esSalud = p.salud > 0 && !(p._pol >= 2 && p._pol >= p.salud);
+  let best = null; for (const k in p) if (k !== def && k !== '_pol' && (k !== 'salud' || esSalud) && (!best || p[k] > p[best])) best = k;
+  if (def === 'salud' && !esSalud) {
+    // Los feeds de salud (sobre todo el de BBC) cuelan política y sucesos: van a donde sí encajan, o a ninguna sección.
+    return best && p[best] >= 2 ? [best] : [];
+  }
   if (def === 'ia' && !(p.ia > 0)) {
     // Los feeds de IA cuelan notas que no tocan el tema: van a donde sí encajan, o a ninguna sección.
     return best && p[best] >= 2 ? [best] : [];
@@ -1710,7 +1722,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 108;
+const VER = 109;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
