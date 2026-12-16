@@ -139,6 +139,8 @@ function parrafos($html, $titulo) {
         $p = trim(preg_replace('/[\x01\x02]/', '', $p));
         $p = trim(preg_replace('/\s+/u', ' ', $p));
         $p = trim(preg_replace('/\s*(\[(…|\.\.\.|&hellip;)\]|\(…\))\s*$/u', '', $p));
+        // v113: frases pegadas al unir viñetas ("…mientras se sirve.Comida fría…"): se separan con un espacio.
+        $p = preg_replace('/(?<=\p{Ll}\p{Ll}[.!?])(?=\p{Lu}\p{Ll})/u', ' ', $p);
         if ($p === '' || mb_strtolower($p, 'UTF-8') === $nt) continue;
         if (preg_match($promo, $p) || preg_match('/appeared first on|apareció primero en|se publicó primero en/iu', $p)) continue;
         if (preg_match('/pic\.twitter\.com|https?:\/\/t\.co\/|\(@\w+\)\s*\w+ \d/iu', $p)) continue;
@@ -426,7 +428,7 @@ if (isset($_GET['nota'])) {
     $link = (string) $_GET['nota'];
     if (!isset($FEEDS[$k]) || in_array($k, $GNEWS) || !preg_match('#^https?://#i', $link)) salir(400, ['error' => 'nota desconocida']);
     $D = "$DIR/notas"; if (!is_dir($D)) @mkdir($D, 0755, true);
-    $cf = "$D/" . md5('v2|' . $link) . '.json';
+    $cf = "$D/" . md5('v3|' . $link) . '.json';
     $leer = function () use ($cf) { if (!is_file($cf)) return null; $d = json_decode(file_get_contents($cf), true); if (!is_array($d)) return null; $vida = ($d['t'] ?? '') !== '' ? 7 * 86400 : 6 * 3600; return time() - filemtime($cf) < $vida ? $d : null; };
     if ($d = $leer()) { header('Cache-Control: public, max-age=86400'); echo json_encode(['t' => $d['t']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
     // Solo enlaces que están en los feeds del portal: no es un proxy abierto.
