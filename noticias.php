@@ -121,43 +121,80 @@ function corta($s, $n) {
     $s = mb_substr($s, 0, $n, 'UTF-8');
     return preg_replace('/\s+\S*$/u', '', $s) . '…';
 }
-/** Texto en párrafos a partir del HTML del feed. */
+/** Texto en bloques a partir del HTML del feed o de la página: párrafos, subtítulos ("## ") y viñetas ("• "). */
 function parrafos($html, $titulo) {
     // Fuera: publicaciones incrustadas de redes (van en blockquote), fotos, videos y tablas.
-    $h = preg_replace('/<(script|style|figure|figcaption|iframe|table|blockquote)\b[^>]*>.*?<\/\1>/is', ' ', (string) $html);
-    $h = preg_replace('/<\/(p|div|li|h[1-6])>|<br\s*\/?>/i', "\n\n", $h);
+    $h = preg_replace('/<(script|style|figure|figcaption|iframe|table|blockquote|aside|nav|form|button)\b[^>]*>.*?<\/\1>/is', ' ', (string) $html);
+    // v110: los subtítulos y las listas del medio se conservan para que el texto quede ordenado.
+    $h = preg_replace('/<h[2-4]\b[^>]*>(.*?)<\/h[2-4]>/is', "\n\n\x01$1\n\n", $h);
+    $h = preg_replace('/<p\b[^>]*>\s*<(strong|b)\b[^>]*>([^<]{4,110})<\/\1>\s*<\/p>/is', "\n\n\x01$2\n\n", $h);
+    $h = preg_replace('/<li\b[^>]*>/i', "\n\n\x02", $h);
+    $h = preg_replace('/<\/(p|div|li|ul|ol|h[1-6])>|<br\s*\/?>/i', "\n\n", $h);
     $t = html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $out = []; $nt = mb_strtolower($titulo, 'UTF-8');
+    $promo = '/^(the post|la entrada|el artículo|lea también|lee también|le puede interesar|te puede interesar|puede interesarle|siga leyendo|sigue leyendo|continúa leyendo|continuar leyendo|leer más|lea más|haga clic|suscr|vea también|mira también|también le puede|recomendado|en video|ver video|noticias relacionadas|más noticias|últimas noticias|síguenos|siga a|únete|unete|descarga|escucha|whatsapp|canal de)\b/iu';
     foreach (preg_split('/\n\s*\n/u', $t) as $p) {
+        $tipo = '';
+        if (preg_match('/^\s*([\x01\x02])/', $p, $m)) $tipo = $m[1];
+        $p = trim(preg_replace('/[\x01\x02]/', '', $p));
         $p = trim(preg_replace('/\s+/u', ' ', $p));
         $p = trim(preg_replace('/\s*(\[(…|\.\.\.|&hellip;)\]|\(…\))\s*$/u', '', $p));
-        if (mb_strlen($p, 'UTF-8') < 40 || mb_strtolower($p, 'UTF-8') === $nt) continue;
-        if (preg_match('/^(the post|la entrada|el artículo|lea también|lee también|le puede interesar|te puede interesar|siga leyendo|sigue leyendo|continúa leyendo|continuar leyendo|leer más|haga clic|suscr|vea también|mira también|también le puede|recomendado|en video|ver video)\b/iu', $p)) continue;
-        if (preg_match('/appeared first on|apareció primero en|se publicó primero en/iu', $p)) continue;
+        if ($p === '' || mb_strtolower($p, 'UTF-8') === $nt) continue;
+        if (preg_match($promo, $p) || preg_match('/appeared first on|apareció primero en|se publicó primero en/iu', $p)) continue;
         if (preg_match('/pic\.twitter\.com|https?:\/\/t\.co\/|\(@\w+\)\s*\w+ \d/iu', $p)) continue;
+        $lp = mb_strlen($p, 'UTF-8');
+        if ($tipo === "\x01" && $lp >= 4 && $lp <= 120 && !preg_match('/\.$/u', $p)) { $out[] = '## ' . rtrim($p, ': '); continue; }
+        if ($tipo === "\x02" && $lp >= 15) { $out[] = '• ' . $p; continue; }
+        if ($lp < 40) continue;
         $le = preg_match_all('/\p{L}/u', $p); if ($le && preg_match_all('/\p{Lu}/u', $p) / $le > 0.6) continue;   // gritos en mayúsculas
-        $out[] = $p;
+        foreach (partir($p) as $q) $out[] = $q;
     }
+    // Sin subtítulos sueltos: uno al final o dos seguidos no aportan.
+    $r = [];
+    foreach ($out as $i => $b) { if (str_starts_with($b, '## ') && (!isset($out[$i + 1]) || str_starts_with($out[$i + 1], '## '))) continue; $r[] = $b; }
+    // Las viñetas solo si hay al menos dos seguidas (una sola suele ser un menú o un enlace).
+    $f = [];
+    foreach ($r as $i => $b) { if (str_starts_with($b, '• ') && !str_starts_with($r[$i - 1] ?? '', '• ') && !str_starts_with($r[$i + 1] ?? '', '• ')) { if (mb_strlen($b, 'UTF-8') >= 60) $f[] = mb_substr($b, 2, null, 'UTF-8'); continue; } $f[] = $b; }
+    return $f;
+}
+/** Un párrafo muy largo (un bloque sin cortes) se parte en frases, en párrafos de unas 3 o 4 líneas. */
+function partir($p) {
+    if (mb_strlen($p, 'UTF-8') <= 650) return [$p];
+    $fr = preg_split('/(?<=[.!?…»”"])\s+(?=[«"“¿¡\p{Lu}0-9])/u', $p);
+    $out = []; $cur = '';
+    foreach ($fr as $f) {
+        if ($cur !== '' && mb_strlen($cur, 'UTF-8') >= 280 && mb_strlen($cur . ' ' . $f, 'UTF-8') > 460) { $out[] = $cur; $cur = $f; }
+        else $cur = $cur === '' ? $f : "$cur $f";
+    }
+    if ($cur !== '') { if ($out && mb_strlen($cur, 'UTF-8') < 120) $out[count($out) - 1] .= " $cur"; else $out[] = $cur; }
     return $out;
 }
-/** Extracto para leer en la app: hasta 3 párrafos y ~1000 caracteres, cortado en una frase. Vacío si no aporta más que el resumen. */
-function extracto($desc, $cont, $titulo, $resumen) {
-    $a = parrafos($desc, $titulo); $b = parrafos($cont, $titulo);
-    $la = mb_strlen(implode(' ', $a), 'UTF-8'); $lb = mb_strlen(implode(' ', $b), 'UTF-8');
-    $ps = $lb > $la + 60 ? $b : $a;
+/** Elige bloques hasta $max caracteres de texto, cortando en una frase completa. */
+function escoger(array $ps, $max, $bloques) {
     $sel = []; $n = 0;
     foreach ($ps as $p) {
-        if (count($sel) >= 5 || $n >= 1100) break;   // v104: hasta 5 párrafos (~1.500 caracteres) para un resumen ampliado más completo
+        if (count($sel) >= $bloques || $n >= $max - 120) break;
         $lp = mb_strlen($p, 'UTF-8');
-        if ($n + $lp > 1500) {
-            $c = mb_substr($p, 0, 1500 - $n, 'UTF-8');
+        if ($n + $lp > $max) {
+            if (str_starts_with($p, '## ')) break;
+            $c = mb_substr($p, 0, $max - $n, 'UTF-8');
             if (preg_match('/^(.{80,}[.!?…»”"])\s/su', $c . ' ', $m)) { $sel[] = $m[1]; }
             elseif (!$sel) { $sel[] = preg_replace('/\s+\S*$/u', '', $c) . '…'; }
             break;
         }
         $sel[] = $p; $n += $lp;
     }
-    $txt = implode("\n\n", $sel);
+    while ($sel && str_starts_with(end($sel), '## ')) array_pop($sel);
+    return implode("\n\n", $sel);
+}
+/**
+ * Texto para leer en la app, de lo que el medio publica en su propio feed (description o content:encoded).
+ * v110: hasta ~3.500 caracteres y 14 bloques (antes ~1.100 y 5), con subtítulos y viñetas. Vacío si no aporta más que el resumen.
+ */
+function extracto($desc, $cont, $titulo, $resumen) {
+    $a = parrafos($desc, $titulo); $b = parrafos($cont, $titulo);
+    $la = mb_strlen(implode(' ', $a), 'UTF-8'); $lb = mb_strlen(implode(' ', $b), 'UTF-8');
+    $txt = escoger($lb > $la + 60 ? $b : $a, 3500, 14);
     return mb_strlen($txt, 'UTF-8') > mb_strlen($resumen, 'UTF-8') + 80 ? $txt : '';
 }
 function imagen($it) {
@@ -276,11 +313,87 @@ function renovarTodo(array $FEEDS, $DIR, $TTL, $MAX, $forzar = false) {
     $feeds = obtener(array_keys($FEEDS), $FEEDS, $DIR, $forzar ? 0 : $TTL, $MAX);
     $js = json_encode(['feeds' => sinExt($feeds), 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if (array_sum(array_map('count', $feeds)) > 50) { @file_put_contents("$DIR/todo.tmp", $js, LOCK_EX); @rename("$DIR/todo.tmp", "$DIR/todo.json"); }
+    // Una vez al día: fuera las entradas de notas (cache/notas/) de más de 8 días.
+    $mk = "$DIR/notas-limpieza.txt";
+    if (!is_file($mk) || time() - filemtime($mk) > 86400) { @touch($mk); foreach (glob("$DIR/notas/*") ?: [] as $f) if (time() - filemtime($f) > 8 * 86400) @unlink($f); }
     flock($lk, LOCK_UN); fclose($lk);
     return $js;
 }
 
-if (PHP_SAPI === 'cli') { renovarTodo($FEEDS, $DIR, 540, $MAX); echo "ok\n"; exit; }
+/**
+ * v110: medios cuyo feed trae solo dos líneas (El Tiempo, BBC, La República, Portafolio…). Al abrir una de sus notas,
+ * el servidor lee una vez la página de esa nota y guarda la entrada: hasta ~1.500 caracteres del comienzo, con crédito y
+ * enlace a la nota completa. Cada nota se descarga una sola vez para todos los usuarios (cache/notas/), solo enlaces que
+ * ya están en los feeds del portal, y con un tope de descargas por minuto para no cargar a los medios.
+ */
+function textoPagina($html, $titulo) {
+    $html = (string) $html; if ($html === '') return '';
+    // 1) Datos estructurados (JSON-LD): muchos medios ponen ahí el cuerpo de la nota (articleBody).
+    $cuerpo = ''; $desc = '';
+    if (preg_match_all('/<script[^>]+application\/ld\+json[^>]*>(.*?)<\/script>/is', $html, $ms)) {
+        $pila = [];
+        foreach ($ms[1] as $j) { $d = json_decode(trim(html_entity_decode($j, ENT_QUOTES | ENT_HTML5, 'UTF-8')), true) ?? json_decode(trim($j), true); if (is_array($d)) $pila[] = $d; }
+        while ($pila) {
+            $d = array_pop($pila);
+            if (isset($d['articleBody']) && is_string($d['articleBody']) && mb_strlen($d['articleBody'], 'UTF-8') > mb_strlen($cuerpo, 'UTF-8')) $cuerpo = $d['articleBody'];
+            if (isset($d['description']) && is_string($d['description']) && isset($d['@type']) && preg_match('/Article/i', is_array($d['@type']) ? implode(' ', $d['@type']) : $d['@type'])) $desc = $d['description'];
+            foreach ($d as $v) if (is_array($v)) $pila[] = $v;
+        }
+    }
+    // 2) Los párrafos del cuerpo en la página (conservan el orden y los subtítulos).
+    $bloques = [];
+    $prev = libxml_use_internal_errors(true);
+    $dom = new DOMDocument();
+    if (@$dom->loadHTML('<?xml encoding="utf-8"?>' . $html, LIBXML_NONET | LIBXML_NOWARNING | LIBXML_NOERROR)) {
+        $xp = new DOMXPath($dom);
+        $fuera = 'ancestor::aside or ancestor::nav or ancestor::footer or ancestor::header or ancestor::figure or ancestor::form'
+               . ' or ancestor::*[contains(@class,"relacionad") or contains(@class,"related") or contains(@class,"newsletter") or contains(@class,"share") or contains(@class,"comment") or contains(@class,"promo") or contains(@class,"recomend") or contains(@class,"tambien") or contains(@class,"widget") or contains(@class,"caption") or contains(@class,"author") or contains(@class,"autor")]';
+        $mejor = null; $max = 0;
+        foreach (['//*[@itemprop="articleBody"]', '//article', '//main', '//body'] as $q) {
+            foreach ($xp->query($q) as $c) {
+                $n = 0; foreach ($xp->query(".//p[not($fuera)]", $c) as $pn) { $l = mb_strlen(trim($pn->textContent), 'UTF-8'); if ($l >= 60) $n += $l; }
+                if ($n > $max) { $max = $n; $mejor = $c; }
+            }
+            if ($max > 600) break;
+        }
+        if ($mejor) {
+            $h = '';
+            foreach ($xp->query(".//p[not($fuera)] | .//h2[not($fuera)] | .//h3[not($fuera)]", $mejor) as $nd) {
+                $t = htmlspecialchars(trim($nd->textContent), ENT_QUOTES, 'UTF-8');
+                $h .= $nd->nodeName === 'p' ? "<p>$t</p>" : "<h3>$t</h3>";
+            }
+            $bloques = parrafos($h, $titulo);
+        }
+    }
+    libxml_clear_errors(); libxml_use_internal_errors($prev);
+    $ld = $cuerpo !== '' ? parrafos('<p>' . htmlspecialchars(preg_replace('/\s+/u', ' ', strip_tags($cuerpo)), ENT_QUOTES, 'UTF-8') . '</p>', $titulo) : [];
+    $lb = mb_strlen(implode(' ', $bloques), 'UTF-8'); $ll = mb_strlen(implode(' ', $ld), 'UTF-8');
+    $ps = $ll > $lb + 300 ? $ld : $bloques;
+    if (!$ps && $desc !== '') $ps = parrafos('<p>' . htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') . '</p>', $titulo);
+    return escoger($ps, 1500, 6);
+}
+function descargarNota($url) {
+    $ch = nuevoCurl($url); $buf = '';
+    curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
+    curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($c, $d) use (&$buf) { $buf .= $d; return strlen($buf) > 3000000 ? 0 : strlen($d); });
+    curl_exec($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    return $code >= 200 && $code < 400 ? $buf : '';
+}
+/** Cupo de descargas de páginas por minuto (para todos los usuarios juntos). */
+function cupoNotas($DIR, $tope = 30) {
+    $f = "$DIR/notas-ritmo.json"; $h = fopen($f, 'c+'); if (!$h) return false;
+    flock($h, LOCK_EX); $d = json_decode(stream_get_contents($h), true) ?: []; $m = (int) floor(time() / 60);
+    if (($d['m'] ?? 0) !== $m) $d = ['m' => $m, 'n' => 0];
+    $ok = $d['n'] < $tope; if ($ok) $d['n']++;
+    ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); flock($h, LOCK_UN); fclose($h);
+    return $ok;
+}
+
+if (PHP_SAPI === 'cli') {
+    renovarTodo($FEEDS, $DIR, 540, $MAX);
+    echo "ok\n"; exit;
+}
 
 if (isset($_GET['todo'])) {
     $T = "$DIR/todo.json";
@@ -305,6 +418,31 @@ if (isset($_GET['ext'])) {
     foreach ((is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []) as $it) if (!empty($it['ext'])) $x[$it['link']] = $it['ext'];
     echo json_encode(['x' => (object) $x], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
 }
+if (isset($_GET['nota'])) {
+    // v110: entrada de la nota leída de su página, para medios cuyo feed trae solo dos líneas. Una descarga por nota para todos.
+    $k = preg_replace('/[^a-z]/', '', strtolower((string) ($_GET['f'] ?? '')));
+    $link = (string) $_GET['nota'];
+    if (!isset($FEEDS[$k]) || in_array($k, $GNEWS) || !preg_match('#^https?://#i', $link)) salir(400, ['error' => 'nota desconocida']);
+    $D = "$DIR/notas"; if (!is_dir($D)) @mkdir($D, 0755, true);
+    $cf = "$D/" . md5($link) . '.json';
+    $leer = function () use ($cf) { if (!is_file($cf)) return null; $d = json_decode(file_get_contents($cf), true); if (!is_array($d)) return null; $vida = ($d['t'] ?? '') !== '' ? 7 * 86400 : 6 * 3600; return time() - filemtime($cf) < $vida ? $d : null; };
+    if ($d = $leer()) { header('Cache-Control: public, max-age=86400'); echo json_encode(['t' => $d['t']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+    // Solo enlaces que están en los feeds del portal: no es un proxy abierto.
+    $item = null; $f = "$DIR/v3-$k.json";
+    foreach ((is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []) as $it) if (($it['link'] ?? '') === $link) { $item = $it; break; }
+    if (!$item) salir(404, ['error' => 'nota desconocida']);
+    if (!empty($item['ext'])) { echo json_encode(['t' => $item['ext']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+    $lk = fopen("$cf.lock", 'c'); if ($lk) flock($lk, LOCK_EX);   // si dos personas abren la misma nota, la segunda espera y lee la copia
+    if ($d = $leer()) { echo json_encode(['t' => $d['t']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+    header('Cache-Control: no-store');
+    if (!cupoNotas($DIR)) { echo json_encode(['t' => '', 'ocupado' => 1]); exit; }
+    @set_time_limit(20);
+    try { $t = textoPagina(descargarNota($link), $item['title'] ?? ''); } catch (Throwable $e) { $t = ''; }
+    if (mb_strlen($t, 'UTF-8') <= mb_strlen($item['summary'] ?? '', 'UTF-8') + 80) $t = '';
+    @file_put_contents($cf, json_encode(['t' => $t], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+    if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
+    echo json_encode(['t' => $t], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
+}
 if (isset($_GET['medir'])) {
     header('Cache-Control: no-store');
     $r = [];
@@ -315,6 +453,8 @@ if (isset($_GET['medir'])) {
         $r[$k] = ['notas' => $n, 'resumen' => $n ? round($s / $n) : 0, 'extracto' => $ce ? round($e / $ce) : 0, 'con_extracto' => $ce];
     }
     $T = "$DIR/todo.json"; $fa = "$DIR/fallas.json";
+    $nf = glob("$DIR/notas/*.json") ?: []; $nc = 0; foreach ($nf as $f) if (strlen((string) @file_get_contents($f)) > 12) $nc++;
+    $r['_notas'] = ['guardadas' => count($nf), 'con_texto' => $nc];
     $r['_estado'] = ['todo_hace_seg' => is_file($T) ? time() - filemtime($T) : null, 'memoria' => ini_get('memory_limit'), 'fallas' => is_file($fa) ? (json_decode(file_get_contents($fa), true) ?: []) : []];
     echo json_encode($r, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT); exit;
 }
