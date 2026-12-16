@@ -1141,12 +1141,21 @@ function abrirLector(x, lista, idx) {
       // Pide el texto largo; si este medio no da más, y la nota no trae resumen, muestra el de otro medio con la misma historia.
       pinta.vez = (pinta.vez || 0) + 1; const vez = pinta.vez, txt = c.querySelector('.l-txt'), av = c.querySelector('.lector .aviso');
       (async () => {
-        let t = await extLector.pedir(x), de = x; const corto = String(x.summary || '');
-        // Medios que solo dan una línea (o nada): se suma el texto de otro medio que cuenta la misma historia, con su crédito.
-        if (!t && corto.length < 200) { const g = grupoDe.get(x.link); for (const y of ((g && g.items) || [])) { if (y.link === x.link || y.src === x.src) continue; const ty = await extLector.pedir(y) || (String(y.summary || '').length > corto.length + 60 ? y.summary : ''); if (ty) { t = ty; de = y; break; } } }
-        if (!t || vez !== pinta.vez || !txt.isConnected) return;
-        txt.innerHTML = de === x ? extLector.html(t) : `${corto ? `<p>${esc(corto)}</p>` : ''}<small class="l-de">${corto ? 'Más contexto, según' : 'Así lo cuenta'} ${esc(de.src)}</small>${extLector.html(t)}`;
-        if (av) av.textContent = de !== x ? `${corto ? `Resumen de ${x.src}; contexto publicado por ${de.src}` : `Texto publicado por ${de.src}`}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`;
+        const t = await extLector.pedir(x), corto = String(x.summary || '').trim(), propio = t || corto;
+        // v104: si lo de este medio es corto, se suma el texto más completo de otro medio que cuenta la misma historia, con su crédito.
+        let mas = '', de = null;
+        if (propio.length < 500) {
+          const g = grupoDe.get(x.link), cands = ((g && g.items) || []).filter(y => y.link !== x.link && y.src !== x.src);
+          for (const y of cands) { const ty = await extLector.pedir(y) || String(y.summary || ''); if (ty.length > Math.max(propio.length + 150, mas.length)) { mas = ty; de = y; } if (mas.length > 900) break; }
+        }
+        if (vez !== pinta.vez || !txt.isConnected) return;
+        if (!t && !mas) return;
+        const base = t ? extLector.html(t) : corto ? `<p>${esc(corto)}</p>` : '';
+        const norm = q => q.toLowerCase().replace(/\W+/g, ' ').trim().slice(0, 60);
+        const yaDicho = new Set(String(propio).split(/\n{2,}/).map(norm));
+        const masH = mas ? extLector.html(mas.split(/\n{2,}/).filter(q => !yaDicho.has(norm(q))).join('\n\n')) : '';
+        txt.innerHTML = base + (masH ? `<small class="l-de">${base ? 'Más contexto, según' : 'Así lo cuenta'} ${esc(de.src)}</small>${masH}` : '');
+        if (av) av.textContent = masH ? `${base ? `Resumen de ${x.src}; contexto publicado por ${de.src}` : `Texto publicado por ${de.src}`}. La nota de ${x.src} abre en su sitio.` : `Fragmento publicado por ${x.src}. La nota completa abre en su sitio.`;
       })();
       const om = otrosMedios.l || []; c.querySelectorAll('.om-i').forEach(b => b.onclick = () => { metrica('otros_medios'); const y = om[+b.dataset.om], k = lista ? lista.indexOf(y) : -1; pinta(y, k >= 0 ? k : i); c.scrollTop = 0; });
     };
@@ -1701,7 +1710,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 104;
+const VER = 105;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2133,13 +2142,14 @@ const FEEDS_NAC = new Set(['ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'el
 const RE_COL = /colombi|betplay|dimayor|millonarios|atl[eé]tico nacional|am[eé]rica de cali|junior|santa fe|deportivo cali|medell[ií]n|once caldas|tolima|bucaramanga|pereira|james rodr|luis d[ií]az|egan bernal|nairo/i;
 const RE_DEP = {
   ciclismo: /ciclis|tour de francia|giro de italia|vuelta a espa|tour colombia|vuelta a colombia|pelot[oó]n|egan|nairo|rigoberto|pogacar|pogačar|vingegaard|contrarreloj|\buci\b|monumento/i,
-  tenis: /tenis|\batp\b|\bwta\b|grand slam|wimbledon|roland garros|abierto de australia|us open|alcaraz|sinner|djokovic|sabalenka|swiatek|copa davis|raqueta/i,
+  tenis: /tenis|\batp\b|\bwta\b|grand slam|wimbledon|roland garros|abierto de australia|us open|alcaraz|sinner|djokovic|sabalenka|swiatek|copa davis|raqueta|camila osorio|daniel gal[aá]n|nicol[aá]s mej[ií]a|emiliana arango|cer[uú]ndolo|etcheverry|sebasti[aá]n b[aá]ez|jo[aã]o fonseca|nicol[aá]s jarry|tabilo|haddad maia|colsanitas/i,
   mas: /\bnba\b|baloncesto|b[aá]squet|f[oó]rmula 1|\bf1\b|gran premio|atletismo|voleibol|v[oó]leibol|b[eé]isbol|\bmlb\b|grandes ligas|boxeo|\bufc\b|patinaje|\bbmx\b|nataci[oó]n|golf|verstappen|hamilton|lebron|levantamiento de pesas|ol[ií]mpic/i,
 };
 function notasDep() {
   const items = itemsCat('deporte');
   if (depDep !== 'futbol') {   // si casi no hay del deporte elegido, se muestran todas las deportivas
-    const f = items.filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)), h = $('#dNotSeg').previousElementSibling;
+    let f = items.filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)); const h = $('#dNotSeg').previousElementSibling;
+    if (depDep === 'tenis') { const lat = x => RE_TN_LAT.test(x.title + ' ' + x.summary) ? 1 : 0; f = f.map((x, i) => [x, i]).sort((a, b) => lat(b[0]) - lat(a[0]) || a[1] - b[1]).map(a => a[0]); }   // v104: primero colombianos y latinos
     if (h) h.textContent = f.length >= 2 ? `Noticias de ${depDep === 'mas' ? 'otros deportes' : depDep}` : 'Noticias deportivas';
     return f.length >= 2 ? f : items;
   }
@@ -2255,15 +2265,32 @@ function compactaTenis(j, tour) {
     for (const c of g.competitions || []) {
       const ty = (c.status || {}).type || {}, ks = (c.competitors || []).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
       if (ks.length < 2 || !ks[0].athlete || !ks[1].athlete) continue;
+      if (ks.some(k => /^(tbd|tba|bye|qualifier|por definir)$/i.test((k.athlete.displayName || '').trim()))) continue;   // v104: sin filas «por definir»
       const t = new Date(c.date).getTime(), st = ty.state || 'pre';
       if (st !== 'in' && (t < ahora - (st === 'post' ? 14 : 3) * 864e5 || t > ahora + 3 * 864e5)) continue;   // v70: resultados de 2 semanas, próximos de 3 días
-      const jug = k => ({ n: k.athlete.shortName || k.athlete.displayName, full: k.athlete.displayName || '', flag: (k.athlete.flag || {}).href || '', rk: (k.curatedRank || {}).current || 0, win: !!k.winner,
+      const jug = k => ({ n: k.athlete.shortName || k.athlete.displayName, full: k.athlete.displayName || '', flag: (k.athlete.flag || {}).href || '', pais: (((k.athlete.flag || {}).href || '').match(/\/([a-z]{3})\.png/i) || [])[1] || '', rk: (k.curatedRank || {}).current || 0, win: !!k.winner,
         sets: (k.linescores || []).map(s => [s.value, s.tiebreak === undefined ? null : s.tiebreak]) });
       out.push({ id: c.id, f: c.date, st, det: ty.shortDetail || '', torneo: torneoEs(ev.shortName || ev.name), tour, ronda: rondaEs((c.round || {}).displayName), a: jug(ks[0]), b: jug(ks[1]) });
     }
   }
   return out.sort((a, b) => a.f.localeCompare(b.f)).slice(-200);
 }
+/* v104 · Tenis con foco en Colombia y Latinoamérica:
+   primero colombianos y latinos, luego grandes torneos y figuras; los torneos menores quedan plegados. */
+const TN_LAT = new Set('arg bra chi chl mex ecu per uru ury par pry bol ven crc cri dom pur pri esa slv gua gtm hon hnd pan cub nca nic'.split(' '));
+const RE_TN_LAT = /camila osorio|daniel gal[aá]n|nicol[aá]s mej[ií]a|emiliana arango|cer[uú]ndolo|etcheverry|sebasti[aá]n b[aá]ez|jo[aã]o fonseca|nicol[aá]s jarry|tabilo|haddad maia|navone|comesa[ñn]a|ugo carabelli|tom[aá]s barrios|garin|thiago monteiro|renata zarazua|podoroska|colsanitas|colombian|latinoameric/i;
+const RE_TN_FIG = /alcaraz|sinner|djokovic|zverev|fritz|draper|medvedev|rune|ruud|de minaur|shelton|mensik|men[sš]ík|fonseca|musetti|tsitsipas|tommy paul|sabalenka|swiatek|[sś]wi[aą]tek|gauff|rybakina|pegula|paolini|andreeva|zheng|keys|navarro|anisimova|osaka|mboko|svitolina/i;
+const RE_TN_GRAN = /australian open|abierto de australia|roland garros|french open|wimbledon|us open|finals|finales|masters|1000|davis|billie jean|united cup|indian wells|miami|madrid|roma|rome|montreal|toronto|cincinnati|shanghai|par[ií]s|bogot[aá]|r[ií]o|buenos aires|santiago|acapulco|monterrey|los cabos|guadalajara|s[aã]o paulo/i;
+const tnLat = k => k.pais === 'col' ? 3 : TN_LAT.has(k.pais) ? 2 : 0;
+function pesoTenis(m) {
+  const j = k => Math.max(tnLat(k), RE_TN_FIG.test(k.full || k.n) || (k.rk && k.rk <= 10) ? 1.5 : 0);
+  return Math.max(j(m.a), j(m.b)) + (RE_TN_GRAN.test(m.torneo) ? 1 : 0);
+}
+const tnEsLat = m => tnLat(m.a) || tnLat(m.b);
+// Calendario del año por meses (sin fechas exactas, que cambian cada temporada)
+const TN_CAL = [['Enero', 'Abierto de Australia'], ['Febrero', 'Gira sudamericana en arcilla: Buenos Aires, Río y Santiago; Acapulco'], ['Marzo', 'Indian Wells y Miami'],
+  ['Abril y mayo', 'Madrid y Roma'], ['Mayo y junio', 'Roland Garros'], ['Junio y julio', 'Wimbledon'], ['Agosto y septiembre', 'US Open'], ['Noviembre', 'Finales ATP y WTA, y Copa Davis']];
+const htmlTnCal = () => `<div class="pt-dia">La temporada, mes a mes</div><div class="tn-cal">${TN_CAL.map(([m, t]) => `<div><b>${m}</b><span>${t}</span></div>`).join('')}</div>`;
 function filaTenis(m, conTorneo) {
   const set = (s, otro) => s.map(([v, tb], i) => { const o = (otro[i] || [])[0]; return `<i class="${v > o ? 'g' : ''}">${v === null || v === undefined ? '' : Math.round(v)}${tb !== null && tb !== undefined ? `<sup>${tb}</sup>` : ''}</i>`; }).join('');
   const jug = (k, o) => `<div class="tn-j${m.st === 'post' && k.win ? ' gana' : ''}${m.st === 'post' && o.win ? ' pierde' : ''}">${k.flag ? `<img src="${esc(k.flag)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : '<i></i>'}<span>${esc(k.n)}${k.rk ? ` <small>(${k.rk})</small>` : ''}</span><b class="tn-s">${m.st === 'pre' ? '' : set(k.sets, o.sets)}</b></div>`;
@@ -2435,16 +2462,24 @@ function pintarOtro() {
   if (!otros.t) { box.innerHTML = otrosErr ? '<p class="err">No se pudieron cargar los datos. Revisa tu conexión.</p>' : '<span class="skel" style="height:180px"></span>'; return; }
   if (depDep === 'tenis') {
     const T = otros.tenis;
-    if (!T.length) { box.innerHTML = '<p class="vacio">No hay torneos ATP ni WTA en juego estos días. La temporada 2027 arranca en enero.</p>'; return; }
+    if (!T.length) { box.innerHTML = '<p class="vacio">No hay torneos ATP ni WTA en juego estos días. La temporada 2027 arranca en enero con el Abierto de Australia.</p>' + htmlTnCal(); return; }
     const porTorneo = L => [...new Set(L.map(m => m.torneo + ' · ' + m.tour))].map(k => `<div class="lg-h">${esc(k)}</div>${L.filter(m => m.torneo + ' · ' + m.tour === k).map(m => filaTenis(m)).join('')}`).join('');
+    // v104: colombianos y latinos primero, luego grandes torneos y figuras; lo demás plegado
+    const tramos = L => {
+      const lat = L.filter(tnEsLat), gran = L.filter(m => !tnEsLat(m) && pesoTenis(m) >= 1), resto = L.filter(m => !tnEsLat(m) && pesoTenis(m) < 1);
+      let h = (lat.length ? `<div class="pt-dia">Colombianos y latinos</div>${porTorneo(lat)}` : '') + (gran.length ? `<div class="pt-dia">Grandes torneos y figuras</div>${porTorneo(gran)}` : '');
+      if (resto.length) h += lat.length + gran.length ? `<details class="tn-mas"><summary>Ver otros torneos (${resto.length})</summary>${porTorneo(resto)}</details>` : `<p class="vacio">Esta semana no juegan colombianos, latinos ni figuras del circuito. Estos son los torneos en curso.</p>${porTorneo(resto)}`;
+      return { h, top: lat.length + gran.length };
+    };
     if (v === 'res') {
-      const res = T.filter(m => m.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, 24);
-      box.innerHTML = res.length ? porTorneo(res) : '<p class="vacio">Todavía no hay resultados en los torneos de esta semana.</p>';
+      const res = T.filter(m => m.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, 40), t = tramos(res);
+      box.innerHTML = res.length ? t.h + (t.top ? '' : htmlTnCal()) : '<p class="vacio">Todavía no hay resultados en los torneos de esta semana.</p>' + htmlTnCal();
       return;
     }
-    const vivo = T.filter(m => m.st === 'in'), prox = T.filter(m => m.st === 'pre').slice(0, 16);
-    box.innerHTML = vivo.length + prox.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${porTorneo(vivo)}` : '') + (prox.length ? `${vivo.length ? '<div class="pt-dia">Próximos</div>' : ''}${porTorneo(prox)}` : '')
-      : '<p class="vacio">No hay partidos programados en los próximos días. Toca Resultados para ver cómo terminaron los últimos.</p>';
+    const vivo = T.filter(m => m.st === 'in'), prox = T.filter(m => m.st === 'pre').slice(0, 30);
+    const tv = tramos(vivo), tp = tramos(prox);
+    box.innerHTML = vivo.length + prox.length ? (vivo.length ? `<div class="pt-dia">En vivo</div>${tv.h}` : '') + (prox.length ? `${vivo.length ? '<div class="pt-dia">Próximos</div>' : ''}${tp.h}` : '') + (tv.top + tp.top ? '' : htmlTnCal())
+      : '<p class="vacio">No hay partidos programados en los próximos días. Toca Resultados para ver cómo terminaron los últimos.</p>' + htmlTnCal();
     return;
   }
   box.innerHTML = htmlMas(v);
@@ -2454,7 +2489,7 @@ function aplicarDep() {
   const fut = depDep === 'futbol';
   sec.classList.toggle('otro-dep', !fut); $('#dOtro').hidden = fut;
   const d = DEPS.find(x => x.id === depDep);
-  if (!fut) $('#dAct').textContent = depDep === 'ciclismo' ? 'Resultados, calendario y noticias' : depDep === 'tenis' ? 'ATP y WTA · individuales' : 'NBA, NFL, NHL, Fórmula 1, UFC y más';
+  if (!fut) $('#dAct').textContent = depDep === 'ciclismo' ? 'Resultados, calendario y noticias' : depDep === 'tenis' ? 'Colombianos, latinos y grandes torneos · ATP y WTA' : 'NBA, NFL, NHL, Fórmula 1, UFC y más';
   $('#dOtroT').textContent = d.n;
   const ns = $('#dNotSeg'); ns.hidden = !fut; let hay = 0; if (!fut) try { hay = itemsCat('deporte').filter(x => RE_DEP[depDep].test(x.title + ' ' + x.summary)).length; } catch {}
   ns.previousElementSibling.textContent = fut || hay < 2 ? 'Noticias deportivas' : `Noticias de ${d.id === 'mas' ? 'otros deportes' : d.n.toLowerCase()}`;
@@ -3202,7 +3237,7 @@ const feedPortada = (() => {
   empezar();
   const act = fn => { acc.push(fn); return acc.length - 1; };
   const btnVer = (txt, fn) => `<button class="fd-ver" data-fa="${act(fn)}">${txt} <span aria-hidden="true">›</span></button>`;
-  const cab = (titulo, extra, color) => `<div class="fd-h"><span class="fd-k"${color ? ` style="--c:${color}"` : ''}><i></i>${titulo}</span>${extra || ''}</div>`;
+  const cab = (titulo, extra, color) => `<div class="fd-h"${color ? ` style="--c:${color}"` : ''}><span class="fd-k"><i></i>${titulo}</span>${extra || ''}</div>`;   // v104: el color va en toda la cabecera (línea de arriba)
   const fondo = (img, c) => `background-image:${img ? cssUrl(img) + ',' : ''}linear-gradient(135deg,${c || 'var(--a3)'},color-mix(in srgb,${c || 'var(--a3)'} 30%,var(--bg)))`;
   // Foto de una noticia con respaldo: si no hay foto o no carga, queda el logo y el nombre del medio sobre el color del tema.
   const conFoto = x => fotoOk(x.image);
@@ -3406,11 +3441,12 @@ const feedPortada = (() => {
   function bTenis() {
     if (!otrosFrescos()) return null;
     const ahora = Date.now(), est = m => m.st === 'in' ? 0 : m.st === 'pre' ? 1 : 2;
-    let L = otros.tenis.filter(m => m.st === 'in' || (m.st === 'pre' && new Date(m.f) - ahora < 36 * 36e5) || (m.st === 'post' && ahora - new Date(m.f) < 30 * 36e5))
-      .sort((a, b) => est(a) - est(b) || (est(a) === 2 ? b.f.localeCompare(a.f) : a.f.localeCompare(b.f))).slice(0, 4);
-    if (!L.length) L = otros.tenis.filter(m => m.st === 'post' && ahora - new Date(m.f) < 4 * 864e5).sort((a, b) => b.f.localeCompare(a.f)).slice(0, 3);   // v70: si no hay nada hoy, los últimos resultados
+    const T = otros.tenis.filter(m => pesoTenis(m) >= 1);   // v104: en el inicio solo latinos, figuras y grandes torneos
+    let L = T.filter(m => m.st === 'in' || (m.st === 'pre' && new Date(m.f) - ahora < 36 * 36e5) || (m.st === 'post' && ahora - new Date(m.f) < 30 * 36e5))
+      .sort((a, b) => est(a) - est(b) || pesoTenis(b) - pesoTenis(a) || (est(a) === 2 ? b.f.localeCompare(a.f) : a.f.localeCompare(b.f))).slice(0, 4);
+    if (!L.length) L = T.filter(m => m.st === 'post' && ahora - new Date(m.f) < 4 * 864e5).sort((a, b) => b.f.localeCompare(a.f)).slice(0, 3);   // v70: si no hay nada hoy, los últimos resultados
     if (!L.length) return null;
-    const vivos = otros.tenis.filter(m => m.st === 'in').length;
+    const vivos = T.filter(m => m.st === 'in').length;
     return { html: `${cab(vivos ? `Tenis · ${vivos} en vivo` : 'Tenis', btnVer('Ver tenis', aDep('tenis')), '#b5e61d')}
       <div class="cardx fd-fut" data-fa="${act(aDep('tenis'))}">${L.map(m => `<div class="fd-pt">${filaTenis(m, true)}</div>`).join('')}</div>` };
   }
