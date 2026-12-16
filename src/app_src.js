@@ -1128,7 +1128,7 @@ const extLector = (() => {
     try { const j = await getJSON('noticias.php?nota=' + encodeURIComponent(x.link) + '&f=' + encodeURIComponent(x.feed), 14000); const t = (j && j.t) || ''; if (t) guardar(x.link, t); return t; } catch { return ''; }
   }
   // Párrafos muy largos (copias viejas) se parten en frases para que se lean mejor.
-  const partir = q => { if (q.length <= 650) return [q]; const out = []; let cur = ''; for (const f of q.split(/(?<=[.!?…»”"])\s+(?=[«"“¿¡A-ZÁÉÍÓÚÑ0-9])/)) { if (cur && cur.length >= 280 && (cur + ' ' + f).length > 460) { out.push(cur); cur = f; } else cur = cur ? cur + ' ' + f : f; } if (cur) { if (out.length && cur.length < 120) out[out.length - 1] += ' ' + cur; else out.push(cur); } return out; };
+  const partir = q => { q = q.replace(/(?<=[.!?…»”"])\s*\((?:[^().]{35,220})\)\s*(?=[A-ZÁÉÍÓÚÑ¿¡«"“])/g, ' '); if (q.length <= 650) return [q]; const out = []; let cur = ''; for (const f of q.split(/(?<=[.!?…»”"])\s+(?=[«"“¿¡A-ZÁÉÍÓÚÑ0-9])/)) { if (cur && cur.length >= 280 && (cur + ' ' + f).length > 460) { out.push(cur); cur = f; } else cur = cur ? cur + ' ' + f : f; } if (cur) { if (out.length && cur.length < 120) out[out.length - 1] += ' ' + cur; else out.push(cur); } return out; };
   const html = t => {
     const bl = String(t).split(/\n{2,}/).map(q => q.trim()).filter(Boolean); let h = '', ul = [];
     const cerrar = () => { if (ul.length) { h += `<ul class="l-lista">${ul.map(q => `<li>${esc(q)}</li>`).join('')}</ul>`; ul = []; } };
@@ -1759,7 +1759,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 111;
+const VER = 112;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
