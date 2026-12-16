@@ -1645,6 +1645,12 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 .fd-fin .skel{width:100%;height:46px;border-radius:16px}
 .fd-h{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .fd-k{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:650;letter-spacing:-.005em}
+/* v104 · Cada bloque del inicio se nota: línea arriba con el color de la sección, título más grande y más aire entre bloques */
+.fd-lista{gap:34px}
+.fd-h{position:relative;padding-top:14px;border-top:1px solid var(--line)}
+.fd-h::before{content:"";position:absolute;top:-2px;left:0;width:46px;height:3px;border-radius:3px;background:var(--c,var(--a3))}
+.fd-h .fd-k{font-family:var(--serif);font-size:22px;font-weight:400;letter-spacing:-.012em;line-height:1.15}
+.fd-h .fd-k i{width:8px;height:8px;flex:none}
 .fd-k i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--a3));box-shadow:0 0 12px var(--c,var(--a3))}
 .fd-ver{font-size:12.5px;font-weight:600;color:var(--muted);padding:5px 2px;white-space:nowrap}
 .fd-ver span{color:var(--c,var(--a3))}
@@ -1791,6 +1797,8 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 .tn-j span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tn-j span small{color:var(--faint);font-size:11.5px}
 .tn-j.gana{font-weight:600}.tn-j.pierde{color:var(--muted)}
+.tn-mas{margin-top:10px}.tn-mas>summary{cursor:pointer;list-style:none;font-size:13.5px;font-weight:600;color:var(--muted);padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-align:center}.tn-mas>summary::-webkit-details-marker{display:none}.tn-mas[open]>summary{margin-bottom:6px}
+.tn-cal{display:grid;gap:6px;margin-top:4px}.tn-cal div{display:grid;grid-template-columns:118px 1fr;gap:10px;font-size:13.5px;padding:7px 0;border-bottom:1px solid var(--line)}.tn-cal b{font-weight:600}.tn-cal span{color:var(--muted)}
 .tn-s{display:flex;gap:3px;font-family:var(--mono);font-size:14px;font-weight:500}
 .tn-s i{font-style:normal;min-width:15px;text-align:center;color:var(--muted)}
 .tn-s i.g{color:var(--text);font-weight:700}
@@ -2118,7 +2126,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=104" defer onerror="__reparar()"></script>
+<script src="app.js?v=105" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

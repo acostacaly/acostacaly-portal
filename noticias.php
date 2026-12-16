@@ -147,10 +147,10 @@ function extracto($desc, $cont, $titulo, $resumen) {
     $ps = $lb > $la + 60 ? $b : $a;
     $sel = []; $n = 0;
     foreach ($ps as $p) {
-        if (count($sel) >= 3 || $n >= 650) break;
+        if (count($sel) >= 5 || $n >= 1100) break;   // v104: hasta 5 párrafos (~1.500 caracteres) para un resumen ampliado más completo
         $lp = mb_strlen($p, 'UTF-8');
-        if ($n + $lp > 1000) {
-            $c = mb_substr($p, 0, 1000 - $n, 'UTF-8');
+        if ($n + $lp > 1500) {
+            $c = mb_substr($p, 0, 1500 - $n, 'UTF-8');
             if (preg_match('/^(.{80,}[.!?…»”"])\s/su', $c . ' ', $m)) { $sel[] = $m[1]; }
             elseif (!$sel) { $sel[] = preg_replace('/\s+\S*$/u', '', $c) . '…'; }
             break;
