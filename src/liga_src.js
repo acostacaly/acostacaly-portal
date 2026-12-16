@@ -4,8 +4,8 @@
    Habla con /liga.php. Sin registro: solo un apodo y, si la persona quiere, su ciudad.
    ========================================================= */
 const LIGA_URL = '/liga.php';
-const JNOM = { bloques: 'Bloques', sudoku: 'Sudoku', acueducto: 'Acueducto', fruteria: 'Frutería', palabra: 'Revuelto' };
-const JEMO = { bloques: '🧱', sudoku: '🧩', acueducto: '💧', fruteria: '🍓', palabra: '🔀' };
+const JNOM = { bloques: 'Bloques', sudoku: 'Sudoku', acueducto: 'Acueducto', fruteria: 'Frutería', palabra: 'Enredo' };
+const JEMO = { bloques: '🧱', sudoku: '🧩', acueducto: '💧', fruteria: '🍓', palabra: '🧶' };
 let JOP = null;   // opciones del próximo juego que se abre (un reto que llegó por enlace)
 const tomarOp = () => { const o = JOP; JOP = null; return o; };
 const semAzar = () => 1 + Math.floor(Math.random() * 2e9);
@@ -87,7 +87,7 @@ function ligaRival(lg, cont, total) {
   const quien = rv.fa ? `👻 Corres contra <b>${esc(rv.apodo)}</b>${rv.ciudad ? ` <small>${esc(rv.ciudad)}</small>` : ''}` : `⚔️ Reto de <b>${esc(rv.apodo)}</b>`;
   const quitar = rv.fa ? '<button class="lg-rv-x" data-nf aria-label="Jugar sin fantasma" title="Jugar sin fantasma">✕</button>' : '';
   const conQuitar = () => { const b = caja.querySelector('[data-nf]'); if (b) b.onclick = () => { lg.nf = 1; caja.remove(); }; };
-  if (lg.j === 'palabra' && (rv.info || {}).intentos) {   // partida de la Palabra vieja (antes del Revuelto)
+  if (lg.j === 'palabra' && (rv.info || {}).intentos) {   // partida de la Palabra vieja (antes del Enredo)
     const i = rv.info;
     caja.innerHTML = `<div class="lg-rv-t"><span>${quien}</span><span>${i.ok ? `la adivinó en ${plural(i.intentos, 'intento')}` : 'no la adivinó'}${i.t ? ' · ' + fmtT(i.t) : ''}</span>${quitar}</div>`;
     conQuitar(); return;
@@ -294,7 +294,7 @@ function ligaJugarDia(j) {
   const n = nJuego();
   if (j === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
   else if (j === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
-  else if (j === 'palabra') hojaJuego(`Revuelto del día #${n}`, 'palabra', () => jPalabra(true));
+  else if (j === 'palabra') hojaJuego(`Enredo del día #${n}`, 'palabra', () => jPalabra(true));
   else if (j === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
   else if (j === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
 }
@@ -373,14 +373,14 @@ async function ligaAbrirReto(c) {
   // Si el reto es el tablero de hoy y todavía no lo has jugado, se juega como tu partida del día (cuenta para los dos).
   const delDia = semD && R.semilla === semD && R.nivel === (R.juego === 'palabra' ? '' : 'medio');
   const yaDia = delDia && (h => h && (R.juego !== 'palabra' || h.v === 2))(store.get(hist, {})[f]);
-  if (R.juego === 'palabra' && yaDia) { toast('Ese reto es el Revuelto de hoy y ya lo jugaste'); hojaJuego(`Revuelto del día #${nJuego()}`, 'palabra', () => jPalabra(true)); return; }
+  if (R.juego === 'palabra' && yaDia) { toast('Ese reto es el Enredo de hoy y ya lo jugaste'); hojaJuego(`Enredo del día #${nJuego()}`, 'palabra', () => jPalabra(true)); return; }
   const titulo = `Reto de ${R.autor.apodo}`;
   JOP = op;
   if (R.juego === 'bloques') hojaJuego(titulo, 'bloques', jBloques);
   else if (R.juego === 'sudoku') hojaJuego(delDia && !yaDia ? `Sudoku del día #${nJuego()}` : titulo, 'sudoku', () => jSudoku(delDia && !yaDia, op.nivel));
   else if (R.juego === 'acueducto') hojaJuego(delDia && !yaDia ? `Acueducto del día #${nJuego()}` : titulo, 'acueducto', () => jAcueducto(delDia && !yaDia, op.nivel));
   else if (R.juego === 'fruteria') hojaJuego(delDia && !yaDia ? `Frutería del día #${nJuego()}` : titulo, 'fruteria', () => jFruteria(delDia && !yaDia, op.nivel));
-  else if (R.juego === 'palabra') hojaJuego(delDia ? `Revuelto del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
+  else if (R.juego === 'palabra') hojaJuego(delDia ? `Enredo del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
 }
 /* ---------- Fase 5: Conecta 4 en vivo, uno contra uno ----------
    El servidor guarda la sala y valida cada jugada; el teléfono solo pinta lo que el servidor dice.
