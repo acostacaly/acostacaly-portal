@@ -1759,7 +1759,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 116;
+const VER = 117;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -3421,7 +3421,7 @@ const feedPortada = (() => {
   const JG = () => { const n = nJuego(), f = ymd(hoy0()), h = k => (store.get(k, {})[f] || {}).ok;
     return [
       { a: 'sudoku', t: `Sudoku del día #${n}`, d: 'Uno nuevo cada día, nivel medio.', ic: '🧩', ok: h('sudHist'), c: '#4cc3ff' },
-      { a: 'palabra', t: `Enredo del día #${n}`, d: 'Desenreda 5 palabras con una pista. El mismo para todos.', ic: '🧶', ok: (store.get('palHist', {})[f] || {}).v === 2, c: '#ffb020' },
+      { a: 'palabra', t: `Enredo del día #${n}`, d: 'Desenreda 5 palabras. Fácil, medio o difícil, el mismo para todos.', ic: '🧶', ok: ['palHist', 'palHist_f', 'palHist_d'].some(k => (store.get(k, {})[f] || {}).v === 2), c: '#ffb020' },
       { a: 'acueducto', t: `Acueducto del día #${n}`, d: 'Gira los tubos y lleva el agua a todas las casas.', ic: '🚰', ok: h('acuHist'), c: '#22d3ee' },
       { a: 'fruteria', t: `Frutería del día #${n}`, d: 'Ordena las frutas por vaso y prepara los jugos.', ic: '🍓', ok: h('frHist'), c: '#ff7eb6' },
       { a: 'bloques', t: 'Bloques', d: store.get('rec:bloques', 0) ? `Tu récord: ${nf(store.get('rec:bloques', 0), 0)}. ¿Lo superas?` : 'Encaja piezas, completa líneas y encadena combos.', ic: '🟩', c: '#7be495' },

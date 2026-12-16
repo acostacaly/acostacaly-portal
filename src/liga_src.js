@@ -17,8 +17,11 @@ async function ligaApi(a, d = {}) {
   const y = ligaYo(), cuerpo = { a, ...d }; if (y) { cuerpo.id = y.id; cuerpo.token = y.token; }
   let r, j = {};
   const t0 = performance.now();
-  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store' }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; const sv = r.headers ? parseFloat(r.headers.get('X-Liga-Ms')) : NaN; if (sv >= 0) LIGA_SRV = LIGA_SRV ? LIGA_SRV * .6 + sv * .4 : sv; }
-  catch { const e = new Error('Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
+  // Sin respuesta en 15 s se corta: así nada se queda "registrando" para siempre (v117).
+  const ctl = window.AbortController ? new AbortController() : null, corte = ctl && setTimeout(() => ctl.abort(), 15000);
+  try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store', signal: ctl ? ctl.signal : undefined }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; const sv = r.headers ? parseFloat(r.headers.get('X-Liga-Ms')) : NaN; if (sv >= 0) LIGA_SRV = LIGA_SRV ? LIGA_SRV * .6 + sv * .4 : sv; }
+  catch (x) { const e = new Error(x && x.name === 'AbortError' ? 'La liga tardó demasiado en responder.' : 'Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
+  finally { if (corte) clearTimeout(corte); }
   try { j = await r.json(); } catch {}
   if (!r.ok || j.error) {
     if (r.status === 401 && y) store.set('ligaYo', null);   // el apodo de este teléfono ya no existe en el servidor
@@ -192,7 +195,8 @@ function ligaFin(card, o) {
   lg.f = 1; if (lg.pintaRival) lg.pintaRival();
   let box = card.querySelector('.lg-fin'); if (!box) { box = document.createElement('div'); box.className = 'lg-fin'; const a = card.querySelector('.acc2'); if (a) a.before(box); else card.appendChild(box); }
   if (lg.x) { if (lg.m === 'dia') box.innerHTML = '<p class="faint">Esta partida empezó antes de que existiera la liga. La próxima ya cuenta para el ranking.</p>'; else box.remove(); return; }
-  const retar = `<button class="btn lg-retar" data-retar>⚔️ Retar a un amigo</button>`;
+  const I = { trofeo: '🏆', retar: '⚔️', fantasma: '👻', ...(o.ic || {}) };   // un juego puede pasar sus propios íconos
+  const retar = `<button class="btn lg-retar" data-retar>${I.retar} Retar a un amigo</button>`;
   const conectar = () => { const b = box.querySelector('[data-retar]'); if (b) b.onclick = () => ligaRetar(lg, info); };
   const yo = ligaYo();
   // Partida libre: no se publica nada hasta que la persona decide retar a alguien.
@@ -203,7 +207,7 @@ function ligaFin(card, o) {
     box.querySelector('[data-ap]').onclick = async () => { if (await ligaApodo()) ligaFin(card, o); };
     return;
   }
-  box.innerHTML = '<p class="faint lg-carga">Registrando tu resultado…</p>';
+  box.innerHTML = '<p class="faint lg-carga"><i class="lg-gira" aria-hidden="true"></i>Registrando tu resultado…</p>';
   const pend = [];
   if (lg.m === 'dia') pend.push(ligaEnviar(lg, info, 'dia'));
   if (lg.r) pend.push(ligaEnviar(lg, info, 'reto').then(() => ligaApi('reto', { c: lg.r })));
@@ -211,15 +215,18 @@ function ligaFin(card, o) {
     if (!box.isConnected) return;
     let h = '';
     if (lg.m === 'dia') { const r = rs[0];
-      h += `<div class="lg-pos"><span>🏆</span><div><b>Puesto ${r.pos} de ${r.total}</b> hoy en Colombia${r.posC ? `<br><small>${r.posC} de ${r.totalC} en ${esc(yo.ciudad)}</small>` : ''}${lg.j === 'bloques' && !r.nuevo && !r.mejoro ? '<br><small>En el ranking queda tu mejor partida de hoy.</small>' : ''}</div></div>`; }
+      h += `<div class="lg-pos"><span>${I.trofeo}</span><div><b>Puesto ${r.pos} de ${r.total}</b> hoy en Colombia${r.posC ? `<br><small>${r.posC} de ${r.totalC} en ${esc(yo.ciudad)}</small>` : ''}${lg.j === 'bloques' && !r.nuevo && !r.mejoro ? '<br><small>En el ranking queda tu mejor partida de hoy.</small>' : ''}</div></div>`; }
       if (lg.rv && lg.rv.fa && !lg.nf) { const menor = lg.j !== 'bloques', a = lg.rv.valor, b = rs[0].valor, gane = menor ? b < a : b > a;
-        h += `<p class="lg-fa">👻 ${b === a ? `Empataste con el fantasma de <b>${esc(lg.rv.apodo)}</b>` : gane ? `Le ganaste al fantasma de <b>${esc(lg.rv.apodo)}</b>` : `El fantasma de <b>${esc(lg.rv.apodo)}</b> te ganó esta vez`}.</p>`; }
+        h += `<p class="lg-fa">${I.fantasma} ${b === a ? `Empataste con el fantasma de <b>${esc(lg.rv.apodo)}</b>` : gane ? `Le ganaste al fantasma de <b>${esc(lg.rv.apodo)}</b>` : `El fantasma de <b>${esc(lg.rv.apodo)}</b> te ganó esta vez`}.</p>`; }
     if (lg.r) h += ligaTablaReto(rs[rs.length - 1], yo);
-    if (lg.m === 'dia') h += `<button class="btn lg-verrk" data-rk>🏆 Ver el ranking de hoy</button>`;
+    if (lg.m === 'dia') h += `<button class="btn lg-verrk" data-rk>${I.trofeo} Ver el ranking de hoy</button>`;
     box.innerHTML = h + retar; conectar();
     const rk = box.querySelector('[data-rk]'); if (rk) rk.onclick = () => ligaRanking(lg.j);
     if (lg.r) { const t = box.querySelector('.lg-tab .yo'); if (t) brinco(t, 1.06, 320); }
-  }).catch(e => { if (box.isConnected) { box.innerHTML = `<p class="faint">No entró a la liga: ${esc(e.message)}</p>`; if (lg.tk) { box.innerHTML += retar; conectar(); } } });
+  }).catch(e => { if (box.isConnected) {
+    box.innerHTML = `<p class="faint">No entró a la liga: ${esc(e.message)}</p>${e.code === 0 || e.code >= 500 || e.code === 429 ? '<button class="btn" data-otra>Intentar de nuevo</button>' : ''}`;
+    const b = box.querySelector('[data-otra]'); if (b) b.onclick = () => ligaFin(card, o);
+    if (lg.tk) { box.insertAdjacentHTML('beforeend', retar); conectar(); } } });
 }
 function ligaTablaReto(R, yo) {
   const t = R.tabla || [], i = t.findIndex(f => f.jid === yo.id), a = R.autor;
@@ -571,6 +578,7 @@ function ligaInvitar(c) {
 .lg-fin{margin:14px 0 2px;padding:12px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--accent) 6%,transparent);text-align:left;display:grid;gap:10px}
 .lg-fin p{margin:0;font-size:13.5px;line-height:1.4}.lg-fin .btn{justify-self:stretch}
 .lg-cta{color:var(--muted)}.lg-cta b{color:var(--text,inherit)}
+.lg-carga{display:flex;align-items:center;gap:9px}.lg-gira{flex:none;width:16px;height:16px;border-radius:50%;border:2px solid color-mix(in srgb,var(--text) 18%,transparent);border-top-color:var(--accent,#4cc3ff);animation:lgGira .8s linear infinite}@keyframes lgGira{to{transform:rotate(360deg)}}
 .lg-pos{display:flex;gap:10px;align-items:center;font-size:14px;line-height:1.35}.lg-pos>span{font-size:26px}.lg-pos small{color:var(--muted)}
 .lg-reto>b{display:block;font-size:15px;margin-bottom:6px}
 .lg-tab{list-style:none;margin:0;padding:0;display:grid;gap:3px}
