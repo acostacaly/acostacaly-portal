@@ -4,8 +4,8 @@
    Habla con /liga.php. Sin registro: solo un apodo y, si la persona quiere, su ciudad.
    ========================================================= */
 const LIGA_URL = '/liga.php';
-const JNOM = { bloques: 'Bloques', sudoku: 'Sudoku', acueducto: 'Acueducto', fruteria: 'Frutería', palabra: 'Palabra' };
-const JEMO = { bloques: '🧱', sudoku: '🧩', acueducto: '💧', fruteria: '🍓', palabra: '🔤' };
+const JNOM = { bloques: 'Bloques', sudoku: 'Sudoku', acueducto: 'Acueducto', fruteria: 'Frutería', palabra: 'Revuelto' };
+const JEMO = { bloques: '🧱', sudoku: '🧩', acueducto: '💧', fruteria: '🍓', palabra: '🔀' };
 let JOP = null;   // opciones del próximo juego que se abre (un reto que llegó por enlace)
 const tomarOp = () => { const o = JOP; JOP = null; return o; };
 const semAzar = () => 1 + Math.floor(Math.random() * 2e9);
@@ -63,6 +63,7 @@ const PROG = {
   sudoku: (v, tot) => `${v} de ${tot} casillas`,
   acueducto: (v, tot) => `${v} de ${tot} casas`,
   fruteria: (v, tot) => `${v} de ${tot} jugos`,
+  palabra: (v, tot) => `${v} de ${tot} palabras`,
 };
 function valorEn(curva, t) { let v = 0; for (const [ti, vi] of curva || []) { if (ti > t) break; v = vi; } return v; }
 // Duelo con fantasma: en las partidas del día, otra persona que ya jugó hoy corre contigo (su partida grabada).
@@ -86,8 +87,8 @@ function ligaRival(lg, cont, total) {
   const quien = rv.fa ? `👻 Corres contra <b>${esc(rv.apodo)}</b>${rv.ciudad ? ` <small>${esc(rv.ciudad)}</small>` : ''}` : `⚔️ Reto de <b>${esc(rv.apodo)}</b>`;
   const quitar = rv.fa ? '<button class="lg-rv-x" data-nf aria-label="Jugar sin fantasma" title="Jugar sin fantasma">✕</button>' : '';
   const conQuitar = () => { const b = caja.querySelector('[data-nf]'); if (b) b.onclick = () => { lg.nf = 1; caja.remove(); }; };
-  if (lg.j === 'palabra') {
-    const i = rv.info || {};
+  if (lg.j === 'palabra' && (rv.info || {}).intentos) {   // partida de la Palabra vieja (antes del Revuelto)
+    const i = rv.info;
     caja.innerHTML = `<div class="lg-rv-t"><span>${quien}</span><span>${i.ok ? `la adivinó en ${plural(i.intentos, 'intento')}` : 'no la adivinó'}${i.t ? ' · ' + fmtT(i.t) : ''}</span>${quitar}</div>`;
     conQuitar(); return;
   }
@@ -115,14 +116,14 @@ function ligaMeta(j, f) {
 function ligaCastigo(j, i) {
   const p = [];
   if (j === 'sudoku' && (i.err || i.pistas)) p.push(plural((i.err || 0) + (i.pistas || 0), 'fallo'));
-  if (j === 'acueducto' && i.pistas) p.push(plural(i.pistas, 'pista'));
+  if ((j === 'acueducto' || j === 'palabra') && i.pistas) p.push(plural(i.pistas, 'pista'));
   if (j === 'fruteria') { if (i.desh) p.push(plural(i.desh, 'deshecha')); if (i.can) p.push('canasta'); }
   return p.length ? ' · ' + p.join(' · ') : '';
 }
 function ligaRes(j, i, v) {
   i = i || {};
   if (j === 'bloques') return `${nf(i.pts ?? v, 0)} pts`;
-  if (j === 'palabra') return `${i.ok ? i.intentos + '/6' : 'X/6'}${i.t ? ' · ' + fmtT(i.t) : ''}`;
+  if (j === 'palabra' && i.intentos) return `${i.ok ? i.intentos + '/6' : 'X/6'}${i.t ? ' · ' + fmtT(i.t) : ''}`;
   return fmtT(i.t || 0) + ligaCastigo(j, i);
 }
 
@@ -179,7 +180,7 @@ async function ligaRetar(lg, info) {
     const r = lg.env && (lg.env.dia || lg.env.reto || lg.env.libre) || await ligaEnviar(lg, info, lg.m);
     const { codigo } = await ligaApi('retar', { partida: r.partida });
     const nom = JNOM[lg.j] + (lg.n && lg.j !== 'bloques' ? ` (${{ facil: 'fácil', medio: 'medio', dificil: 'difícil' }[lg.n] || lg.n})` : '');
-    const marca = lg.j === 'bloques' ? `hice ${nf(info.pts, 0)} puntos` : lg.j === 'palabra' ? (info.ok ? `la adiviné en ${plural(info.intentos, 'intento')}` : 'no la adiviné, a ver tú') : `lo resolví en ${fmtT(info.t)}`;
+    const marca = lg.j === 'bloques' ? `hice ${nf(info.pts, 0)} puntos` : lg.j === 'palabra' ? `armé las 5 palabras en ${fmtT(info.t)}${info.pistas ? ` con ${plural(info.pistas, 'pista')}` : ' sin pistas'}` : `lo resolví en ${fmtT(info.t)}`;
     metrica('liga:retar:' + lg.j);
     compartir(`${JEMO[lg.j]} Te reto en ${nom} de Hoy.: ${marca}. Mismo tablero para los dos. ¿Me ganas?\n${location.origin}/juegos/?reto=${codigo}`);
   } catch (e) { toast(e.message); }
@@ -293,7 +294,7 @@ function ligaJugarDia(j) {
   const n = nJuego();
   if (j === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
   else if (j === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
-  else if (j === 'palabra') hojaJuego(`Palabra del día #${n}`, 'palabra', () => jPalabra(true));
+  else if (j === 'palabra') hojaJuego(`Revuelto del día #${n}`, 'palabra', () => jPalabra(true));
   else if (j === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
   else if (j === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
 }
@@ -371,15 +372,15 @@ async function ligaAbrirReto(c) {
   const op = { modo: 'reto', reto: R.codigo, semilla: R.semilla, nivel: R.nivel || 'medio', rival: R.autor };
   // Si el reto es el tablero de hoy y todavía no lo has jugado, se juega como tu partida del día (cuenta para los dos).
   const delDia = semD && R.semilla === semD && R.nivel === (R.juego === 'palabra' ? '' : 'medio');
-  const yaDia = delDia && store.get(hist, {})[f];
-  if (R.juego === 'palabra' && yaDia) { toast('Ese reto es la Palabra de hoy y ya la jugaste'); hojaJuego(`Palabra del día #${nJuego()}`, 'palabra', () => jPalabra(true)); return; }
+  const yaDia = delDia && (h => h && (R.juego !== 'palabra' || h.v === 2))(store.get(hist, {})[f]);
+  if (R.juego === 'palabra' && yaDia) { toast('Ese reto es el Revuelto de hoy y ya lo jugaste'); hojaJuego(`Revuelto del día #${nJuego()}`, 'palabra', () => jPalabra(true)); return; }
   const titulo = `Reto de ${R.autor.apodo}`;
   JOP = op;
   if (R.juego === 'bloques') hojaJuego(titulo, 'bloques', jBloques);
   else if (R.juego === 'sudoku') hojaJuego(delDia && !yaDia ? `Sudoku del día #${nJuego()}` : titulo, 'sudoku', () => jSudoku(delDia && !yaDia, op.nivel));
   else if (R.juego === 'acueducto') hojaJuego(delDia && !yaDia ? `Acueducto del día #${nJuego()}` : titulo, 'acueducto', () => jAcueducto(delDia && !yaDia, op.nivel));
   else if (R.juego === 'fruteria') hojaJuego(delDia && !yaDia ? `Frutería del día #${nJuego()}` : titulo, 'fruteria', () => jFruteria(delDia && !yaDia, op.nivel));
-  else if (R.juego === 'palabra') hojaJuego(delDia ? `Palabra del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
+  else if (R.juego === 'palabra') hojaJuego(delDia ? `Revuelto del día #${nJuego()}` : titulo, 'palabra', () => jPalabra(delDia));
 }
 /* ---------- Fase 5: Conecta 4 en vivo, uno contra uno ----------
    El servidor guarda la sala y valida cada jugada; el teléfono solo pinta lo que el servidor dice.

@@ -150,7 +150,9 @@ function valorDe(string $juego, array $i, int $trans): int {
         case 'fruteria':
             $tiempo(5); return $t + 8 * int_($i['desh'] ?? 0, 0, 999) + (empty($i['can']) ? 0 : 30);
         case 'palabra':
-            $n = int_($i['intentos'] ?? 0, 1, 6); $tiempo(2 * $n);
+            // Revuelto (v110): cinco palabras; gana el menor tiempo y cada pista suma 10 s.
+            if (isset($i['pal'])) { if (int_($i['pal'], 0, 9) !== 5) falla('La partida no está completa.', 422); $tiempo(8); return $t + 10 * int_($i['pistas'] ?? 0, 0, 40); }
+            $n = int_($i['intentos'] ?? 0, 1, 6); $tiempo(2 * $n);   // la Palabra vieja (versiones guardadas en el teléfono)
             return (!empty($i['ok']) ? $n * 1000 : 7000) + min($t, 999);
     }
     falla('juego desconocido');
@@ -169,7 +171,7 @@ function curva($c): ?string {
     return $o ? json_encode($o) : null;
 }
 function infoPublica(array $i): string {
-    $ok = []; foreach (['t', 'pts', 'err', 'pistas', 'mov', 'desh', 'can', 'intentos', 'ok', 'lin', 'mc', 'pz', 'max', 'filas'] as $k) if (isset($i[$k])) $ok[$k] = $i[$k];
+    $ok = []; foreach (['t', 'pts', 'err', 'pistas', 'mov', 'desh', 'can', 'intentos', 'ok', 'pal', 'lin', 'mc', 'pz', 'max', 'filas'] as $k) if (isset($i[$k])) $ok[$k] = $i[$k];
     if (isset($ok['filas'])) $ok['filas'] = array_slice(array_map(fn($f) => preg_replace('/[^van]/', '', (string) $f), (array) $ok['filas']), 0, 6);   // solo colores, nunca las letras
     return json_encode($ok, JSON_UNESCAPED_UNICODE);
 }

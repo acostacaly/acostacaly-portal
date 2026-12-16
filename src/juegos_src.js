@@ -1,10 +1,28 @@
 'use strict';
 /* =========================================================
    Hoy · Juegos (v17) — se carga al abrir la pestaña Juegos
-   Bloques · Sudoku · Acueducto · Frutería · Conecta 4 · Palabra del día
+   Bloques · Sudoku · Acueducto · Frutería · Conecta 4 · Revuelto del día
    Capa común: cómo se juega, medallas, celebración, sonido, retos diarios y nivel de jugador.
    ========================================================= */
-const PALABRAS = 'ABEJA ABONO ACERO ACTOR AGUJA ALAMO ALDEA ALETA ALTAR ALZAR AMIGO ANCHO ANGEL ANIMO ANTES APODO ARBOL ARENA AREPA ARETE ARROZ ASADO ASTRO ATAJO ATLAS AUDAZ AUTOR AVENA AVISO AYUDA BAHIA BALON BANCO BANDA BARCO BARRO BELLO BICHO BINGO BOLSA BOMBA BORDE BRAZO BREVE BRISA BROMA BRUJA BUENA BUQUE BURRO CABLE CABRA CACAO CAIDA CALDO CALLE CALMA CALOR CAMPO CANAL CANOA CANTO CAPAZ CARNE CARRO CARTA CASCO CAUSA CAZAR CEBRA CERCA CERDO CESTA CHICO CHIVA CICLO CIELO CIFRA CINCO CIRCO CLARO CLASE CLAVE CLIMA COBRE COCHE COFRE COLOR COMER CORAL CORTE COSTA CREMA CRUCE CUERO CUEVA CULPA CURSO DANZA DEBIL DECIR DELTA DESEO DIOSA DISCO DOLOR DONDE DOSIS DRAMA DUCHA DUEÑO DULCE DUQUE ENANO ENERO ENVIO ERROR ETAPA EXITO EXTRA FALDA FALSO FALTA FANGO FAROL FAUNA FELIZ FERIA FIBRA FICHA FIERA FINCA FIRMA FLACO FLORA FONDO FORMA FRESA FRUTA FUEGO GAFAS GALLO GANAR GARZA GASTO GENTE GLOBO GOLPE GORDO GORRA GRADO GRANO GRASA GRAVE GRITO GRUPO GUAPO HABIL HACER HACHA HIELO HIMNO HOGAR HONGO HORNO HOTEL HUEVO HUMOR IGUAL JABON JARRA JAULA JOVEN JUEGO JUGAR JULIO JUNIO JUNTO JUSTO LABIO LAPIZ LARGO LATIR LAVAR LECHE LEJOS LENTO LEONA LETRA LIBRO LIDER LIMON LINEA LISTO LLAMA LLAVE LLENO LOCAL LUCHA LUGAR LUNES MADRE MANGO MARCO MAREO MARZO MAYOR MEDIO MEJOR MENOR MENTA MENTE METAL METRO MIEDO MIRAR MISMO MITAD MOLER MONTE MORAL MORIR MOSCA MOTOR MOVER MUCHO MUJER MUNDO MUSEO MUSGO NACER NADAR NAIPE NARIZ NEGRO NIEVE NOCHE NORTE NOVIA NUEVO NUNCA OLIVA ORDEN OREJA OTOÑO PADRE PAGAR PALMA PANAL PAPEL PARAR PARCE PARED PARTE PASAR PASTA PATIO PAUSA PAVOR PECHO PEDAL PEGAR PEINE PELEA PENAL PERLA PERRO PESCA PIANO PICAR PIEZA PILAR PINTA PINZA PISTA PLACA PLANO PLATA PLATO PLAYA PLAZA PLUMA POBRE PODER POEMA POETA POLLO POLVO PONER PRADO PRESA PRIMA PRISA PULPO PUNTO QUESO RADIO RAMPA RAZON RECTA REGLA REINA RELOJ REMAR RENTA RESTO RIFLE RIVAL ROBAR ROBLE RODAR ROLLO RONDA ROSAL RUANA RUBIO RUEDA RUIDO RUMBO SABIO SABOR SACAR SALIR SALSA SALTO SALUD SANTO SAUCE SECAR SELVA SERIE SEÑAL SEÑOR SIGLO SIGNO SILLA SOBRE SORDO SUAVE SUBIR SUCIO SUDOR SUELO SUEÑO TABLA TALLA TALLO TANGO TARDE TAREA TECHO TECLA TEJER TELAR TEMOR TENAZ TENIS TENOR TERCO TIBIO TIGRE TINTA TINTO TIRAR TOCAR TOMAR TONTO TORRE TORTA TOSCO TOTAL TRAGO TRAJE TRAMA TRAPO TRATO TRAZO TRIBU TRIGO TROPA TRUCO TUMBA TURNO UNIDO UNTAR USADO VAGON VALLE VALOR VAPOR VEJEZ VELOZ VENTA VERDE VIAJE VICIO VIDEO VIEJO VIGOR VIOLA VIRUS VISOR VISTA VIUDO VIVIR VOLAR VOTAR YEGUA YERNO ZANJA ZARPA ZORRO ZURDO'.split(' ');
+// Revuelto: palabras comunes del español de Colombia, por pista. Se escriben con tilde; las fichas van sin tilde (la Ñ se queda).
+const RV_BANCO = {
+  '🍲|Algo de comer': 'arepa tamal arroz queso yuca papa fríjol mazorca chorizo lenteja empanada sancocho ajiaco mondongo patacón morcilla lechona changua huevo pollo carne sopa torta galleta helado mojarra oblea pernil arequipe panela cuajada tajada hogao',
+  '🥤|Algo de tomar': 'tinto café jugo avena leche chicha gaseosa masato agua kumis refajo lulada limonada colada sorbete batido champús malteada salpicón tisana',
+  '🥭|Una fruta': 'mango guayaba lulo maracuyá papaya banano piña fresa limón pitahaya naranja curuba uchuva feijoa coco sandía pera manzana cereza durazno badea zapote guama níspero borojó aguacate melón ciruela toronja',
+  '🐾|Un animal': 'perro gato vaca caballo burro gallina conejo tigre león mono loro tucán cóndor iguana tortuga delfín ballena pulpo cangrejo chigüiro jaguar ardilla búho pato cerdo oveja cabra zorro cebra jirafa elefante culebra rana mariposa abeja hormiga zancudo gavilán garza paloma perico perezoso danta manatí colibrí tiburón caimán babilla',
+  '🏠|En la casa': 'mesa silla cama sofá lámpara espejo cortina nevera estufa olla sartén cuchara tenedor cuchillo plato vaso taza almohada cobija puerta ventana escoba trapero balde lavadora patio cocina toalla jabón hamaca armario sábana colchón cajón mantel techo escalera reloj',
+  '⚽|Un deporte o algo del deporte': 'fútbol balón arco tenis ciclismo boxeo natación patinaje tejo béisbol cancha árbitro penal raqueta medalla equipo estadio portero hincha gimnasia karate golf voleibol ajedrez atleta maratón trofeo pesas remo',
+  '🎶|Música y baile': 'cumbia salsa bambuco champeta guitarra tambor acordeón marimba tiple maracas canción coro baile parranda flauta piano trompeta violín gaita bolero merengue porro joropo reguetón tango ritmo orquesta disco',
+  '📍|Ciudad o pueblo de Colombia': 'Bogotá Medellín Cali Pereira Armenia Pasto Tunja Neiva Ibagué Popayán Montería Leticia Quibdó Cúcuta Caucasia Riohacha Yopal Mocoa Salento Filandia Mompox Guatapé Honda Girardot Tuluá Buga Cartago Ipiales Sogamoso Duitama Calarcá Turbo Arauca',
+  '👕|Ropa y accesorios': 'camisa pantalón zapato medias gorra chaqueta vestido falda corbata bufanda sudadera chanclas sandalia pijama cinturón sombrero blusa botas guantes ruana poncho bermuda overol abrigo bolso mochila carriel gafas camiseta',
+  '🌿|Naturaleza': 'playa montaña volcán selva bosque nube lluvia arcoíris palma árbol flor nevado laguna cascada páramo piedra arena luna estrella viento trueno rayo tierra isla valle ciénaga océano orquídea cerro desierto neblina rocío musgo',
+  '🧑‍🔧|Un oficio': 'médico profesor policía bombero panadero cajero mesero abogado pintor ganadero vaquero pescador piloto mecánico albañil cartero cocinero vendedor escritor dentista arriero minero barbero sastre modista plomero músico juez actor lotero taxista cantante',
+  '🖐️|Parte del cuerpo': 'cabeza mano brazo pierna rodilla codo hombro nariz oreja boca diente lengua ceja pestaña cabello espalda corazón pulmón hueso dedo cuello barriga tobillo muñeca cadera mejilla frente ombligo rostro labio cerebro estómago garganta pecho talón',
+  '🚌|Para moverse': 'buseta taxi moto carro avión barco canoa tren metro camión chiva lancha tractor patineta volqueta cicla velero planchón furgón',
+  '🎒|En el colegio': 'lápiz borrador cuaderno regla tijeras maleta tablero pupitre recreo tarea libro examen colores mapa tiza salón uniforme lonchera compás carpeta pegante rector boletín clase nota',
+  '🎄|Navidad y fiestas': 'navidad novena pesebre fiesta velitas regalo piñata globo carnaval feria desfile natilla buñuelo reyes farol luces brindis serenata ángel corona',
+  '🔨|Herramienta': 'martillo serrucho alicate tornillo clavo pala machete taladro pinza lija brocha rodillo hacha azadón tuerca manguera linterna cinta palustre nivel',
+};
 let J = null, limpiar = () => {};
 const compartir = txt => { const l = txt.split('\n'), url = l[l.length - 1].startsWith('http') ? l.pop() : ''; compartirTodo({ titulo: 'Hoy. · Juegos', texto: l.join('\n'), url, origen: 'juego' }); };
 const semillaJ = () => +ymd(hoy0()).replace(/-/g, '');
@@ -431,6 +449,41 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
 @keyframes jFlotaQ{0%,100%{opacity:0}20%,80%{opacity:1}}
 [data-theme=light] .j-flota{color:#0b1020;-webkit-text-stroke:0;text-shadow:0 2px 10px rgba(255,255,255,.8)}
 [data-theme=light] .j-flota.grande{background:linear-gradient(135deg,#ff9500,#ff3d7f);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 6px rgba(255,255,255,.9))}
+/* Revuelto (v110): pista arriba, casillas, fichas que se tocan y tres ayudas */
+.rv{gap:12px;width:100%;max-width:460px}
+.rv .j-cab{max-width:none}
+.rv-hud{display:flex;align-items:center;gap:10px}
+.rv-pts{display:flex;gap:5px}
+.rv-pts i{width:10px;height:10px;border-radius:50%;background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line)}
+.rv-pts i.act{background:#ffb020;box-shadow:0 0 0 3px color-mix(in srgb,#ffb020 30%,transparent)}
+.rv-pts i.v{background:#2ec27e;box-shadow:none}
+.rv-pts i.a{background:#ffb020;box-shadow:none;opacity:.75}
+.rv-t{font-family:var(--mono);font-size:15px;font-variant-numeric:tabular-nums;min-width:42px;text-align:right}
+.rv-tab{display:flex;flex-direction:column;align-items:center;gap:16px;width:100%}
+.rv-pista{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px;border-radius:18px;text-align:left;background:linear-gradient(150deg,color-mix(in srgb,#ffb020 20%,var(--card)),var(--card) 75%);border:1px solid color-mix(in srgb,#ffb020 30%,var(--line))}
+.rv-ic{font-size:34px;line-height:1}
+.rv-pista small{display:block;font-size:12px;color:var(--muted)}
+.rv-pista b{display:block;font-size:19px;font-weight:850;line-height:1.2}
+.rv-sl,.rv-fi{display:flex;gap:6px;justify-content:center;width:100%}
+.rv-c,.rv-f{--s:min(calc((100vw - 52px - (var(--n) - 1) * 6px) / var(--n)),56px,7.2dvh);width:var(--s);height:var(--s);flex:none;border-radius:12px;display:grid;place-items:center;padding:0;font-family:var(--mono);font-size:calc(var(--s) * .5);font-weight:800;color:var(--text);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.rv-c{border:2px dashed var(--line);background:transparent}
+.rv-c.cur{border-style:solid;border-color:color-mix(in srgb,#ffb020 60%,var(--line));animation:plCur 1.1s ease-in-out infinite}
+.rv-c.llena{border-style:solid;border-color:var(--a1);background:color-mix(in srgb,var(--a1) 10%,transparent)}
+.rv-c.fija{border-style:solid;border-color:#ffb020;background:color-mix(in srgb,#ffb020 22%,transparent);cursor:default}
+.rv-c.ok{border-color:#2ec27e;background:#2ec27e;color:#fff;animation:plGira .45s ease}
+.rv-sl.mal .rv-c.llena:not(.fija){border-color:#ff4757;background:color-mix(in srgb,#ff4757 14%,transparent)}
+.rv-f{border:0;background:linear-gradient(160deg,#ffc24d,#ff8a2b);color:#2a1600;box-shadow:0 4px 0 #b85d12,0 10px 18px -10px #ff8a2b;transition:transform .08s,box-shadow .08s;cursor:pointer}
+.rv-f:active{transform:translateY(3px);box-shadow:0 1px 0 #b85d12}
+.rv-f.usada{background:var(--card2);box-shadow:inset 0 0 0 1.5px var(--line);opacity:.4;cursor:default}
+.rv-acc{display:flex;gap:8px;justify-content:center;width:100%}
+.rv-acc .btn{flex:1;min-width:0;padding:10px 6px;font-size:14px;white-space:nowrap}
+.rv-acc small{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:3px;border-radius:9px;background:#ffb020;color:#2a1600;font-size:11px;font-weight:800}
+.rv-hechas{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.rv-hechas span{padding:5px 10px;border-radius:999px;font-size:13px;font-weight:700;background:color-mix(in srgb,#2ec27e 16%,var(--card));border:1px solid color-mix(in srgb,#2ec27e 35%,var(--line))}
+.rv-hechas span.a{background:color-mix(in srgb,#ffb020 16%,var(--card));border-color:color-mix(in srgb,#ffb020 35%,var(--line))}
+.rv-fin{gap:10px;width:100%}.rv-fin .rv-hechas{margin:6px 0}.rv-fin>span b{font-size:inherit;color:var(--text)}
+.rv-st{max-width:420px}.rv-st .pl-st-n div{flex:1}.rv-st .pl-st-n b{font-size:21px}
+@media (min-width:700px){.rv-c,.rv-f{--s:min(calc((460px - (var(--n) - 1) * 6px) / var(--n)),60px,7.2dvh)}}
 [data-theme=light] .bq-tab,[data-theme=light] .ac-t{box-shadow:inset 0 2px 8px rgba(15,23,42,.08)}`; document.head.appendChild(st); })();
 
 /* ---------- Capa de diversión: movimiento, chispas, textos que saltan (v28) ----------
@@ -507,8 +560,8 @@ const RETOS = [
   { id: 'sfac', j: 'sudokul', t: 'Resuelve un Sudoku libre sin errores', ok: (e, d) => e === 'sudoku_libre' && d.err === 0 },
   { id: 'c4g', j: 'c4', t: 'Gánale a la máquina en Conecta 4', ok: (e, d) => e === 'c4' && d.res === 'g' },
   { id: 'c4n', j: 'c4', t: 'Gánale a la máquina en Conecta 4 en Normal o Difícil', ok: (e, d) => e === 'c4' && d.res === 'g' && d.niv !== 'facil' },
-  { id: 'pdia', j: 'palabra', t: 'Adivina la Palabra del día', ok: (e, d) => e === 'palabra_dia' && d.ok },
-  { id: 'p4', j: 'palabra', t: 'Adivina la Palabra del día en 4 intentos o menos', ok: (e, d) => e === 'palabra_dia' && d.ok && d.t <= 4 },
+  { id: 'rdia', j: 'palabra', t: 'Resuelve el Revuelto del día', ok: (e, d) => e === 'palabra_dia' && d.ok },
+  { id: 'r0', j: 'palabra', t: 'Resuelve el Revuelto del día sin pedir pistas', ok: (e, d) => e === 'palabra_dia' && d.ok && d.p === 0 },
 ];
 function retosHoy() {
   const f = ymd(hoy0()); let R = store.get('retos', null);
@@ -548,7 +601,7 @@ const AYUDA = {
     ['Jugadas especiales', 'Enroque: arrastra el rey dos casillas hacia una torre y la torre salta a su lado. Coronación: el peón que llega al otro extremo se vuelve dama (u otra pieza). Al paso: si un peón rival avanza dos y queda junto al tuyo, puedes capturarlo en la siguiente jugada.'],
     ['Tablas y reloj', 'Es empate si el que mueve no tiene jugadas y no está en jaque (ahogado), si no quedan piezas para dar mate, si la posición se repite 3 veces o por acuerdo. En vivo cada uno tiene su reloj: si se te acaba, pierdes.']],
     'Medallas: ganarle a la máquina en Fácil bronce · Medio plata · Difícil oro. El botón 💡 activa o quita las explicaciones.'],
-  palabra: ['Palabra', [['Adivina', 'Escribe una palabra de 5 letras y toca Enviar. Tienes 6 intentos.'], ['Pistas de color', 'Verde: letra en su lugar. Amarillo: está en la palabra, en otro lugar. Gris: no está.'], ['Todos igual', 'La Palabra del día es la misma para todos. Compara tu resultado.']], 'Medallas: 1-2 intentos oro · 3-4 plata · 5-6 bronce'],
+  palabra: ['Revuelto', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Cinco palabras', 'Van de 4 a 7 letras. Si te trabas, 🔀 revuelve las fichas o pide una 💡 pista: te pone la siguiente letra.'], ['Todos igual', 'El Revuelto del día es el mismo para todos. Gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
 };
 function ayuda(id, alCerrar) {
   const [t, pasos, med] = AYUDA[id]; const ov = document.createElement('div'); ov.className = 'j-ayuda';
@@ -664,7 +717,7 @@ function filtrarJuegos(el, b) {
 function irAVivo() { setTimeout(() => { const b = J && J.querySelector('.lg-c4m'); if (!b) return; b.scrollIntoView({ behavior: QUIETO ? 'auto' : 'smooth', block: 'center' }); anima(b, [{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 0 3px var(--a1)', offset: .4 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 1100, easing: 'ease-out' }); }, 420); }
 function pintarJuegos() {
   const el = $('#jx'); if (!el) return;
-  const f = ymd(hoy0()), n = nJuego(), sd = store.get('sudHist', {})[f], pw = store.get('palHist', {})[f];
+  const f = ymd(hoy0()), n = nJuego(), sd = store.get('sudHist', {})[f], pw = (h => h && h.v === 2 ? h : null)(store.get('palHist', {})[f]);
   const rec = k => store.get('rec:' + k, 0), bq = store.get('bqJuego', null), R = retosHoy(), lv = nivelDe(store.get('jXP', 0)), rr = store.get('retosRacha', { u: '', n: 0 });
   const rachaVig = rr.u === f || rr.u === ymd(addD(hoy0(), -1)) ? rr.n : 0;
   const med = id => { const m = store.get('mejorMedalla:' + id, ''); return m ? `<span class="mini-med" style="--m:${MEDALLA[m][1]}" title="Mejor medalla: ${MEDALLA[m][0]}">★</span>` : ''; };
@@ -673,13 +726,13 @@ function pintarJuegos() {
   const sv = store.get('ajVivo', { g: 0, p: 0, j: 0 }), cv = store.get('c4Vivo', { g: 0, p: 0, j: 0 }), sa = store.get('ajStats', { g: 0, p: 0, j: 0 }), sc = store.get('c4Stats', { g: 0, p: 0, j: 0 });
   // Los cuatro del día, en el orden en que se proponen.
   const DIA = [
-    { id: 'palabra', a: 'palabra', t: 'Palabra', d: '5 letras, 6 intentos', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? (pw.ok ? `La sacaste en ${plural(pw.t, 'intento')}` : 'Hoy se escapó') : '' },
+    { id: 'palabra', a: 'palabra', t: 'Revuelto', d: 'Ordena las letras · 5 palabras', ok: !!pw, k: '#ffb020', k2: '#ff5a36', hecho: pw ? `Listo en ${fmtT(pw.t)}${pw.p ? '' : ' sin pistas'}` : '' },
     { id: 'sudoku', a: 'sudoku', t: 'Sudoku', d: 'Nivel medio, sin afán', ok: !!(sd && sd.ok), k: '#9b7bff', k2: '#4b3bd6', hecho: sd && sd.ok ? `Resuelto en ${fmtT(sd.t)}` : sd ? 'Sigue donde ibas' : '' },
     { id: 'acueducto', a: 'acueducto', t: 'Acueducto', d: 'Lleva el agua a todas las casas', ok: !!(hAcu && hAcu.ok), k: '#2bb8ff', k2: '#1a5fd6', hecho: hAcu && hAcu.ok ? `Listo en ${fmtT(hAcu.t)}` : '' },
     { id: 'fruteria', a: 'fruteria', t: 'Frutería', d: 'Ordena las frutas por vaso', ok: !!(hFr && hFr.ok), k: '#ff5fa8', k2: '#ff7a2e', hecho: hFr && hFr.ok ? `Lista en ${fmtT(hFr.t)}` : '' }
   ];
   const ART = {
-    palabra: '<span class="jg-pl"><i class="v">H</i><i class="a">O</i><i>Y</i></span>',
+    palabra: '<span class="jg-pl"><i class="a">Y</i><i>H</i><i class="v">O</i></span>',
     sudoku: '<span class="jg-sd">' + [5, '', 3, '', 7, '', 1, '', 9].map(x => `<i>${x}</i>`).join('') + '</span>',
     acueducto: '<span class="jg-em"><span>💧</span><span>🏠</span></span>',
     fruteria: '<span class="jg-em"><span>🍍</span><span>🍓</span><span>🥭</span></span>',
@@ -735,7 +788,7 @@ function pintarJuegos() {
     if (a === 'bloques') hojaJuego('Bloques', 'bloques', jBloques);
     else if (a === 'sudoku') hojaJuego(`Sudoku del día #${n}`, 'sudoku', () => jSudoku(true));
     else if (a === 'sudokul') hojaJuego('Sudoku', 'sudoku', () => jSudokuMenu());
-    else if (a === 'palabra') hojaJuego(`Palabra del día #${n}`, 'palabra', () => jPalabra(true));
+    else if (a === 'palabra') hojaJuego(`Revuelto del día #${n}`, 'palabra', () => jPalabra(true));
     else if (a === 'acueducto') hojaJuego(`Acueducto del día #${n}`, 'acueducto', () => jAcueducto(true));
     else if (a === 'acueductol') hojaJuego('Acueducto', 'acueducto', jAcueductoMenu);
     else if (a === 'fruteria') hojaJuego(`Frutería del día #${n}`, 'fruteria', () => jFruteria(true));
@@ -1449,99 +1502,176 @@ function jC4(niv) {
 }
 
 /* =========================================================
-   PALABRA DEL DÍA (con giro de letras y estadísticas)
+   REVUELTO DEL DÍA (v115): cinco palabras con las letras revueltas y una pista.
+   Reemplaza a la Palabra (5 letras, 6 intentos), que costaba arrancar. Usa el mismo id ('palabra'),
+   la misma semilla del día y las mismas claves (palHist, palProg) con v: 2, así no se pierde la racha.
    ========================================================= */
+const RV_LARGOS = [4, 5, 5, 6, 7];
+const rvNorm = s => s.toLowerCase().replace(/ñ/g, '\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0001/g, 'ñ').toUpperCase();
+const rvBonita = w => w.charAt(0).toUpperCase() + w.slice(1);
+const RV_PAL = (() => { const o = []; Object.entries(RV_BANCO).forEach(([k, txt], c) => { const [ic, pista] = k.split('|'); txt.split(' ').forEach(w => o.push({ w, l: rvNorm(w), c, ic, pista })); }); return o; })();
+// Revuelve sin dejar la palabra casi armada (ni empezando por su primera letra, si se puede).
+function rvRevolver(l, r) {
+  let mejor = null;
+  for (let k = 0; k < 40; k++) {
+    const a = shuffle([...l], r); if (a.join('') === l) continue;
+    const fijas = a.filter((x, q) => x === l[q]).length;
+    if (!mejor || fijas < mejor.f) mejor = { a, f: fijas };
+    if (fijas <= Math.floor(l.length / 4) && a[0] !== l[0]) return a;
+  }
+  return mejor ? mejor.a : [...l].reverse();
+}
+// Una palabra por largo, cada una de una pista distinta.
+function rvElegir(sem) {
+  const r = mulberry32(sem), usadas = new Set(), out = [];
+  for (const n of RV_LARGOS) {
+    let ops = RV_PAL.filter(p => p.l.length === n && !usadas.has(p.c));
+    const p = ops[Math.floor(r() * ops.length)]; usadas.add(p.c); out.push(p);
+  }
+  return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
+}
+// Las del día recorren cada lista en un orden fijo, de 3 en 3: una palabra no vuelve en semanas.
+// Depende solo de la semilla: un reto del día, abierto otro día, sale igual.
+const RV_ORDEN = {};
+function rvPalabras(sem) {
+  const b = (sem - 1) / 13, s = String(b);
+  if (!Number.isInteger(b) || !/^20\d{6}$/.test(s)) return rvElegir(sem);
+  const dia = Math.round((new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) - new Date(2026, 0, 1)) / 864e5);
+  const usadas = new Set(), out = [], r = mulberry32(sem), vez = {};
+  for (const n of RV_LARGOS) {
+    const L = RV_ORDEN[n] || (RV_ORDEN[n] = shuffle(RV_PAL.filter(p => p.l.length === n), mulberry32(7919 + n)));
+    const k = vez[n] = (vez[n] || 0) + 1, paso = RV_LARGOS.filter(x => x === n).length * 3;
+    let q = ((dia * paso + (k - 1) * 3) % L.length + L.length) % L.length, p = L[q];
+    for (let t = 0; t < L.length && usadas.has(p.c); t++) p = L[q = (q + 1) % L.length];
+    usadas.add(p.c); out.push(p);
+  }
+  return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
+}
 function jPalabra(diaria) {
   limpiar(); limpiar = () => {};
   const f = ymd(hoy0()), n = nJuego(), hist = store.get('palHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 1;
-  const sem = diaria ? semD : op ? op.semilla : semAzar(), sol = PALABRAS[Math.floor(mulberry32(sem)() * PALABRAS.length)];
-  const prog = store.get('palProg', null), enProg = diaria && prog && prog.fecha === f && prog.p === sol;
-  // Datos de la liga de esta partida (la del día se guarda con su progreso para no perder la ficha de inicio).
-  let lg = diaria && hist[f] ? hist[f].lg || null : enProg ? prog.lg || null : null;
-  if (!lg && !(diaria && hist[f])) { lg = ligaNueva('palabra', diaria ? 'dia' : 'libre', sem, '', op); if (enProg && prog.f.length) lg.x = 1; }
-  else if (lg && op && op.reto && !lg.r && !(diaria && hist[f])) { lg.r = op.reto; lg.rv = op.rival; }
+  const sem = diaria ? semD : op ? op.semilla : semAzar(), P = rvPalabras(sem), N = P.length;
+  const hoyH = diaria && hist[f] && hist[f].v === 2 ? hist[f] : null;   // una partida de la Palabra vieja no cuenta como jugada
+  const prog = store.get('palProg', null), enProg = diaria && !hoyH && prog && prog.v === 2 && prog.fecha === f && prog.s === sem;
+  let lg = hoyH ? hoyH.lg || null : enProg ? prog.lg || null : null;
+  if (!lg && !hoyH) { lg = ligaNueva('palabra', diaria ? 'dia' : 'libre', sem, '', op); if (enProg && (prog.i || prog.t)) lg.x = 1; }
+  else if (lg && op && op.reto && !lg.r && !hoyH) { lg.r = op.reto; lg.rv = op.rival; }
   if (lg) ligaFicha(lg);
   const rival = lg && lg.m === 'reto' && lg.rv;
-  let filas = diaria && hist[f] ? hist[f].f.slice() : diaria && prog && prog.fecha === f && prog.p === sol ? prog.f.slice() : [], act = '', fin = diaria && !!hist[f], girar = -1, sacude = false, letra = false, primera = true;
-  const eval_ = g => { const r = Array(5).fill('n'), q = sol.split(''); for (let k = 0; k < 5; k++) if (g[k] === q[k]) { r[k] = 'v'; q[k] = null; }
-    for (let k = 0; k < 5; k++) if (r[k] !== 'v') { const j = q.indexOf(g[k]); if (j >= 0) { r[k] = 'a'; q[j] = null; } } return r; };
-  const TEC = ['QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM⌫'];
-  const stats = () => { const v = Object.values(hist), dist = [0, 0, 0, 0, 0, 0]; v.forEach(h => { if (h.ok) dist[h.t - 1]++; }); const g = v.filter(h => h.ok).length, mx = Math.max(1, ...dist);
-    return `<div class="pl-st"><div class="pl-st-n"><div><b>${v.length}</b><small>jugadas</small></div><div><b>${v.length ? Math.round(g / v.length * 100) : 0}%</b><small>aciertos</small></div><div><b>${rachaDe('palHist')}</b><small>racha</small></div></div>
-      <div class="pl-dist">${dist.map((d, i) => `<div><span>${i + 1}</span><i style="width:${Math.max(6, d / mx * 100)}%"${hist[f] && hist[f].ok && hist[f].t === i + 1 ? ' class="hoy"' : ''}>${d}</i></div>`).join('')}</div></div>`; };
-  // Las teclas se pintan cuando terminan de voltear las fichas, no antes (así no se adelanta el resultado).
-  const estado = sin => { const est = {}; filas.forEach((g, i) => { if (i !== sin) eval_(g).forEach((r, k) => { const l = g[k], o = { v: 3, a: 2, n: 1 }; if (!est[l] || o[r] > o[est[l]]) est[l] = r; }); }); return est; };
-  const pintaTec = () => { const est = estado(-1); J.querySelectorAll('.pl-t [data-l]').forEach(b => { b.classList.remove('e-v', 'e-a', 'e-n'); if (est[b.dataset.l]) b.classList.add('e-' + est[b.dataset.l]); }); };
-  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t && !diaria) t.textContent = rival ? `Reto de ${rival.apodo}` : 'Palabra libre'; }
-  const pinta = () => {
-    const est = estado(girar), resuelta = filas.length && filas[filas.length - 1] === sol;
-    const rows = [...Array(6).keys()].map(k => { const g = filas[k], e = g ? eval_(g) : null, t = g || (k === filas.length && !fin ? act.padEnd(5) : '     ');
-      // La fila que se acaba de enviar se voltea letra por letra y el color aparece a mitad del giro.
-      const ac = k === filas.length && !fin && !resuelta;
-      return `<div class="pl-f${sacude && k === filas.length ? ' sacude' : ''}${ac ? ' act' : ''}${ac && k === 5 ? ' ultima' : ''}">${[...Array(5).keys()].map(j => `<span class="pl-c ${e && k !== girar ? 'e-' + e[j] : t[j].trim() ? 'llena' : ''}${k === girar ? ' gira' : ''}${ac && j === act.length ? ' cur' : ''}" style="${k === girar ? `animation-delay:${j * .13}s` : ''}">${t[j].trim()}</span>`).join('')}</div>`; }).join('');
-    const gano = filas.length && filas[filas.length - 1] === sol;
-    J.innerHTML = `<div class="pl">${cabecera('palabra')}<div class="pl-g">${rows}</div>
-      ${fin ? `<div class="pl-fin"><b>${gano ? '¡Bien!' : 'La palabra era'}</b>${gano ? '' : `<div class="pl-f pl-sol">${[...sol].map((l, j) => `<span class="pl-c e-v gira" style="animation-delay:${.3 + j * .13}s">${l}</span>`).join('')}</div>`}<span>${gano ? `La encontraste en ${plural(filas.length, 'intento')}.` : 'Se acabaron los intentos.'}</span>
-        ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otra' : 'Otra palabra'}</button></div></div>`
-      : `<div class="pl-t">${TEC.map(r => `<div>${[...r].map(l => `<button data-l="${l}" class="${l === '⏎' || l === '⌫' ? 'esp' : ''} ${est[l] ? 'e-' + est[l] : ''}">${l}</button>`).join('')}</div>`).join('')}
-        <div class="pl-envf"><button data-l="⏎" class="pl-env${act.length === 5 ? ' listo' : ''}"><span>Enviar</span>${act.length === 5 ? '<i>➜</i>' : `<small>faltan ${5 - act.length}</small>`}</button></div></div>`}</div>`;
-    conectarCabecera('palabra'); sacude = false;
-    if (lg && !fin) ligaRival(lg, J.querySelector('.pl'));
-    if (lg && fin && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
-    const F = J.querySelectorAll('.pl-f');
-    if (girar >= 0 && F[girar]) { const e = eval_(filas[girar]); [...F[girar].children].forEach((el, j) => setTimeout(() => { el.classList.remove('llena'); el.classList.add('e-' + e[j]); sonar('voltea', j, e[j]); if (e[j] === 'v') setTimeout(() => brinco(el, 1.14, 260), 230); }, j * 130 + 250)); const fg = F[girar]; setTimeout(() => { if (fg.isConnected && !fin) pintaTec(); }, 4 * 130 + 520); }
-    if (letra && F[filas.length]) brinco(F[filas.length].children[act.length - 1], 1.2, 220); letra = false;
-    if (primera) { primera = false; entrada(J.querySelector('.pl-g')); cascada([...J.querySelectorAll('.pl-c')], 5, 30); }
-    if (fin) {
-      if ($('#plComp')) $('#plComp').onclick = () => compartir(`Palabra del día #${n} en Hoy.: ${gano ? filas.length : 'X'}/6\n${filas.map(g => eval_(g).map(r => r === 'v' ? '🟩' : r === 'a' ? '🟨' : '⬛').join('')).join('\n')}\n${location.origin}/#juegos`);
-      $('#plOtra').onclick = () => jPalabra(false);
-    }
+  { const h = J.closest('.hoja'), t = h && h.querySelector('.hoja-top h2'); if (t && !diaria) t.textContent = rival ? `Reto de ${rival.apodo}` : 'Revuelto libre'; }
+  // El reloj arranca con la primera letra (no mientras se lee cómo se juega) y se guarda al salir.
+  let i = hoyH ? N : enProg ? prog.i : 0, pw = hoyH ? (hoyH.w || []).slice() : enProg ? prog.pw.slice() : [], base = enProg ? prog.t || 0 : 0, desde = 0, corre = false, fin = !!hoyH, tFin = hoyH ? hoyH.t : 0, espera = false;
+  let fichas = [], puestas = [], fijas = new Set(), pistasPal = 0, tick = 0;
+  const reloj = () => fin ? tFin : base + (corre ? (Date.now() - desde) / 1000 : 0);
+  const arrancar = () => { if (!corre && !fin) { corre = true; desde = Date.now(); } };
+  if (lg) lg.reloj = reloj;
+  const guardar = () => { if (diaria && !fin) store.set('palProg', { v: 2, fecha: f, s: sem, i, pw, hp: pistasPal, t: Math.round(reloj()), lg }); };
+  const libresJ = () => puestas.some((k, j) => k >= 0 && !fijas.has(j));
+  const borrar = () => puestas.forEach((k, j) => { if (k >= 0 && !fijas.has(j)) { fichas[k].u = false; puestas[j] = -1; } });
+  const fijar = () => {   // pista: pone en su sitio la siguiente letra que falta, de izquierda a derecha
+    const p = P[i], j = [...p.l].findIndex((_, q) => !fijas.has(q)); if (j < 0) return -1;
+    borrar(); const k = fichas.findIndex(x => !x.u && x.l === p.l[j]);
+    fichas[k].u = true; puestas[j] = k; fijas.add(j); pistasPal++; return j;
   };
-  const tecla = l => {
+  const nueva = hp => { const p = P[i]; fichas = p.rev.map(l => ({ l, u: false })); puestas = Array(p.l.length).fill(-1); fijas = new Set(); pistasPal = 0; for (let q = 0; q < (hp || 0); q++) fijar(); };
+  const totalPistas = () => pw.reduce((a, b) => a + (b || 0), 0);
+  const pintaHud = () => {
+    const d = J.querySelector('.rv-pts'); if (d) d.innerHTML = P.map((_, k) => `<i class="${k < i ? (pw[k] ? 'a' : 'v') : k === i && !fin ? 'act' : ''}"></i>`).join('');
+    const t = J.querySelector('.rv-t'); if (t) t.textContent = fmtT(Math.floor(reloj()));
+  };
+  const pintaTab = anim => {
+    const p = P[i], T = J.querySelector('.rv-tab'); if (!T || !p) return;
+    const cur = puestas.indexOf(-1);
+    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${p.ic}</span><div><small>Palabra ${i + 1} de ${N} · ${p.l.length} letras</small><b>${p.pista}</b></div></div>
+      <div class="rv-sl" style="--n:${p.l.length}">${puestas.map((k, j) => `<button class="rv-c${k >= 0 ? ' llena' : ''}${fijas.has(j) ? ' fija' : ''}${j === cur ? ' cur' : ''}" data-s="${j}" aria-label="${k >= 0 ? 'Quitar la ' + fichas[k].l : 'Casilla ' + (j + 1)}">${k >= 0 ? fichas[k].l : ''}</button>`).join('')}</div>
+      <div class="rv-fi" style="--n:${p.l.length}">${fichas.map((x, k) => `<button class="rv-f${x.u ? ' usada' : ''}" data-f="${k}"${x.u ? ' disabled aria-hidden="true"' : ''}>${x.u ? '' : x.l}</button>`).join('')}</div>
+      <div class="rv-acc"><button class="btn" data-x="mez">🔀 Revolver</button><button class="btn" data-x="pis">💡 Pista${pistasPal ? ` <small>${pistasPal}</small>` : ''}</button><button class="btn" data-x="bor"${libresJ() ? '' : ' disabled'}>⌫ Borrar</button></div>
+      ${i ? `<div class="rv-hechas">${P.slice(0, i).map((q, k) => `<span class="${pw[k] ? 'a' : ''}">${q.ic} ${rvBonita(q.w)}</span>`).join('')}</div>` : ''}`;
+    if (anim) { entrada(T.querySelector('.rv-pista')); cascada([...T.querySelectorAll('.rv-f')], 9, 35); }
+  };
+  const casilla = j => J.querySelectorAll('.rv-c')[j];
+  const poner = k => {
+    if (fin || espera || !fichas[k] || fichas[k].u) return; const j = puestas.indexOf(-1); if (j < 0) return;
+    arrancar(); fichas[k].u = true; puestas[j] = k; sonar('tic'); pintaTab(); brinco(casilla(j), 1.2, 220); revisar();
+  };
+  const quitar = j => { if (fin || espera || fijas.has(j) || !(puestas[j] >= 0)) return; fichas[puestas[j]].u = false; puestas[j] = -1; sonar('borra'); pintaTab(); };
+  const mezclar = () => {
+    if (fin || espera) return; arrancar();
+    const orden = shuffle(fichas.map((_, k) => k)), pos = []; orden.forEach((k, q) => { pos[k] = q; });
+    fichas = orden.map(k => fichas[k]); puestas = puestas.map(k => k >= 0 ? pos[k] : -1);
+    sonar('borra'); pintaTab(); J.querySelectorAll('.rv-f:not(.usada)').forEach((el, q) => saltito(el, 12, q * 30));
+  };
+  const pista = () => {
+    if (fin || espera) return; arrancar(); const j = fijar(); if (j < 0) return;
+    sonar('voltea', j % 5, 'a'); pintaTab(); brinco(casilla(j), 1.25, 300); guardar(); revisar();
+  };
+  const revisar = () => {
+    if (puestas.includes(-1)) return;
+    const p = P[i], hecha = puestas.map(k => fichas[k].l).join('');
+    if (hecha === p.l) return resuelta();
+    espera = true; sonar('mal'); const sl = J.querySelector('.rv-sl'); if (sl) { sl.classList.add('mal'); sacudir(sl, 8); flotarEn(sl, 'Así no es. Prueba otro orden'); }
+    setTimeout(() => { espera = false; if (fin || P[i] !== p) return; borrar(); pintaTab(); }, 700);
+  };
+  const resuelta = () => {
+    espera = true; pw[i] = pistasPal; ligaMarca(lg, i + 1); const usadas = pistasPal, w = P[i].w;
+    const C = [...J.querySelectorAll('.rv-c')], sl = J.querySelector('.rv-sl'), dur = C.length * 90;
+    C.forEach((el, j) => setTimeout(() => { el.classList.add('ok'); sonar('voltea', j % 5, 'v'); }, j * 90));
+    setTimeout(() => { if (sl && sl.isConnected) { flotarEn(sl, usadas ? `¡${rvBonita(w)}!` : elogio(), 'grande'); const [x, y] = centro(sl); confeti(J, 30, x, y); } sonar('combo', i); }, dur + 120);
+    i++; pistasPal = 0; pintaHud();
+    if (i >= N) { setTimeout(terminar, dur + 1000); return; }
+    guardar();
+    setTimeout(() => { if (fin || !J.querySelector('.rv-tab')) return; nueva(0); espera = false; pintaTab(true); }, dur + 950);
+  };
+  const stats = () => { const v = Object.values(hist).filter(h => h && h.v === 2), mj = store.get('rvMejor', 0);
+    return `<div class="pl-st rv-st"><div class="pl-st-n"><div><b>${v.length}</b><small>jugados</small></div><div><b>${rachaDe('palHist')}</b><small>racha</small></div><div><b>${mj ? fmtT(mj) : '–'}</b><small>mejor tiempo</small></div><div><b>${v.filter(h => !h.p).length}</b><small>sin pistas</small></div></div></div>`; };
+  const pintaFin = () => {
+    const pistas = totalPistas(), t = tFin;
+    J.innerHTML = `<div class="pl rv">${cabecera('palabra')}<div class="pl-fin rv-fin"><b>¡Listo!</b><span>${N} palabras en <b>${fmtT(t)}</b> · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
+      <div class="rv-hechas fin">${P.map((q, k) => `<span class="${pw[k] ? 'a' : ''}">${q.ic} ${rvBonita(q.w)}</span>`).join('')}</div>
+      ${diaria ? stats() : ''}<div class="acc2">${diaria ? '<button class="btn pri" id="plComp">Compartir resultado</button>' : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${diaria ? 'Practicar con otro' : 'Otro revuelto'}</button></div></div></div>`;
+    conectarCabecera('palabra');
+    if (lg && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti });
+    if ($('#plComp')) $('#plComp').onclick = () => compartir(`🔀 Revuelto del día #${n} en Hoy.\n⏱ ${fmtT(t)} · ${pistas ? `💡 ${plural(pistas, 'pista')}` : 'sin pistas'}\n${P.map((_, k) => pw[k] ? '🟨' : '🟩').join('')}\n${location.origin}/#juegos`);
+    $('#plOtra').onclick = () => jPalabra(false);
+    entrada(J.querySelector('.rv-fin'));
+  };
+  const terminar = () => {
     if (fin) return;
-    if (l === '⌫') { if (act) sonar('borra'); act = act.slice(0, -1); }
-    else if (l === '⏎') {
-      if (act.length < 5) { sacude = true; sonar('mal'); toast(`Faltan ${plural(5 - act.length, 'letra')}`); pinta(); return; }
-      if (filas.includes(act)) { sacude = true; sonar('mal'); toast('Ya probaste esa palabra'); pinta(); return; }
-      if (!/[AEIOU]/.test(act) || /(.)\1\1/.test(act)) { sacude = true; sonar('mal'); toast('Esa no parece una palabra'); pinta(); return; }
-      filas.push(act); act = ''; girar = filas.length - 1; sonar('envia'); ligaMarca(lg, filas.length);
-      const gano = filas[filas.length - 1] === sol;
-      if (gano || filas.length === 6) {
-        pinta(); girar = -1;
-        if (gano) setTimeout(() => { const fila = J.querySelectorAll('.pl-f')[filas.length - 1]; if (fila) { [...fila.children].forEach((el, j) => saltito(el, 20, j * 80)); flotarEn(fila, elogio(), 'grande'); const [x, y] = centro(fila); confeti(J, 45, x, y); sonar('combo', 3); } }, 5 * 130 + 350);
-        setTimeout(() => {
-          fin = true; metrica('juego:palabra' + (diaria ? '_dia' : ''));
-          if (lg) lg.ti = { t: Math.round((Date.now() - lg.t0) / 1000), intentos: filas.length, ok: gano ? 1 : 0, filas: filas.map(g => eval_(g).join('')) };
-          if (diaria) { hist[f] = { ok: gano, t: filas.length, f: filas, p: sol, lg }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: gano, t: filas.length }); }
-          pinta();
-          const medalla = gano ? (filas.length <= 2 ? 'oro' : filas.length <= 4 ? 'plata' : 'bronce') : null;
-          const xp = sumarXP(gano ? (diaria ? 30 : 10) + (7 - filas.length) * 5 : 3);
-          const rp = diaria ? rachaDe('palHist') : 0, gp = Object.values(hist).filter(h => h.ok).length;
-          if (gano) finJuego({ id: 'palabra', titulo: diaria ? `Palabra del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Palabra libre', valor: sol, medalla, xp,
-            online: lg && { lg, info: lg.ti },
-            veredicto: filas.length === 1 ? '¡A la primera!' : undefined,
-            stats: [['🎯', `${filas.length}/6`, 'intentos'], diaria ? ['🔥', rp, rp === 1 ? 'día seguido' : 'días seguidos'] : ['🔤', 5, 'letras'], ['🏅', gp, gp === 1 ? 'ganada' : 'ganadas']],
-            escalera: [['bronce', 'adivínala'], ['plata', 'en 4 intentos o menos'], ['oro', 'en 2 intentos o menos']],
-            reto: diaria ? `Vuelve mañana: palabra nueva${rp ? ` y racha de ${rp + 1} días` : ''}` : `Adivina la próxima en ${Math.max(1, filas.length - 1)} ${filas.length - 1 === 1 ? 'intento' : 'intentos'}`,
-            acciones: [['Ver resultado', ov => ov.remove()]] });
-          else { sonar('pierde'); tensoJ.calma(); }
-        }, 5 * 130 + (gano ? 1250 : 500));
-        return;
-      }
-      setTimeout(() => tensoJ.fijar(filas.length >= 5 ? .95 : filas.length * .15), 5 * 130 + 300);
-      // Una pista de cómo va: caliente, a una letra o fría. Solo cuando dice algo.
-      { const ev = eval_(filas[filas.length - 1]), v = ev.filter(r => r === 'v').length, a = ev.filter(r => r === 'a').length, k = filas.length - 1,
-          antes = Math.max(0, ...filas.slice(0, -1).map(g => eval_(g).filter(r => r === 'v').length));
-        const msg = v === 4 ? '¡A una letra!' : v > antes && v >= 2 ? `🔥 ${v} en su sitio` : v + a >= 4 ? '¡Ya casi!' : !v && !a ? 'Fría ❄️' : filas.length === 5 ? 'Último intento' : '';
-        if (msg) setTimeout(() => { const fila = J.querySelectorAll('.pl-f')[k]; if (fila && fila.isConnected) { flotarEn(fila, msg, v >= 2 || v + a >= 4 ? 'grande' : ''); if (v > antes && v >= 2) sonar('ok'); } }, 5 * 130 + 380); }
-      if (diaria) store.set('palProg', { fecha: f, p: sol, f: filas, lg });
-    } else if (act.length < 5) { act += l; letra = true; sonar('tic'); }
-    pinta(); girar = -1;
+    tFin = Math.max(1, Math.round(reloj())); fin = true; clearInterval(iv); limpiar();
+    const t = tFin, pistas = totalPistas(), antes = store.get('rvMejor', 0);
+    metrica('juego:palabra' + (diaria ? '_dia' : ''));
+    if (lg) { lg.ti = { t, pal: N, pistas, ok: 1 }; lg.reloj = () => t; }
+    if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set('palHist', hist); store.set('palProg', null); evento('palabra_dia', { ok: true, p: pistas }); if (!antes || t < antes) store.set('rvMejor', t); }
+    pintaFin();
+    const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4), rp = diaria ? rachaDe('palHist') : 0;
+    finJuego({ id: 'palabra', titulo: diaria ? `Revuelto del día #${n}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Revuelto libre', valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
+      record: diaria && antes > 0 && t < antes, vsRec: diaria ? { actual: t, antes, menor: true, fmt: fmtT } : undefined, online: lg && { lg, info: lg.ti },
+      stats: [['💡', pistas, pistas === 1 ? 'pista' : 'pistas'], diaria ? ['🔥', rp, rp === 1 ? 'día seguido' : 'días seguidos'] : ['🔤', N, 'palabras'], ['🟩', pw.filter(x => !x).length, 'sin ayuda']],
+      escalera: [['bronce', 'termínalo'], ['plata', 'con 2 pistas o menos'], ['oro', 'sin pistas']],
+      reto: diaria ? `Vuelve mañana: cinco palabras nuevas${rp ? ` y racha de ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas' : `Bájale de ${fmtT(t)}`,
+      acciones: [['Ver resultado', ov => ov.remove()]] });
   };
-  J.onclick = e => { const b = e.target.closest('.pl-t button'); if (b) tecla(b.dataset.l); };
-  const fisica = e => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toUpperCase();
-    if (k === 'ENTER') { e.preventDefault(); tecla('⏎'); } else if (k === 'BACKSPACE') { e.preventDefault(); tecla('⌫'); } else if (/^[A-ZÑ]$/.test(k)) tecla(k); };
+  if (fin) { pintaFin(); return; }
+  J.innerHTML = `<div class="pl rv">${cabecera('palabra', `<span class="rv-hud"><span class="rv-pts"></span><b class="rv-t">0:00</b></span>`)}<div class="rv-tab"></div></div>`;
+  conectarCabecera('palabra'); nueva(enProg ? prog.hp : 0); pintaHud(); pintaTab(true);
+  if (lg) ligaRival(lg, J.querySelector('.rv'), N);
+  J.onclick = e => {
+    if (fin) return; const b = e.target.closest('button'); if (!b || !J.contains(b)) return;
+    if (b.dataset.f !== undefined) poner(+b.dataset.f);
+    else if (b.dataset.s !== undefined) quitar(+b.dataset.s);
+    else if (b.dataset.x === 'mez') mezclar();
+    else if (b.dataset.x === 'pis') pista();
+    else if (b.dataset.x === 'bor' && !espera) { borrar(); sonar('borra'); pintaTab(); }
+  };
+  // Con teclado: cada letra toma su ficha, Borrar quita la última y la barra espaciadora revuelve.
+  const fisica = e => {
+    if (fin || espera || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.j-ayuda,.j-fin')) return;
+    const k = rvNorm(e.key || '');
+    if (e.key === 'Backspace') { e.preventDefault(); for (let j = puestas.length - 1; j >= 0; j--) if (puestas[j] >= 0 && !fijas.has(j)) { quitar(j); break; } }
+    else if (e.key === ' ') { e.preventDefault(); mezclar(); }
+    else if (/^[A-ZÑ]$/.test(k)) { const q = fichas.findIndex(x => !x.u && x.l === k); if (q >= 0) poner(q); else { sonar('mal'); sacudir(J.querySelector('.rv-fi'), 5); } }
+  };
   document.addEventListener('keydown', fisica);
-  limpiar = () => document.removeEventListener('keydown', fisica);
-  pinta();
+  const iv = setInterval(() => { if (!J || !J.querySelector('.rv-t')) return; pintaHud(); if (corre && ++tick % 5 === 0) guardar(); }, 1000);
+  limpiar = () => { document.removeEventListener('keydown', fisica); clearInterval(iv); guardar(); };
 }
