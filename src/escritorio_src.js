@@ -27,6 +27,7 @@
     b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
     b.onclick = e => { e.preventDefault(); e.stopPropagation(); if (!act) return;
       act.scrollBy({ left: d * Math.max(140, act.clientWidth * .8), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+    b.addEventListener('mousedown', e => e.preventDefault());   // no se queda con el foco: así las teclas siguen moviendo la página
     document.body.appendChild(b); return b; };
   let fi, fd, act = null, rq = 0;
   const ocultar = () => { act = null; if (fi) { fi.classList.remove('on'); fd.classList.remove('on'); } };
