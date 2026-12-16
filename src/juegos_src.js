@@ -561,7 +561,11 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
 .rv-pal+.rv-pal{border-top:1px solid var(--line)}
 .rv-pal>span{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--ac);background:color-mix(in srgb,var(--ac) 16%,transparent)}
 .rv-pal>span svg{width:21px;height:21px}
-.rv-pal>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.rv-pal>div{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left}
+/* .pl-fin span (index.html) pinta todo span en gris: aquí se devuelve el color propio */
+.rv-fin .rv-sig-ic{color:#fff}
+.rv-fin .rv-sig-tx{color:var(--text)}
+.rv-fin .rv-nv{color:var(--k)}
 .rv-pal b{font-size:16px;font-weight:800}
 .rv-pal small{font-size:12.5px;color:var(--muted)}
 .rv-pal em{flex:none;font-style:normal;font-size:12px;font-weight:750;padding:4px 9px;border-radius:99px;color:#21b26a;background:color-mix(in srgb,#2ec27e 14%,transparent)}
