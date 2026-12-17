@@ -534,7 +534,7 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
 .rv-sig{--k:#ff5a5f;display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border-radius:22px;text-align:left;color:var(--text);cursor:pointer;-webkit-tap-highlight-color:transparent;
   background:linear-gradient(135deg,color-mix(in srgb,var(--k) 30%,var(--card)),color-mix(in srgb,var(--k) 10%,var(--card)));border:1px solid color-mix(in srgb,var(--k) 55%,transparent);box-shadow:0 16px 34px -20px var(--k);transition:transform .15s}
 .rv-sig:active{transform:scale(.98)}
-@media (hover:hover){.rv-sig:not(.listo):hover{transform:translateY(-2px)}}
+@media (hover:hover){.rv-sig:hover{transform:translateY(-2px)}}
 .rv-sig-ic{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;background:var(--k);box-shadow:0 8px 16px -8px var(--k)}
 .rv-sig-ic svg{width:24px;height:24px}
 .rv-sig-tx{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -543,7 +543,9 @@ body.bq-quieta{overscroll-behavior:none;touch-action:none}
 .rv-sig-tx em{font-style:normal;font-size:13px;color:var(--muted);line-height:1.3}
 .rv-sig>i{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--text) 10%,transparent)}
 .rv-sig>i svg{width:18px;height:18px}
-.rv-sig.listo{--k:#2ec27e;cursor:default}
+.rv-sig.listo{--k:#2ec27e}
+.rv-sobra{font-style:normal;color:#ff5a5f}
+.rv-fi.dos{flex-wrap:wrap;row-gap:12px}
 .rv-acc2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
 .rv-acc2 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:0;min-height:48px}
 .rv-acc2 .btn svg{width:18px;height:18px;flex:none}
@@ -699,7 +701,7 @@ const AYUDA = {
     ['Jugadas especiales', 'Enroque: arrastra el rey dos casillas hacia una torre y la torre salta a su lado. Coronación: el peón que llega al otro extremo se vuelve dama (u otra pieza). Al paso: si un peón rival avanza dos y queda junto al tuyo, puedes capturarlo en la siguiente jugada.'],
     ['Tablas y reloj', 'Es empate si el que mueve no tiene jugadas y no está en jaque (ahogado), si no quedan piezas para dar mate, si la posición se repite 3 veces o por acuerdo. En vivo cada uno tiene su reloj: si se te acaba, pierdes.']],
     'Medallas: ganarle a la máquina en Fácil bronce · Medio plata · Difícil oro. El botón 💡 activa o quita las explicaciones.'],
-  palabra: ['Enredo', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Elige tu nivel', 'Fácil trae palabras cortas y la primera letra puesta. Medio va de 4 a 7 letras. Difícil, de 7 y 8. Si te trabas, toca Revolver o pide una pista: te pone la siguiente letra.'], ['Todos igual', 'Cada nivel del día es el mismo para todos. El Medio cuenta para el ranking: gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
+  palabra: ['Enredo', [['Ordena las letras', 'Toca las fichas en orden para armar la palabra. Si te equivocas, toca una letra puesta y se devuelve.'], ['Mira la pista', 'Cada palabra trae una pista: una fruta, un animal, una ciudad de Colombia…'], ['Elige tu nivel', 'Fácil trae palabras cortas y la primera letra puesta. Medio va de 4 a 7 letras. Difícil trae palabras de 7 y 8 letras con 3 letras de más que no van. Si te trabas, toca Revolver o pide una pista: te pone la siguiente letra.'], ['Todos igual', 'Cada nivel del día es el mismo para todos. El Medio cuenta para el ranking: gana quien lo termine más rápido.']], 'Medallas: oro sin pistas · plata con 1 o 2 · bronce al terminar'],
 };
 function ayuda(id, alCerrar) {
   const [t, pasos, med] = AYUDA[id]; const ov = document.createElement('div'); ov.className = 'j-ayuda';
@@ -1608,9 +1610,9 @@ const RV_LARGOS = [4, 5, 5, 6, 7];
 // Tres niveles del día (v117). El Medio es el de siempre: misma semilla, mismas claves y el único que cuenta para el ranking.
 // Fácil y Difícil son también iguales para todos, con su propio historial; se pueden retar por enlace.
 const RV_NIV = {
-  facil: { n: 'Fácil', d: 'Palabras cortas y la primera letra ya puesta', largos: [4, 4, 5, 5, 5], h: 'palHist_f', p: 'palProg_f', m: 'rvMejor_f', ini: 1, o: 1, k: '#2ec27e' },
+  facil: { n: 'Fácil', d: 'Palabras cortas con la primera letra ya puesta', largos: [4, 4, 5, 5, 5], h: 'palHist_f', p: 'palProg_f', m: 'rvMejor_f', ini: 1, o: 1, k: '#2ec27e' },
   medio: { n: 'Medio', d: 'De 4 a 7 letras. Cuenta para el ranking', largos: RV_LARGOS, h: 'palHist', p: 'palProg', m: 'rvMejor', ini: 0, o: 0, k: '#ffb020' },
-  dificil: { n: 'Difícil', d: 'Cinco palabras largas, de 7 y 8 letras', largos: [7, 7, 7, 8, 8], h: 'palHist_d', p: 'palProg_d', m: 'rvMejor_d', ini: 0, o: 2, k: '#ff5a5f' }
+  dificil: { n: 'Difícil', d: 'Palabras de 7 y 8 letras con 3 letras de más que no van', largos: [7, 8, 8, 8, 8], h: 'palHist_d', p: 'palProg_d', m: 'rvMejor_d', ini: 0, o: 2, tr: 3, k: '#ff5a5f' }
 };
 const RV_NIVS = ['facil', 'medio', 'dificil'];
 const rvNivel = () => { const k = store.get('rvNivel', 'medio'); return RV_NIV[k] ? k : 'medio'; };
@@ -1637,14 +1639,24 @@ function rvRevolver(l, r) {
   }
   return mejor ? mejor.a : [...l].reverse();
 }
+// Difícil (v119): letras de más que no están en la palabra, mezcladas con las buenas.
+// Salen de la semilla, así que un reto o el del día traen las mismas trampas para todos.
+const RV_TRAMPA = 'AEIOURSNLTCDMPBGV';
+function rvConTrampas(p, r, tr) {
+  const rev = rvRevolver(p.l, r); if (!tr) return { ...p, rev };
+  const ops = [...RV_TRAMPA].filter(x => !p.l.includes(x)), extra = [];
+  while (extra.length < tr && ops.length) extra.push(ops.splice(Math.floor(r() * ops.length), 1)[0]);
+  extra.forEach(x => rev.splice(Math.floor(r() * (rev.length + 1)), 0, x));
+  return { ...p, rev, tr: extra.length };
+}
 // Una palabra por largo, cada una de una pista distinta.
-function rvElegir(sem, largos = RV_LARGOS) {
+function rvElegir(sem, largos = RV_LARGOS, tr = 0) {
   const r = mulberry32(sem), usadas = new Set(), out = [];
   for (const n of largos) {
     let ops = RV_PAL.filter(p => p.l.length === n && !usadas.has(p.c)); if (!ops.length) ops = RV_PAL.filter(p => p.l.length === n);
     const p = ops[Math.floor(r() * ops.length)]; usadas.add(p.c); out.push(p);
   }
-  return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
+  return out.map(p => rvConTrampas(p, r, tr));
 }
 // Las del día recorren cada lista en un orden fijo, de 3 en 3: una palabra no vuelve en semanas.
 // Depende solo de la semilla (y del nivel): un reto del día, abierto otro día, sale igual.
@@ -1652,7 +1664,7 @@ const RV_ORDEN = {};
 function rvPalabras(sem, nv = 'medio') {
   const NV = RV_NIV[nv] || RV_NIV.medio, L0 = NV.largos;
   const b = (sem - 1) / 13, s = String(b);
-  if (!Number.isInteger(b) || !/^20\d{6}$/.test(s)) return rvElegir(sem, L0);
+  if (!Number.isInteger(b) || !/^20\d{6}$/.test(s)) return rvElegir(sem, L0, NV.tr);
   const dia = Math.round((new Date(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6)) - new Date(2026, 0, 1)) / 864e5);
   // Fácil y Difícil no repiten ninguna palabra del Medio de ese mismo día.
   const evita = NV.o ? new Set(rvPalabras(sem, 'medio').map(p => p.l)) : new Set();
@@ -1665,7 +1677,7 @@ function rvPalabras(sem, nv = 'medio') {
     for (let t = 0; t < L.length && (usadas.has(p.c) || evita.has(p.l)); t++) p = L[q = (q + 1) % L.length];
     usadas.add(p.c); out.push(p);
   }
-  return out.map(p => ({ ...p, rev: rvRevolver(p.l, r) }));
+  return out.map(p => rvConTrampas(p, r, NV.tr));
 }
 // Un color por pista: la mesa se tiñe según la categoría.
 const RV_TONOS = ['#ff8a3d', '#22c3e6', '#f5b700', '#d0884a', '#2bbf9f', '#35c759', '#d65cff', '#ff5a5f', '#6c7cff', '#3fbf6a', '#4aa8e8', '#ff6fa5', '#3d8bff', '#9b6bff', '#e8453c', '#f08c2e'];
@@ -1769,9 +1781,9 @@ function jPalabra(diaria, nivelPedido) {
     const p = P[i], T = J.querySelector('.rv-tab'); if (!T || !p) return;
     const cur = puestas.indexOf(-1);
     const ac = RV_TONOS[p.c % RV_TONOS.length]; T.style.setProperty('--ac', ac); J.querySelector('.rv').style.setProperty('--ac', ac);
-    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${rvCat(p)}</span><div><small>Palabra ${i + 1} de ${N}</small><b>${p.pista}</b></div><span class="rv-lt">${p.l.length}<small>letras</small></span></div>
+    T.innerHTML = `<div class="rv-pista"><span class="rv-ic">${rvCat(p)}</span><div><small>Palabra ${i + 1} de ${N}${p.tr ? ` · <em class="rv-sobra">sobran ${p.tr}</em>` : ''}</small><b>${p.pista}</b></div><span class="rv-lt">${p.l.length}<small>letras</small></span></div>
       <div class="rv-sl" style="--n:${p.l.length}">${puestas.map((k, j) => `<button class="rv-c${k >= 0 ? ' llena' : ''}${fijas.has(j) ? ' fija' : ''}${dadas.has(j) ? ' dada' : ''}${j === cur ? ' cur' : ''}" data-s="${j}" aria-label="${k >= 0 ? 'Quitar la ' + fichas[k].l : 'Casilla ' + (j + 1)}">${k >= 0 ? fichas[k].l : ''}</button>`).join('')}</div>
-      <div class="rv-fi" style="--n:${p.l.length}">${fichas.map((x, k) => `<button class="rv-f${x.u ? ' usada' : ''}" data-f="${k}" style="--r:${(k * 37 + i * 11) % 7 - 3}deg"${x.u ? ' disabled aria-hidden="true"' : ''}>${x.u ? '' : x.l}</button>`).join('')}</div>
+      <div class="rv-fi${fichas.length > 8 ? ' dos' : ''}" style="--n:${fichas.length > 8 ? Math.ceil(fichas.length / 2) : fichas.length}">${fichas.map((x, k) => `<button class="rv-f${x.u ? ' usada' : ''}" data-f="${k}" style="--r:${(k * 37 + i * 11) % 7 - 3}deg"${x.u ? ' disabled aria-hidden="true"' : ''}>${x.u ? '' : x.l}</button>`).join('')}</div>
       <div class="rv-acc"><button class="rv-b" data-x="mez"><span>${RV_ICO.mez}</span>Revolver</button><button class="rv-b pis" data-x="pis"><span>${RV_ICO.pis}${pistasPal ? `<em>${pistasPal}</em>` : ''}</span>Pista</button><button class="rv-b" data-x="bor"${libresJ() ? '' : ' disabled'}><span>${RV_ICO.bor}</span>Borrar</button></div>
       ${i ? `<div class="rv-hechas">${P.slice(0, i).map((q, k) => `<span class="${pw[k] ? 'a' : ''}" style="--ac:${RV_TONOS[q.c % RV_TONOS.length]}">${rvCat(q)}${rvBonita(q.w)}</span>`).join('')}</div>` : ''}`;
     if (anim) { entrada(T.querySelector('.rv-pista')); cascada([...T.querySelectorAll('.rv-f')], 9, 35); }
@@ -1820,7 +1832,7 @@ function jPalabra(diaria, nivelPedido) {
   const pintaFin = () => {
     const pistas = totalPistas(), t = tFin, sig = rival ? null : rvSiguiente(nv, diaria), SG = sig && RV_NIV[sig];
     const cta = SG ? `<button class="rv-sig" data-nv="${sig}" style="--k:${SG.k}"><span class="rv-sig-ic">${RV_ICO.sube}</span><span class="rv-sig-tx"><small>${diaria ? 'Sigue con el' : 'Practica en'}</small><b>Nivel ${SG.n}</b><em>${SG.d}</em></span><i>${RV_ICO.sig}</i></button>`
-      : diaria && !rival ? `<div class="rv-sig listo"><span class="rv-sig-ic">${RV_ICO.ok}</span><span class="rv-sig-tx"><small>¡Completo!</small><b>Hiciste los 3 niveles de hoy</b><em>Palabras nuevas en ${rvFalta()}</em></span></div>` : '';
+      : diaria && !rival ? `<button class="rv-sig listo" data-otra><span class="rv-sig-ic">${RV_ICO.otra}</span><span class="rv-sig-tx"><small>Hiciste los 3 niveles de hoy</small><b>Jugar otro enredo</b><em>${NV.n}, con palabras al azar. Las del día vuelven en ${rvFalta()}</em></span><i>${RV_ICO.sig}</i></button>` : '';
     const niveles = diaria && !rival ? `<div class="rv-nvs">${RV_NIVS.map(k => { const h = rvHoyDe(k), es = k === nv;
       return `<button class="${es ? 'es' : ''}${h ? ' hecho' : ''}" data-nv="${k}" style="--k:${RV_NIV[k].k}"${es ? ' disabled' : ''}><small>${RV_NIV[k].n}</small><b>${h ? fmtT(h.t) : 'Jugar'}</b><em>${es ? 'Este' : h ? (h.p ? plural(h.p, 'pista') : 'sin pistas') : 'pendiente'}</em></button>`; }).join('')}</div>` : '';
     const lista = `<div class="rv-lista">${P.map((q, k) => `<div class="rv-pal" style="--ac:${RV_TONOS[q.c % RV_TONOS.length]}"><span>${rvCat(q)}</span><div><b>${rvBonita(q.w)}</b><small>${q.pista}</small></div><em class="${pw[k] ? 'a' : ''}">${pw[k] ? plural(pw[k], 'pista') : 'Sin ayuda'}</em></div>`).join('')}</div>`;
@@ -1829,7 +1841,7 @@ function jPalabra(diaria, nivelPedido) {
         <b>${fmtT(t)}</b><span>${N} palabras · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
         <div class="rv-cuad">${P.map((_, k) => `<i class="${pw[k] ? 'a' : ''}"></i>`).join('')}</div></div>
       ${cta}
-      <div class="rv-acc2">${diaria ? `<button class="btn pri" id="plComp">${RV_ICO.comp}Compartir</button>` : ''}<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${RV_ICO.otra}${diaria ? 'Practicar' : 'Otro enredo'}</button></div>
+      <div class="rv-acc2">${diaria ? `<button class="btn pri" id="plComp">${RV_ICO.comp}Compartir</button>` : ''}${SG || !diaria || rival ? `<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${RV_ICO.otra}${diaria ? 'Practicar' : 'Otro enredo'}</button>` : ''}</div>
       <div class="lg-fin rv-lg"></div>
       ${niveles ? `<h4 class="rv-h">Tus niveles de hoy</h4>${niveles}` : ''}
       <h4 class="rv-h">Tus palabras</h4>${lista}
@@ -1838,10 +1850,10 @@ function jPalabra(diaria, nivelPedido) {
     const box = J.querySelector('.rv-lg');
     if (lg && lg.ti) ligaFin(J.querySelector('.pl-fin'), { lg, info: lg.ti, ic: RV_LIGA_IC }); else if (box) box.remove();
     if ($('#plComp')) $('#plComp').onclick = () => compartir(`🧶 Enredo del día #${n} · ${NV.n} en Hoy.\n⏱ ${fmtT(t)} · ${pistas ? `💡 ${plural(pistas, 'pista')}` : 'sin pistas'}\n${P.map((_, k) => pw[k] ? '🟨' : '🟩').join('')}\n${location.origin}/#juegos`);
-    $('#plOtra').onclick = () => jPalabra(false, nv);
-    J.querySelector('.rv-fin').addEventListener('click', e => { const b = e.target.closest('[data-nv]'); if (b && !b.disabled) irNivel(b.dataset.nv); });
+    if ($('#plOtra')) $('#plOtra').onclick = () => jPalabra(false, nv);
+    J.querySelector('.rv-fin').addEventListener('click', e => { if (e.target.closest('[data-otra]')) { sonar('tic'); return jPalabra(false, nv); } const b = e.target.closest('[data-nv]'); if (b && !b.disabled) irNivel(b.dataset.nv); });
     entrada(J.querySelector('.rv-res')); cascada([...J.querySelectorAll('.rv-cuad i')], 9, 70);
-    const s = J.querySelector('.rv-sig:not(.listo)'); if (s) setTimeout(() => s.isConnected && brinco(s, 1.04, 420), 700);
+    const s = J.querySelector('.rv-sig'); if (s) setTimeout(() => s.isConnected && brinco(s, 1.04, 420), 700);
   };
   const terminar = () => {
     if (fin) return;
@@ -1853,12 +1865,12 @@ function jPalabra(diaria, nivelPedido) {
     pintaFin();
     const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4 + (nv === 'dificil' ? 10 : 0)), rp = diaria ? rvRacha() : 0;
     const sig = rival ? null : rvSiguiente(nv, diaria);
-    const acciones = sig ? [[`Nivel ${RV_NIV[sig].n}`, ov => { ov.remove(); irNivel(sig); }], ['Ver resultado', ov => ov.remove()]] : [['Ver resultado', ov => ov.remove()]];
+    const acciones = [sig ? [`Jugar nivel ${RV_NIV[sig].n}`, ov => { ov.remove(); irNivel(sig); }] : ['Jugar otro enredo', ov => { ov.remove(); jPalabra(false, nv); }], ['Ver resultado', ov => ov.remove()]];
     finJuego({ id: 'palabra', titulo: diaria ? `Enredo del día #${n} · ${NV.n}` : rival ? `Reto de ${esc(rival.apodo)}` : `Enredo libre · ${NV.n}`, valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
       record: diaria && antes > 0 && t < antes, vsRec: diaria ? { actual: t, antes, menor: true, fmt: fmtT } : undefined, online: lg && { lg, info: lg.ti, ic: RV_LIGA_IC },
       stats: [[RV_ICO.pis, pistas, pistas === 1 ? 'pista' : 'pistas'], diaria ? [RV_ICO.fuego, rp, rp === 1 ? 'día seguido' : 'días seguidos'] : [RV_ICO.letras, N, 'palabras'], [RV_ICO.ok, pw.filter(x => !x).length, 'sin ayuda']],
       escalera: [['bronce', 'termínalo'], ['plata', 'con 2 pistas o menos'], ['oro', 'sin pistas']],
-      reto: sig ? `Ahora el nivel ${RV_NIV[sig].n}: ${RV_NIV[sig].d.charAt(0).toLowerCase() + RV_NIV[sig].d.slice(1)}` : diaria ? `Vuelve mañana: palabras nuevas${rp ? ` y racha de ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas' : `Bájale de ${fmtT(t)}`,
+      reto: sig ? `Ahora el nivel ${RV_NIV[sig].n}: ${RV_NIV[sig].d.charAt(0).toLowerCase() + RV_NIV[sig].d.slice(1)}` : diaria ? `Sigue con un enredo libre. Mañana hay palabras nuevas${rp ? ` y tu racha llega a ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas' : `Bájale de ${fmtT(t)}`,
       acciones });
   };
   if (fin) { pintaFin(); return; }
