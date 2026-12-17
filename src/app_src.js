@@ -1715,8 +1715,13 @@ async function cargarDestacado() {
       efes: (j.onthisday || []).map(e => ({ y: e.year, t: e.text, u: e.pages?.[0]?.content_urls?.desktop?.page || '', th: e.pages?.[0]?.thumbnail?.source || '' })),
     };
   });
+  // Efemérides con Colombia primero: las arma el servidor (efemerides.php, una consulta a Wikipedia por fecha cada 7 días
+  // para todos los usuarios) y el teléfono las guarda 6 horas. Si falla, quedan las del mundo que trae el feed del día.
+  const d0 = hoy0(), efes = datos('efes2-' + ymd(d0), `/efemerides.php?d=${d0.getDate()}&m=${d0.getMonth() + 1}`, 360).catch(() => null);
   try { destacado = await intentar(hoy0()); if (!destacado.img) throw 0; }
   catch { try { destacado = await intentar(addD(hoy0(), -1)); } catch {} }
+  const j = await efes, E = j ? [...(j.col || []), ...(j.mundo || [])].filter(e => e && e.t) : [];
+  if (E.length) { if (!destacado) destacado = { img: null, efes: [] }; destacado.efes = E; }
   pintarEfes(); pintarFoto();
 }
 function pintarEfes() {
@@ -1725,7 +1730,7 @@ function pintarEfes() {
   const dd = diasDe(h);
   $('#diasM').innerHTML = dd.length ? `<div class="dias-m"><div class="dm-t">Hoy se conmemora</div>${dd.map(n => `<a class="dm" href="https://es.wikipedia.org/w/index.php?search=${encodeURIComponent(n.replace(/\s*\(.*?\)/g, ''))}" target="_blank" rel="noopener">${esc(n)}</a>`).join('')}</div>` : '';
   $('#efes').innerHTML = (E.length ? E.map(e => `<a class="efe" href="${esc(e.u || '#')}" target="_blank" rel="noopener">${e.th ? `<div class="img" style="background-image:${cssUrl(e.th)}"></div>` : ''}
-      <div class="tx"><div class="y">${e.y} · hace ${h.getFullYear() - e.y} años</div><p>${esc(cap(e.t))}</p></div></a>`).join('')
+      <div class="tx"><div class="y">${e.c ? '<span class="efe-co">Colombia</span>' : ''}${e.y} · hace ${plural(h.getFullYear() - e.y, 'año')}</div><p>${esc(cap(e.t))}</p></div></a>`).join('')
     : '<p class="err">Sin efemérides por ahora.</p>');
 }
 function pintarFoto() {
@@ -1759,7 +1764,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 120;
+const VER = 121;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -3441,9 +3446,9 @@ const feedPortada = (() => {
   }
   function bEfe() {
     const E = (destacado && destacado.efes || []).filter(e => e.t && !usados.has('efe:' + e.t));
-    const e = E.find(x => x.th) || E[0]; if (!e) return null; usados.add('efe:' + e.t);
+    const e = E.find(x => x.c && x.th) || E.find(x => x.c) || E.find(x => x.th) || E[0]; if (!e) return null; usados.add('efe:' + e.t);
     const anios = new Date().getFullYear() - e.y;
-    return { html: `${cab('Un día como hoy', btnVer('Ver más', irSeccion('p-hoy', 'p-hoy2')), '#e6a94c')}
+    return { html: `${cab(e.c ? 'Un día como hoy en Colombia' : 'Un día como hoy', btnVer('Ver más', irSeccion('p-hoy', 'p-hoy2')), '#e6a94c')}
       <a class="cardx fd-efe" href="${esc(e.u || '/un-dia-como-hoy/')}" target="_blank" rel="noopener">${e.th ? `<span class="fd-efe-im" style="${fondo(e.th, '#e6a94c')}"></span>` : ''}<span><small>${e.y} · hace ${plural(anios, 'año')}</small><b>${esc(recorta(cap(e.t), 220))}</b></span></a>` };
   }
   function bVirales() {
