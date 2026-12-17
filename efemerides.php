@@ -26,7 +26,7 @@ $conm = array_keys(efe_conmemora($E, 8));
 header('Cache-Control: public, max-age=21600');
 echo json_encode([
     'fecha' => sprintf('%02d-%02d', $m, $d),
-    'col' => array_map(fn($x) => $sal($x, 1), array_slice($col, 0, 8)),
+    'col' => array_map(fn($x) => $sal($x, 1), array_slice($col, 0, 10)),
     'mundo' => array_map(fn($x) => $sal($x, 0), $mundo),
     'conm' => $conm,
     'fuente' => 'Wikipedia en español, CC BY-SA 4.0',
