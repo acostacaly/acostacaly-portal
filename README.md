@@ -37,7 +37,7 @@ falla usa la última copia buena, y si no hay ninguna responde 503 para que Goog
 `un-dia-como-hoy/index.php` arma una página por fecha con las efemérides de Wikipedia en español (feed `onthisday` de Wikimedia),
 con atribución CC BY-SA 4.0 y enlace a cada artículo. `/un-dia-como-hoy/` muestra la fecha de hoy (hora de Colombia) y
 `/un-dia-como-hoy/10-de-diciembre/` cualquier día; la regla está en `.htaccess`. Guarda cada fecha en `cache/efemerides/` por 7 días.
-Arriba de todo pone lo relacionado con Colombia (hechos, luego nacimientos y fallecimientos, sin repetir), después lo que se conmemora (Colombia primero) y debajo las fechas del mundo. Las 366 fechas están en `sitemap.xml`.
+Arriba de todo pone lo relacionado con Colombia (hechos, con lo histórico primero, luego nacimientos y fallecimientos, sin repetir), después lo que se conmemora (Colombia primero) y debajo las fechas del mundo. Las 366 fechas están en `sitemap.xml`.
 La lógica compartida (traer, caché, qué cuenta como Colombia) está en `lib/efemerides.php`. La app no le pide a Wikipedia: usa `efemerides.php?d=17&m=12`,
 que devuelve `col` (Colombia) y `mundo` (hechos destacados), y el teléfono lo guarda 6 horas. Así el bloque de la sección Hoy y el del scroll del inicio muestran Colombia primero.
 

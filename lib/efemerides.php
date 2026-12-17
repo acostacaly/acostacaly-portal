@@ -68,7 +68,7 @@ function efe_datos($mes, $dia) {
 
 /** ¿El texto habla de Colombia? Nombres del país, gentilicios, ciudades y departamentos que no se confunden con otros lugares. */
 function efe_es_col($t) {
-    static $RE = '/(?<![\p{L}-])(Colombia(?! Británica)|colombian[oa]s?|Nueva Granada|neogranadin[oa]s?|Gran Colombia|Bogotá|Medellín(?! \\(Badajoz)|Cali|Barranquilla|Cartagena de Indias|Bucaramanga|Popayán|Tunja|Cúcuta|Santa Marta(?! de)|Manizales|Ibagué|Villavicencio|Valledupar|Montería|Sincelejo|Quibdó|Riohacha|Zipaquirá|Boyacá|Antioquia|antioqueñ[oa]s?|Cundinamarca|Quindío|Risaralda|Valle del Cauca|caleñ[oa]s?|barranquiller[oa]s?|bogotan[oa]s?|cartagener[oa]s? de Indias|Eje Cafetero|San Andrés y Providencia|FARC|M-19|Cártel de Medellín|Cártel de Cali|Avianca|Ecopetrol|El Espectador|Gabriel García Márquez|Francisco de Paula Santander|Jorge Eliécer Gaitán|Bogotazo)(?![\p{L}])/u';
+    static $RE = '/(?<![\p{L}-])(Colombia(?! Británica)|colombian[oa]s?|Nueva Granada|neogranadin[oa]s?|Gran Colombia|Bogotá|Medellín(?! \\(Badajoz)|Cali|Barranquilla|Cartagena de Indias|Bucaramanga|Popayán|Tunja|Cúcuta|Santa Marta(?! de)|Manizales|Ibagué|Valledupar|Montería|Sincelejo|Quibdó|Riohacha|Zipaquirá|Boyacá|Antioquia|antioqueñ[oa]s?|Cundinamarca|Quindío|Risaralda|Valle del Cauca|caleñ[oa]s?|barranquiller[oa]s?|bogotan[oa]s?|cartagener[oa]s? de Indias|Eje Cafetero|San Andrés y Providencia|FARC|M-19|Cártel de Medellín|Cártel de Cali|Avianca|Ecopetrol|El Espectador|Gabriel García Márquez|Francisco de Paula Santander|Jorge Eliécer Gaitán|Bogotazo)(?![\p{L}])/u';
     return (bool) preg_match($RE, $t);
 }
 
@@ -82,7 +82,12 @@ function efe_colombia($E) {
     $hechos = []; $gente = [];
     foreach (['selected', 'events'] as $k) foreach ($E[$k] as $x)
         if (efe_es_col($x['t'])) $hechos[$x['y'] . '|' . $x['t']] = $x + ['pre' => '', 'k' => 'hecho'];
-    $hechos = efe_por_anio(array_values($hechos));
+    // Lo más importante arriba: primero lo que Wikipedia destaca del día, luego lo histórico (independencia, batallas,
+    // presidentes, fundaciones…) y al final lo demás; dentro de cada grupo, lo más reciente primero.
+    $selT = array_flip(array_column($E['selected'], 't'));
+    $peso = fn($x) => isset($selT[$x['t']]) ? 2 : (preg_match('/independencia|Constitución|constituyente|presidente|Bolívar|Santander|Nariño|[Bb]atalla|fund[aó]|Gran Colombia|Nueva Granada|Congreso|asesinad|masacre|toma del Palacio|terremoto|tragedia|acuerdo de paz|Premio Nobel/u', $x['t']) ? 1 : 0);
+    $hechos = array_values($hechos);
+    usort($hechos, fn($a, $b) => [$peso($b), $b['y'] ?? 0] <=> [$peso($a), $a['y'] ?? 0]);
     foreach (['births' => 'Nace ', 'deaths' => 'Muere '] as $k => $pre) foreach ($E[$k] as $x) {
         if (!efe_es_col($x['t'])) continue;
         $nombre = trim(explode(',', $x['t'])[0]);
@@ -99,6 +104,7 @@ function efe_mayus($t) { return mb_strtoupper(mb_substr($t, 0, 1, 'UTF-8'), 'UTF
 // Etiqueta corta para "Se conmemora": solo el nombre de la fecha y el país, sin la explicación.
 function efe_etiqueta($t) {
     $t = preg_replace('/\s*Por (estados|provincias|regiones|departamentos|comunidades autónomas|regiones autónomas):\s*/iu', ' ', $t);
+    $t = preg_replace('/\s*\.?\s*\((véase|en inglés|en [a-zé]+):[^)]*\)/u', '', $t);
     if (preg_match('/^(.+?[^\s.])\.(?=\s*\p{Lu}|\s*$)/u', $t, $m)) $t = $m[1];
     if (preg_match('/^([^:]+):\s*(.+)$/u', $t, $m)) {
         $pais = $m[1];
