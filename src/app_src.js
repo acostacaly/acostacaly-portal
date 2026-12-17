@@ -890,6 +890,12 @@ function probarFotos() {   // una foto de prueba por medio, apenas llegan las no
   const por = {}; todasNotas.forEach(x => { const h = hostDe(x.image); if (h && !FOTO_MAL[h] && !por[h]) por[h] = x.image; });
   Object.values(por).forEach(u => { const i = new Image(); i.onerror = () => fotoFalla(u); i.src = u; });
 }
+// Respaldo de foto de una noticia (mazo, titulares, portada): logo del medio, o su sigla, y su nombre sobre el color de la sección.
+function siglaMedio(t) { const w = String(t || '').replace(/['’]s\b/gi, '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(p => p && !/^(en|de|del|y)$/i.test(p)); if (!w.length) return '·'; if (/^[\p{Lu}\p{N}]{2,4}$/u.test(w[0])) return w[0]; return (w[0][0] + (w[1] ? w[1][0] : w[0][1] || '')).toUpperCase(); }
+function capaMedio(x, c, mini) {
+  const d = dominio(x.link), fav = d && d !== 'news.google.com' ? favUrl(x.link) : '';
+  return `<span class="fd-capa${mini ? ' mini' : ''}" style="--c:${c || '#2dd4bf'}"><i class="fd-marca"><b class="fd-sig">${esc(siglaMedio(x.src))}${fav ? `<img src="${esc(fav)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth>16)this.classList.add('ok');else this.remove()" onerror="this.remove()">` : ''}</b>${mini ? '' : `<em>${esc(x.src || '')}</em>`}</i></span>`;
+}
 const _prec = new Set();
 function precargar(u) { if (!u || _prec.has(u) || _prec.size > 300) return; _prec.add(u); const i = new Image(); i.decoding = 'async'; i.onerror = () => fotoFalla(u); i.src = u; }
 function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave, siguiente }) {
@@ -897,8 +903,8 @@ function crearMazo({ el, cont, bPrev, bNext, bGuar, bAbrir, lista, nombre, clave
   let volando = false, tocado = false;
   const tarj = (x, k) => {
     const tag = x._tag ? `<span class="tarj-tag${x._tag === 'Lo último' ? ' ult' : ''}">${esc(x._tag)}</span>` : '';
-    const img = fotoOk(x.image) ? `<div class="tarj-img"><img class="tarj-foto" src="${esc(x.image)}" alt="" decoding="async" fetchpriority="${k === 0 ? 'high' : 'low'}" onerror="this.parentNode.classList.add('sin');this.remove();fotoFalla('${esc(x.image).replace(/'/g, '%27')}')"><span class="tarj-cat">${esc(nomCat(x.cat))}</span>${tag}</div>`
-      : `<div class="tarj-img sin"><span class="tarj-cat">${esc(nomCat(x.cat))}</span><span>${esc(x.src.charAt(0))}</span></div>`;
+    // v122: debajo de la foto siempre va la marca del medio (logo y nombre); si no hay foto o no carga, queda esa capa limpia.
+    const img = `<div class="tarj-img">${capaMedio(x, COLCAT[x.cat])}${fotoOk(x.image) ? `<img class="tarj-foto" src="${esc(x.image)}" alt="" decoding="async" fetchpriority="${k === 0 ? 'high' : 'low'}" onerror="this.remove();fotoFalla('${esc(x.image).replace(/'/g, '%27')}')">` : ''}<span class="tarj-cat">${esc(nomCat(x.cat))}</span>${tag}</div>`;
     return `<article class="tarj" data-k="${k}">${img}<div class="tarj-txt"><div class="tarj-meta">${paisHtml(x, ' · ')}${esc(x.src)}${x.date ? ` · <span class="hace">${esc(hace(x.date))}</span>` : ''}</div><h3>${esc(x.title)}</h3>${x.summary ? `<p>${esc(x.summary)}</p>` : ''}</div>
       <span class="sello s-ant">‹ ANTERIOR</span><span class="sello s-sig">SIGUIENTE ›</span></article>`;
   };
@@ -1069,9 +1075,8 @@ const dominio = u => { try { return new URL(u).hostname.replace(/^www\./, ''); }
 const favUrl = u => { const d = dominio(u); return d ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=64` : ''; };
 const normTxt = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function imgNota(x, clase) {
-  const c = COLCAT[x.cat] || '#7f7c72';
-  const ph = `<span class="ph" style="--c:${c}">${esc((nomCat(x.cat) || x.src || '·').slice(0, 2))}</span>`;
-  if (!x.image) return `<div class="${clase} sin">${ph}</div>`;
+  const ph = capaMedio(x, COLCAT[x.cat], !/^(th|tg)-img$/.test(clase));   // v122: marca del medio en vez de dos letras de la sección
+  if (!fotoOk(x.image)) return `<div class="${clase} sin">${ph}</div>`;
   return `<div class="${clase}">${ph}<img loading="lazy" decoding="async" alt="" src="${esc(x.image)}" onload="this.classList.add('ok')" onerror="this.remove()"></div>`;
 }
 const metaNota = (x, nuevo) => `${paisHtml(x, '<span>·</span>')}<span class="fuente"><img alt="" src="${esc(favUrl(x.link))}" onerror="this.remove()">${esc(x.src)}</span>${x.date ? `<span>·</span><span class="hace">${esc(hace(x.date))}</span>` : ''}${nuevo ? '<i class="nuevo">Nuevo</i>' : ''}`;
@@ -1764,7 +1769,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 121;
+const VER = 122;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -3296,7 +3301,7 @@ const feedPortada = (() => {
   const fondo = (img, c) => `background-image:${img ? cssUrl(img) + ',' : ''}linear-gradient(135deg,${c || 'var(--a3)'},color-mix(in srgb,${c || 'var(--a3)'} 30%,var(--bg)))`;
   // Foto de una noticia con respaldo: si no hay foto o no carga, queda el logo y el nombre del medio sobre el color del tema.
   const conFoto = x => fotoOk(x.image);
-  const sigla = t => { const w = String(t || '').replace(/['’]s\b/gi, '').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(p => p && !/^(en|de|del|y)$/i.test(p)); if (!w.length) return '·'; if (/^[\p{Lu}\p{N}]{2,4}$/u.test(w[0])) return w[0]; return (w[0][0] + (w[1] ? w[1][0] : w[0][1] || '')).toUpperCase(); };
+  const sigla = siglaMedio;
   const capa = (x, c, mini) => {
     const d = dominio(x.link), fav = d && d !== 'news.google.com' ? favUrl(x.link) : '', u = conFoto(x) ? x.image : '';
     return `<span class="fd-capa${mini ? ' mini' : ''}" style="--c:${c}"><i class="fd-marca"><b class="fd-sig">${esc(sigla(x.src))}${fav ? `<img src="${esc(fav)}" alt="" referrerpolicy="no-referrer" onload="if(this.naturalWidth>16)this.classList.add('ok');else this.remove()" onerror="this.remove()">` : ''}</b>${mini ? '' : `<em>${esc(x.src || '')}</em>`}</i>${u ? `<img class="fd-im" src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="this.remove();fotoFalla('${esc(u).replace(/'/g, '%27')}')">` : ''}</span>`;
