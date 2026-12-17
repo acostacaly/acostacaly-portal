@@ -240,6 +240,18 @@ const tensoJ = (() => {
 .jf-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--t),color-mix(in srgb,var(--t) 45%,#fff));box-shadow:0 0 14px -2px var(--t);transition:width 1.2s cubic-bezier(.22,1,.36,1)}
 .jf-bar em{position:absolute;top:50%;transform:translate(-70%,-55%);font-style:normal;font-size:18px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
 .jf-st{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.jf-seguir{margin:14px 0 6px;text-align:left}
+.jf-seguir>small{display:block;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 2px}
+.jf-seguir>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.jf-op{display:flex;align-items:center;gap:11px;min-height:64px;padding:11px 13px;border-radius:18px;text-align:left;cursor:pointer;color:var(--text);font:inherit;-webkit-tap-highlight-color:transparent;transition:transform .14s;
+  border:1.5px solid color-mix(in srgb,var(--k) 55%,var(--line));background:color-mix(in srgb,var(--k) 12%,var(--card))}
+.jf-op.pri{border-color:var(--k);background:linear-gradient(145deg,color-mix(in srgb,var(--k) 34%,var(--card)),color-mix(in srgb,var(--k) 14%,var(--card)));box-shadow:0 12px 26px -14px var(--k)}
+.jf-op:active{transform:scale(.97)}
+.jf-op-ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--k)}
+.jf-op-ic svg{width:20px;height:20px}
+.jf-op-tx{min-width:0;display:flex;flex-direction:column;gap:2px}
+.jf-op-tx b{font-size:15.5px;font-weight:850;line-height:1.15}
+.jf-op-tx em{font-style:normal;font-size:12px;color:var(--muted);line-height:1.25}
 .jf-st>div{background:var(--card2);border-radius:14px;padding:9px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:1px}
 .jf-st span{font-size:18px;line-height:1.2}.jf-st b{font-family:var(--mono);font-size:19px;letter-spacing:-.03em}.jf-st small{font-size:11px;color:var(--muted)}
 .jf-esc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:14px 0 6px;position:relative}
@@ -724,7 +736,7 @@ const FIN_TONO = { bloques: '#ffb020', sudoku: '#a07cff', palabra: '#ffb020', ac
 const FIN_ICONO = { bloques: '🧱', sudoku: '🧩', palabra: '🔤', acueducto: '💧', fruteria: '🍓', c4: '🔴', ajedrez: '♟️' };
 /* Resumen de fin de partida (v41): veredicto claro, cuánto faltó para el récord, la escalera de medallas,
    el avance de nivel y un reto concreto para la siguiente. Todo entra animado y en orden. */
-function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio, online }) {
+function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, veredicto, vsRec, stats, escalera, reto, perdio, online, seguir }) {
   tensoJ.calma();
   const ov = document.createElement('div'); ov.className = 'j-fin';
   const m = medalla && MEDALLA[medalla], tono = FIN_TONO[id] || '#4cc3ff';
@@ -757,6 +769,7 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, v
     <div class="jf-ver${perdio ? ' perdio' : ''}">${ver}</div>
     <small>${titulo}${m ? ` · <b style="color:${m[1]}">medalla de ${m[0].toLowerCase()}</b>` : ''}</small>
     <div class="score">${valor}</div>${detalle ? `<div class="k">${detalle}</div>` : ''}
+    ${seguir && seguir.length ? `<div class="jf-seguir"><small>Sigue jugando</small><div>${seguir.map((o, i) => `<button class="jf-op${i === 0 ? ' pri' : ''}" data-sg="${i}" style="--k:${o.k || tono}"><span class="jf-op-ic">${o.ic || '▶'}</span><span class="jf-op-tx"><b>${o.t}</b><em>${o.s || ''}</em></span></button>`).join('')}</div></div>` : ''}
     ${recTxt ? `<div class="jf-rec${record ? ' nuevo' : ''}">${recPct !== null ? `<div class="jf-bar r"><i style="width:0" data-w="${recPct}"></i><em style="left:100%">🏆</em></div>` : ''}<p>${recTxt}</p></div>` : ''}
     ${stats && stats.length ? `<div class="jf-st">${stats.map(([ic, v, l]) => `<div><span>${ic}</span><b>${v}</b><small>${l}</small></div>`).join('')}</div>` : ''}
     ${esc}${xpH}
@@ -767,6 +780,7 @@ function finJuego({ id, titulo, valor, detalle, medalla, record, xp, acciones, v
   if (hj) { const tp = hj.querySelector('.hoja-top'); ov.classList.add('j-fin-h'); ov.style.top = (tp ? tp.offsetHeight : 0) + 'px'; hj.appendChild(ov); }
   else J.appendChild(ov);
   // Si la acción vuelve a pintar el juego (revancha, otra partida), la tarjeta se va con el tablero viejo.
+  ov.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => seguir[+b.dataset.sg].fn(ov));
   ov.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { const j0 = J, c0 = J && J.firstElementChild; acciones[+b.dataset.ac][1](ov);
     if (ov.isConnected && (J !== j0 || !j0.isConnected || j0.firstElementChild !== c0)) ov.remove(); });
   if (online && online.lg) ligaFin(ov.querySelector('.jf'), online);   // puesto en el ranking, reto por enlace
@@ -1841,7 +1855,7 @@ function jPalabra(diaria, nivelPedido) {
         <b>${fmtT(t)}</b><span>${N} palabras · ${pistas ? plural(pistas, 'pista') : 'sin pistas'}</span>
         <div class="rv-cuad">${P.map((_, k) => `<i class="${pw[k] ? 'a' : ''}"></i>`).join('')}</div></div>
       ${cta}
-      <div class="rv-acc2">${diaria ? `<button class="btn pri" id="plComp">${RV_ICO.comp}Compartir</button>` : ''}${SG || !diaria || rival ? `<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${RV_ICO.otra}${diaria ? 'Practicar' : 'Otro enredo'}</button>` : ''}</div>
+      <div class="rv-acc2">${diaria ? `<button class="btn pri" id="plComp">${RV_ICO.comp}Compartir</button>` : ''}${SG || !diaria || rival ? `<button class="btn${diaria ? '' : ' pri'}" id="plOtra">${RV_ICO.otra}Otro enredo ${NV.n}</button>` : ''}</div>
       <div class="lg-fin rv-lg"></div>
       ${niveles ? `<h4 class="rv-h">Tus niveles de hoy</h4>${niveles}` : ''}
       <h4 class="rv-h">Tus palabras</h4>${lista}
@@ -1864,14 +1878,18 @@ function jPalabra(diaria, nivelPedido) {
     if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set(NV.h, hist); store.set(NV.p, null); evento('palabra_dia', { ok: true, p: pistas, nivel: nv }); if (!antes || t < antes) store.set(NV.m, t); }
     pintaFin();
     const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4 + (nv === 'dificil' ? 10 : 0)), rp = diaria ? rvRacha() : 0;
-    const sig = rival ? null : rvSiguiente(nv, diaria);
-    const acciones = [sig ? [`Jugar nivel ${RV_NIV[sig].n}`, ov => { ov.remove(); irNivel(sig); }] : ['Jugar otro enredo', ov => { ov.remove(); jPalabra(false, nv); }], ['Ver resultado', ov => ov.remove()]];
+    const sig = rival ? null : rvSiguiente(nv, diaria), SG = sig && RV_NIV[sig];
+    const otra = ov => { ov.remove(); sonar('tic'); jPalabra(false, nv); }, subir = ov => { ov.remove(); irNivel(sig); };
+    const opOtra = { t: `Otro enredo ${NV.n}`, s: 'Mismo nivel, palabras nuevas', k: NV.k, ic: RV_ICO.otra, fn: otra };
+    const opSig = SG && { t: diaria ? `${SG.n} del día` : `Subir a ${SG.n}`, s: diaria ? 'Te falta este nivel hoy' : SG.d, k: SG.k, ic: RV_ICO.sube, fn: subir };
+    const seguir = opSig ? [opSig, opOtra] : [opOtra];
+    const acciones = [[seguir[0].t, seguir[0].fn], ['Ver resultado', ov => ov.remove()]];
     finJuego({ id: 'palabra', titulo: diaria ? `Enredo del día #${n} · ${NV.n}` : rival ? `Reto de ${esc(rival.apodo)}` : `Enredo libre · ${NV.n}`, valor: fmtT(t), detalle: pistas ? `con ${plural(pistas, 'pista')}` : 'sin pistas', medalla, xp,
       record: diaria && antes > 0 && t < antes, vsRec: diaria ? { actual: t, antes, menor: true, fmt: fmtT } : undefined, online: lg && { lg, info: lg.ti, ic: RV_LIGA_IC },
       stats: [[RV_ICO.pis, pistas, pistas === 1 ? 'pista' : 'pistas'], diaria ? [RV_ICO.fuego, rp, rp === 1 ? 'día seguido' : 'días seguidos'] : [RV_ICO.letras, N, 'palabras'], [RV_ICO.ok, pw.filter(x => !x).length, 'sin ayuda']],
       escalera: [['bronce', 'termínalo'], ['plata', 'con 2 pistas o menos'], ['oro', 'sin pistas']],
-      reto: sig ? `Ahora el nivel ${RV_NIV[sig].n}: ${RV_NIV[sig].d.charAt(0).toLowerCase() + RV_NIV[sig].d.slice(1)}` : diaria ? `Sigue con un enredo libre. Mañana hay palabras nuevas${rp ? ` y tu racha llega a ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas' : `Bájale de ${fmtT(t)}`,
-      acciones });
+      reto: diaria && !sig ? `Mañana hay palabras nuevas${rp ? ` y tu racha llega a ${rp + 1} días` : ''}` : pistas ? 'Hazlo sin pistas y te llevas el oro' : `Bájale de ${fmtT(t)}`,
+      acciones, seguir });
   };
   if (fin) { pintaFin(); return; }
   J.innerHTML = `<div class="pl rv">${cabecera('palabra', `<span class="rv-hud"><span class="rv-prog"></span><span class="rv-t">${RV_ICO.rel}<b>0:00</b></span></span>`)}${selector()}<div class="rv-tab"></div></div>`;
