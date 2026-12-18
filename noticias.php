@@ -265,7 +265,10 @@ function nuevoCurl($url) {
 /** Une lo nuevo con lo que ya había (sin repetir), más reciente primero, sin notas de más de 3 días (14 si el medio publica poco). */
 function unir(array $nuevas, array $viejas, $cap) {
     $vistos = []; $out = [];
-    foreach (array_merge($nuevas, $viejas) as $x) { $l = $x['link'] ?? ''; if ($l === '' || isset($vistos[$l])) continue; $vistos[$l] = 1; $out[] = $x; }
+    // v124: fuera las notas con fecha en el futuro (p. ej. Radio Nacional programa notas para días después): se quedaban
+    // de primeras en Destacadas y en la cinta, siempre las mismas. Entran solas cuando llega su hora, si siguen en el feed.
+    $fut = date('c', time() + 1800);
+    foreach (array_merge($nuevas, $viejas) as $x) { $l = $x['link'] ?? ''; if ($l === '' || isset($vistos[$l]) || ($x['date'] ?? '') > $fut) continue; $vistos[$l] = 1; $out[] = $x; }
     usort($out, fn($a, $b) => strcmp($b['date'] ?? '', $a['date'] ?? ''));
     $lim = date('c', time() - 3 * 86400);
     $rec = array_values(array_filter($out, fn($x) => ($x['date'] ?? '') >= $lim));

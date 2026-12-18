@@ -594,7 +594,7 @@ function normaliza(feed, x) {
   return { title: x.title, link: x.link, image: /^https?:/.test(x.image || '') ? x.image : '', summary: x.summary || '', date: fecha && !isNaN(fecha) ? fecha : null, src: FEEDS[feed].n, feed, cat: catDeFeed[feed] };
 }
 const conCats = (feed, x) => { const c = clasificar(feed, x); x.cats = c; x.cat = c[0]; x.pais = c.includes('deporte') || (c.includes('colombia') && MEDIOS_COL.has(feed)) ? null : paisDe(x); return x; };
-const deFeeds = feeds => { const out = {}, lim = Date.now() - 30 * 864e5; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))).filter(x => !x.date || x.date >= lim); return out; };   // nunca notas de más de un mes
+const deFeeds = feeds => { const out = {}, lim = Date.now() - 30 * 864e5, fut = Date.now() + 30 * 60e3; for (const k in feeds) if (FEEDS[k]) out[k] = feeds[k].map(x => conCats(k, normaliza(k, x))).filter(x => !x.date || (x.date >= lim && x.date <= fut)); return out; };   // nunca notas de más de un mes, ni con fecha futura (v124)
 function guardarCacheNoti(feeds) {
   // Copia local para abrir al instante y para no quedar en blanco si el servidor no responde. Si no cabe, se achica.
   for (const [n, r] of [[12, 220], [7, 140], [4, 0]]) {
@@ -646,13 +646,13 @@ function itemsCat(id) {
   const deCat = c => todasNotas.filter(x => x.cats && x.cats.includes(c)).sort((a, b) => (b.date || 0) - (a.date || 0));
   if (id === 'destacadas') {
     // Se intercalan: lo que más medios cuentan (con castigo por antigüedad) y lo más reciente.
-    const peso = x => { const g = grupoDe.get(x.link), h = (Date.now() - (x.date || 0)) / 36e5; return (g ? g.src.size : 1) * 3 - Math.min(h, 48) / 3; };
+    const peso = x => { const g = grupoDe.get(x.link), h = Math.max(0, (Date.now() - (x.date || 0)) / 36e5); return (g ? g.src.size : 1) * 3 - Math.min(h, 48) / 3; };
     const vis = CATS.filter(c => c.f && !c.oculta && c.id !== 'geopolitica'), porCat = {};
     const base = vis.flatMap(c => deCat(c.id).filter(x => x.image && x.cat === c.id).map(x => ({ ...x, cat: c.id })));
     const imp = base.slice().sort((a, b) => peso(b) - peso(a)).filter(x => { const k = x.cat; porCat[k] = (porCat[k] || 0) + 1; return porCat[k] <= (k === 'colombia' || k === 'mundo' ? 5 : 2); });
     const rec = base.slice().sort((a, b) => (b.date || 0) - (a.date || 0));
-    // Ningún medio acapara la portada: máximo 2 tarjetas por medio (v104)
-    const porSrc = {}, cupo = x => (porSrc[x.src] || 0) < 2, suma = x => { porSrc[x.src] = (porSrc[x.src] || 0) + 1; };
+    // Ningún medio acapara la portada: máximo 2 tarjetas por medio (v104), y en las 10 primeras, un medio distinto cada una (v124)
+    const porSrc = {}, cupo = x => (porSrc[x.src] || 0) < (out.length < 10 ? 1 : 2), suma = x => { porSrc[x.src] = (porSrc[x.src] || 0) + 1; };
     let ia = 0, ib = 0;
     while (out.length < 30 && (ia < imp.length || ib < rec.length)) {
       while (ia < imp.length && !cupo(imp[ia])) ia++;
@@ -1807,7 +1807,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 123;
+const VER = 124;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
