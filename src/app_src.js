@@ -1808,7 +1808,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 125;
+const VER = 126;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2055,16 +2055,43 @@ async function capaMes(l) {
   const ok = res.filter(r => r.status === 'fulfilled'); if (!ok.length) return null;
   return ok.flatMap(r => r.value[l] || []);
 }
-// Un partido que ESPN dejó "en vivo" hace más de 4 horas ya terminó: no se muestra como en vivo
 // v71: estado en vivo de NBA/NFL/NHL/MLB en español
 const detEs = s => String(s || '').replace(/\bEnd of (\w+)/i, 'Fin del $1').replace(/\b(1st|2nd|3rd|4th|5th|6th|7th|8th|9th)\b/g, m => parseInt(m) + '.º').replace(/\bHalftime\b/i, 'Medio tiempo').replace(/\bOT\b/g, 'Prórroga').replace(/\bSO\b/g, 'Penales').replace(/\b(Top|Bot|Bottom|Mid)\b/g, m => ({ Top: 'Alta', Bot: 'Baja', Bottom: 'Baja', Mid: 'Mitad' })[m]).replace(/\s+-\s+/, ' · ').replace(/\bDelayed\b/i, 'Demorado');
-function sano(p) { return p.st === 'in' && Date.now() - new Date(p.f) > 4 * 3600e3 ? { ...p, st: 'post', det: 'Final', viejo: true } : p; }
+/* vivo:regla · v126 · prueba en src/pruebas/vivo_prueba.js (node src/pruebas/vivo_prueba.js)
+   Algo sale "EN VIVO" solo si la fuente lo dice Y el dato es reciente Y no pasó el tiempo que puede durar.
+   No depende de que ESPN avise el final: el teléfono también lo da por terminado por reloj.
+   · VIVO_MAX: horas desde el inicio tras las cuales ya terminó, diga lo que diga la fuente.
+   · VIVO_DURA: lo que dura normalmente. Si el dato tiene más de 15 min (caché del teléfono, sin señal,
+     ESPN no respondió) y ya pasó ese tiempo, se da por terminado en vez de dejarlo "en vivo" pegado. */
+const VIVO_MAX = { futbol: 3, tenis: 6, nba: 3.5, nhl: 3.5, nfl: 4.5, mlb: 5, f1: 3, ufc: 7 };
+const VIVO_DURA = { futbol: 2, tenis: 2.5, nba: 2.5, nhl: 2.5, nfl: 3.25, mlb: 3, f1: 2, ufc: 4 };
+const VIVO_DATO_VIEJO = 15 * 60e3;
+function vivoSano(p, tDato, dep, ahora) {
+  if (!p || p.st !== 'in') return p;
+  ahora = ahora || Date.now();
+  const ini = new Date(p.f).getTime(), dura = ahora - ini, h = 36e5;
+  if (!isFinite(ini) || dura < 0) return p;
+  const viejo = !tDato || ahora - tDato > VIVO_DATO_VIEJO;
+  if (dura > (VIVO_MAX[dep] || 4) * h || (viejo && dura > (VIVO_DURA[dep] || 2.5) * h)) return { ...p, st: 'post', det: 'Final', min: '', viejo: true };
+  return p;
+}
+/* vivo:fin */
+// Tenis, NBA, NFL, NHL, Grandes Ligas, Fórmula 1 y UFC: la misma regla, con la hora en que llegaron sus datos.
+// Cambia los datos guardados en su sitio (la próxima descarga los reemplaza de todos modos).
+function saneaOtros(ahora) {
+  ahora = ahora || Date.now();
+  const lista = (k, t) => { if (Array.isArray(otros[k])) otros[k] = otros[k].map(p => vivoSano(p, t, k, ahora)); };
+  lista('tenis', otros.t); lista('nba', otros.t); lista('nfl', otros.t); lista('nhl', otros.t); lista('mlb', otros.t);
+  if (otros.f1 && Array.isArray(otros.f1.ses)) otros.f1.ses = otros.f1.ses.map(x => vivoSano(x, otros.tf1 || otros.t, 'f1', ahora));
+  if (Array.isArray(otros.ufc)) otros.ufc = otros.ufc.map(e => ({ ...e, peleas: (e.peleas || []).map(x => vivoSano(x, otros.tufc || otros.t, 'ufc', ahora)) }));
+}
 function armaDep() {
-  const m = {};
-  const pon = (l, ps) => { m[l] = m[l] || new Map(); (ps || []).forEach(p => m[l].set(p.id, p)); };
-  for (const l in depCapas.mes) pon(l, depCapas.mes[l].ps);
-  for (const capa of [depCapas.semana, depCapas.dia]) if (capa) for (const l in capa.ligas) pon(l, capa.ligas[l]);
-  const ligas = {}; for (const l in m) ligas[l] = [...m[l].values()].map(sano).sort((a, b) => a.f.localeCompare(b.f));
+  const m = {}, ahora = Date.now();
+  // Cada partido recuerda cuándo se pidió su capa: así se sabe si su "en vivo" es reciente o viene de la caché.
+  const pon = (l, ps, t) => { m[l] = m[l] || new Map(); (ps || []).forEach(p => m[l].set(p.id, [p, t])); };
+  for (const l in depCapas.mes) pon(l, depCapas.mes[l].ps, depCapas.mes[l].t);
+  for (const capa of [depCapas.semana, depCapas.dia]) if (capa) for (const l in capa.ligas) pon(l, capa.ligas[l], capa.t);
+  const ligas = {}; for (const l in m) ligas[l] = [...m[l].values()].map(([p, t]) => vivoSano(p, t, 'futbol', ahora)).sort((a, b) => a.f.localeCompare(b.f));
   depDatos = { ligas, act: new Date((depCapas.dia || {}).t || Date.now()).toISOString() };
   puntoVivo();
 }
@@ -2083,7 +2110,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   try {   // al volver a la app: si había vivo o los datos ya están viejos, se piden de nuevo una sola vez
     const habia = !!document.querySelector('.menu button.vivo'), edad = depCapas.dia ? Date.now() - depCapas.dia.t : 1e9;
-    puntoVivo(); if (edad > 2 * 60e3 && (habia || edad > 10 * 60e3)) cargarDeportes(true);
+    revisarVivos(); puntoVivo(); if (edad > 2 * 60e3 && (habia || edad > 10 * 60e3)) cargarDeportes(true);
   } catch {}
 });
 let depCargando = null;
@@ -2096,7 +2123,9 @@ async function cargarDeportes(forzar) {
       tareas.push(capaTodas([diaMas(-1), diaMas(0), diaMas(1)]).then(l => { if (l) depCapas.dia = { t: Date.now(), ligas: l }; }));
     if (!depCapas.semana || t - depCapas.semana.t > 30 * 60e3)
       tareas.push(capaTodas([-6, -5, -4, -3, -2, 2, 3, 4, 5, 6, 7, 8].map(diaMas)).then(l => { if (l) depCapas.semana = { t: Date.now(), ligas: l }; }));
-    for (const l of new Set([depLiga, miEq && miEq.l].filter(Boolean))) if (COMPS.some(c => c.id === l) && (!depCapas.mes[l] || t - depCapas.mes[l].t > 30 * 60e3))
+    // v126: si el calendario de la liga trae algo en vivo, se vuelve a pedir cada minuto (antes cada 30 min y el "en vivo" se quedaba)
+    const mesVivo = l => depCapas.mes[l] && (depCapas.mes[l].ps || []).some(p => p.st === 'in');
+    for (const l of new Set([depLiga, miEq && miEq.l].filter(Boolean))) if (COMPS.some(c => c.id === l) && (!depCapas.mes[l] || t - depCapas.mes[l].t > (mesVivo(l) ? 60e3 : 30 * 60e3)))
       tareas.push(capaMes(l).then(ps => { if (ps) depCapas.mes[l] = { t: Date.now(), ps }; }));
     await Promise.allSettled(tareas);
     for (const k in depCapas.mes) if (t - depCapas.mes[k].t > 6 * 3600e3) delete depCapas.mes[k];
@@ -2104,10 +2133,28 @@ async function cargarDeportes(forzar) {
     armaDep();
     if (!Object.keys(depDatos.ligas).length) { $('#dPartidos').innerHTML = '<p class="err">No se pudieron cargar los partidos. Revisa tu conexión.</p>'; return; }
     pintarDeportes(); try { pintarMiEq(); } catch {}
+    try { feedPortada.refrescarDep(); } catch {}   // v126: el bloque de fútbol del inicio también se actualiza
   })().finally(() => { depCargando = null; });
   return depCargando;
 }
 function guardarCacheDep() {}
+// v126: cada minuto y al volver a la app se aplica otra vez la regla con la hora de ahora, aunque no lleguen datos
+// nuevos (sin señal o ESPN sin responder). Solo se repinta si cambió lo que está en vivo.
+function firmaVivos() {
+  const f = [];
+  try { if (depDatos) for (const l in depDatos.ligas) for (const p of depDatos.ligas[l]) if (p.st === 'in') f.push(p.id); } catch {}
+  try { for (const k of ['tenis', 'nba', 'nfl', 'nhl', 'mlb']) for (const p of otros[k] || []) if (p.st === 'in') f.push(k + p.id); if (otros.f1 && otros.f1.ses) otros.f1.ses.forEach((x, i) => { if (x.st === 'in') f.push('f1' + i); }); for (const e of otros.ufc || []) for (const x of e.peleas || []) if (x.st === 'in') f.push('ufc' + x.id); } catch {}
+  return f.sort().join(',');
+}
+function revisarVivos() {
+  const antes = firmaVivos();
+  try { saneaOtros(); } catch {}
+  try { if (depDatos) armaDep(); } catch {}
+  if (firmaVivos() === antes) return;
+  try { if (depDatos && Object.keys(depDatos.ligas).length) pintarDeportes(); } catch {}
+  try { if (depDep !== 'futbol') pintarOtro(); } catch {}
+  try { puntoVivo(); feedPortada.refrescarDep(); } catch {}
+}
 async function cargarTabla(l) {
   if (depTablas[l] && Date.now() - depTablas[l].t < 10 * 60e3) return depTablas[l].d;
   const j = await getJSON(`${ESPN}/v2/sports/soccer/${l}/standings`, 12000);
@@ -2486,16 +2533,16 @@ async function cargarOtros(forzar) {
     if (!Object.keys(v).length) { if (!otros.t) { otrosErr = true; if (depDep !== 'futbol') pintarOtro(); } return; }
     otrosErr = false;
     if (v.atp || v.wta) otros.tenis = [...(v.atp ? compactaTenis(v.atp, 'ATP') : otros.tenis.filter(m => m.tour === 'ATP')), ...(v.wta ? compactaTenis(v.wta, 'WTA') : otros.tenis.filter(m => m.tour === 'WTA'))].sort((a, b) => a.f.localeCompare(b.f));
-    const equipos = j => (j.events || []).map(compactaPartido).filter(Boolean).map(p => ({ ...p, min: '' })).map(sano);
+    const equipos = j => (j.events || []).map(compactaPartido).filter(Boolean).map(p => ({ ...p, min: '' }));
     if (v.nba) otros.nba = equipos(v.nba);
     if (v.nfl) otros.nfl = equipos(v.nfl); else if (mes > 1 && mes < 8) otros.nfl = [];
     if (v.nhl) otros.nhl = equipos(v.nhl); else if (mes > 5 && mes < 9) otros.nhl = [];
     if (v.ufc) { otros.ufc = compactaUFC(v.ufc); otros.tufc = Date.now(); }
     if (v.mlb) otros.mlb = equipos(v.mlb); else if (mes < 2 || mes > 10) otros.mlb = [];
     if (v.f1) { otros.f1 = compactaF1(v.f1); otros.tf1 = Date.now(); }
-    otros.t = Date.now();
+    otros.t = Date.now(); saneaOtros();
     try { store.set('depOtros1', otros); } catch {}
-    puntoVivo(); pintarDeps(); if (depDep !== 'futbol') pintarOtro();
+    puntoVivo(); pintarDeps(); if (depDep !== 'futbol') pintarOtro(); try { feedPortada.refrescarDep(); } catch {}
   })().finally(() => { otrosCargando = null; });
   return otrosCargando;
 }
@@ -3324,7 +3371,7 @@ $$('.cats').forEach(marcarDesliza);
    distinta. Todo sale de datos que la app ya guarda en el teléfono, así que también funciona sin señal.
    ========================================================= */
 const feedPortada = (() => {
-  const raiz = $('#nFeed'); if (!raiz) return { datos() {}, reiniciar() {} };
+  const raiz = $('#nFeed'); if (!raiz) return { datos() {}, reiniciar() {}, refrescarDep() {} };
   const lista = raiz.querySelector('.fd-lista'), cola = raiz.querySelector('.fd-fin');
   const MAX = 80, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let hist, usados, cur, acc, unicos, terminado, ocio;
@@ -3656,6 +3703,15 @@ const feedPortada = (() => {
   return {
     datos() { if (terminado && hist.length < MAX) { terminado = false; cola.hidden = false; const f = lista.querySelector('.fd-final'); if (f) f.remove(); } if (!hist.length) cargarMas(3); requestAnimationFrame(alimentar); },
     reiniciar() { if (scroller.scrollTop > 200) return; empezar(); lista.innerHTML = ''; cola.hidden = false; cargarMas(3); requestAnimationFrame(alimentar); },
+    // v126: los bloques de deportes ya puestos en el scroll se vuelven a armar con los datos de ahora.
+    // Antes se pintaban una sola vez y un partido terminado seguía "EN VIVO" en el inicio.
+    refrescarDep() {
+      for (const sec of lista.querySelectorAll('section.fd-b[data-t="futbol"], section.fd-b[data-t="tenis"], section.fd-b[data-t="masdep"]')) {
+        let b = null; try { b = TIPOS[sec.dataset.t][2](); } catch { b = null; }
+        if (!b) { sec.hidden = true; continue; }
+        sec.hidden = false; sec.innerHTML = b.html; if (b.luego) try { b.luego(); } catch {}
+      }
+    },
   };
 })();
 
@@ -3676,7 +3732,9 @@ addEventListener('online', () => {   // volvió la señal: se actualiza todo sin
   try { cargarNoticias(); cargarFinanzas(); cargarSocial(); cargarDeportes(true); cargarClima(); cargarIndicadores(); cargarVersiculo(); if (!destacado) cargarDestacado(); } catch {}
 });
 pintarSinRed();
+try { saneaOtros(); } catch {}   // v126: lo guardado en el teléfono pasa por la regla del "en vivo" antes de pintarse
 try { armaDep(); if (Object.keys(depDatos.ligas).length) pintarDeportes(); else depDatos = null; } catch { depDatos = null; }
+setInterval(() => { if (!document.hidden) revisarVivos(); }, 60e3);
 document.addEventListener('tab', e => { if (e.detail === 'p-finanzas' && typeof pintarGrafico === 'function') try { pintarGrafico(); } catch {} });
 cargarClima(); cargarFinanzas(); cargarNoticias(); cargarDestacado(); cargarDeportes(); cargarIndicadores(); pintarMiEq(); pintarResumen(); cargarSocial(); cargarVersiculo();
 if (tabActual === 'p-juegos') abrirJuegosTab();
