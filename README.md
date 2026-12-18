@@ -54,7 +54,7 @@ La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más de
 - El scroll del inicio tiene bloques de Tenis, Más deportes y Ciclismo (`bTenis`, `bMasDep`, `bCiclismo`); salen solo cuando hay algo que mostrar.
 
 ## Sin señal
-- `sw.js` guarda la app, los juegos, los íconos, las letras y las páginas de festivos, dólar hoy y un día como hoy. Pide primero a la red, pero si no responde en 3,5 s muestra la copia guardada (con señal débil la app ya no se queda en blanco). `app.js?v=N` y `juegos.js?v=N` salen directo de la copia.
+- `sw.js` guarda la app, los juegos, los íconos, las letras y las páginas de festivos, dólar hoy y un día como hoy. Pide primero a la red, pero si no responde en 3,5 s muestra la copia guardada (con señal débil la app ya no se queda en blanco). `app.js?v=N` y `juegos.js?v=N` salen directo de la copia. Desde v123 la app pide revisar `sw.js` cada vez que vuelve del fondo y cada 30 min; cuando entra una versión nueva se recarga sola si la persona no ha tocado nada (o al volver a la app), y si está usando la app sale un aviso con «Actualizar».
 - Los datos (noticias, TRM, clima, partidos, social) los guarda la app en `localStorage` cada vez que llegan; sin señal se muestran esos y arriba sale el aviso "Sin conexión" con la hora de lo guardado. Al volver la señal se actualiza todo solo.
 - Sin señal, una foto que no carga no se marca como mala.
 - `__reparar` (en `index.html`) solo borra la copia guardada si el servidor responde (`probe.php`); sin señal muestra "Sin conexión" y no borra nada.

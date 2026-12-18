@@ -273,7 +273,45 @@ function ponerTema(t) { document.documentElement.dataset.theme = t; store.set('t
 ponerTema(document.documentElement.dataset.theme || 'dark');
 let promptInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptInstalar = e; });
-if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {}));
+/* ---------- v123: la app toma cada versión nueva sola, sin reinstalar ----------
+   En Android la app instalada casi nunca arranca de cero: vuelve del fondo con el código viejo ya cargado,
+   y el navegador solo revisa sw.js cuando se abre una página. Por eso aquí se pide esa revisión al volver a la app
+   y cada 30 minutos con la app a la vista. Cuando el service worker nuevo toma el control:
+   - si la persona acaba de volver y no ha tocado nada, se recarga sola;
+   - si está en medio de algo, sale un aviso con «Actualizar», y si no lo toca, se recarga la próxima vez que vuelva. */
+(() => {
+  if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+  const sw = navigator.serviceWorker;
+  const habiaSW = !!sw.controller;   // la primera instalación también cambia el control: esa no recarga
+  let reg = null, ultRev = 0, visibleDesde = Date.now(), ocultaDesde = 0, tocado = false, pendiente = false, recargando = false, aviso = null;
+  const revisar = () => { if (!reg || Date.now() - ultRev < 60e3) return; ultRev = Date.now(); reg.update().catch(() => {}); };
+  const recargar = () => { if (recargando) return; recargando = true; try { metrica('actualizada'); enviarMet(); } catch {} location.reload(); };
+  const avisar = () => {
+    if (aviso) return;
+    aviso = document.createElement('div'); aviso.className = 'falla'; aviso.setAttribute('role', 'status');
+    aviso.innerHTML = '<b>Hay una versión nueva de Hoy.</b><span>Tarda un segundo y quedas en el inicio.</span><button type="button">Actualizar</button><span role="button" tabindex="0" style="cursor:pointer;padding:6px 10px">Más tarde</span>';
+    const bAct = aviso.querySelector('button'), bLuego = aviso.querySelector('[role=button]');
+    bAct.onclick = recargar;
+    bLuego.onclick = () => { aviso.remove(); aviso = null; };   // sigue pendiente: se aplica la próxima vez que vuelva a la app
+    document.body.appendChild(aviso);
+  };
+  sw.addEventListener('controllerchange', () => {
+    if (!habiaSW) return;
+    pendiente = true;
+    if (document.hidden) return;                                      // se aplica al volver
+    if (!tocado && !hojas.length && Date.now() - visibleDesde < 30e3) recargar();
+    else avisar();
+  });
+  ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { tocado = true; }, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { ocultaDesde = Date.now(); return; }
+    // con una versión nueva esperando: al volver se recarga, salvo que tenga algo abierto y solo se haya ido un momento
+    if (pendiente) { if (hojas.length && Date.now() - ocultaDesde < 5 * 60e3) avisar(); else recargar(); return; }
+    visibleDesde = Date.now(); tocado = false; revisar();
+  });
+  setInterval(() => { if (!document.hidden) revisar(); }, 30 * 60e3);
+  addEventListener('load', () => sw.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(r => { reg = r; ultRev = Date.now(); }).catch(() => {}));
+})();
 /* ---------- globo que invita a instalar la app (v88, v90) ----------
    Sale arriba tras 40 s de uso visible, solo si la app no está instalada y el navegador permite instalarla
    (Chrome/Edge/Samsung con beforeinstallprompt; en Android sin ese evento, o en iPhone/iPad, con la instrucción del menú).
@@ -1769,7 +1807,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 122;
+const VER = 123;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
