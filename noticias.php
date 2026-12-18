@@ -51,7 +51,9 @@ $FEEDS = [
     'cinemania'     => 'https://www.20minutos.es/rss/cinemania/',
     'eom'           => 'https://elordenmundial.com/feed/',
     'espectador'    => 'https://news.google.com/rss/search?q=site%3Aelespectador.com+when%3A1d&hl=es-419&gl=CO&ceid=CO%3Aes-419',
-    'caracoltv'     => 'https://news.google.com/rss/search?q=site%3Anoticiascaracol.com+when%3A1d&hl=es-419&gl=CO&ceid=CO%3Aes-419',
+    // v125: Noticias Caracol directo de su mapa de noticias (antes vía Google Noticias, que hoy respondía 429 y no traía fotos)
+    'caracoltv'     => 'https://www.noticiascaracol.com/content-sitemap-latest.xml',
+    'rcn'           => 'https://www.noticiasrcn.com/feed-kiosko-google',
     'caracolradio'  => 'https://caracol.com.co/arc/outboundfeeds/rss/?outputType=xml',
     'colombiano'    => 'https://www.elcolombiano.com/rss/colombia.xml',
     'heraldo'       => 'https://www.elheraldo.co/arc/outboundfeeds/rss/?outputType=xml',
@@ -101,9 +103,10 @@ $FEEDS = [
 $TTL = 900;   // caché por feed (segundos)
 $MAX = 12;    // noticias que se leen de cada feed
 $GUARDA = 16; // noticias que se conservan por medio (se suman a las anteriores: si un medio falla, no se queda vacío)
-$GNEWS = ['espectador', 'caracoltv', 'cnn'];   // vía Google Noticias: se limpia el nombre del medio del título
+$GNEWS = ['espectador', 'cnn'];   // vía Google Noticias: se limpia el nombre del medio del título
+$OGIMG = ['caracoltv'];   // v125: su mapa no trae fotos; se toma la foto de la página de cada nota nueva (pocas por vuelta)
 // Ruido que no es noticia (loterías, horóscopos)
-$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la|de) (loter|sorteo|hoy)|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|pijao de oro|motil[oó]n|antioque[ñn]ita|sinuano (d[ií]a|noche)|sorteo realizado)/iu';
+$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la|de) (loter|sorteo|hoy)|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|pijao de oro|motil[oó]n|antioque[ñn]ita|sinuano (d[ií]a|noche)|carib[eé][ñn]a (d[ií]a|noche)|sorteo realizado)/iu';
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 
@@ -229,6 +232,7 @@ function parsear($xml, $max, $gn = false) {
     libxml_use_internal_errors(true);
     $doc = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET);
     if ($doc === false) return null;
+    if (isset($doc->url)) return parsearMapa($doc, $max);
     $nodos = isset($doc->channel->item) ? $doc->channel->item : (isset($doc->item) ? $doc->item : $doc->entry);
     $items = [];
     foreach ($nodos as $it) {
@@ -251,6 +255,57 @@ function parsear($xml, $max, $gn = false) {
         $ext = $gn ? '' : extracto((string) $it->description ?: (string) $it->summary, $cont, $titulo, $resumen);
         $items[] = ['title' => $titulo, 'link' => $link, 'date' => $ts ? date('c', $ts) : null, 'image' => imagen($it), 'summary' => $resumen, 'ext' => $ext];
     }
+    return $items;
+}
+/** v125: mapa de noticias de Google (sitemap con <news:news>), p. ej. Noticias Caracol: título, fecha y enlace; lo más reciente primero. */
+function parsearMapa($doc, $max) {
+    global $RUIDO;
+    $todo = [];
+    foreach ($doc->url as $u) {
+        $link = trim((string) $u->loc);
+        $nw = $u->children('http://www.google.com/schemas/sitemap-news/0.9');
+        if (!isset($nw->news)) continue;
+        $n = $nw->news;
+        $titulo = limpio(preg_replace('/\s*-\s*Noticias\s?Caracol\s*$/iu', '', (string) $n->title));
+        $ts = strtotime((string) $n->publication_date);
+        $im = $u->children('http://www.google.com/schemas/sitemap-image/1.1');
+        $img = isset($im->image) ? (string) $im->image->loc : '';
+        if ($titulo === '' || !$ts || !preg_match('#^https?://#i', $link) || preg_match($RUIDO, $titulo)) continue;
+        $todo[] = ['title' => $titulo, 'link' => $link, 'date' => date('c', $ts), 'image' => preg_match('#^https?://#i', $img) ? $img : '', 'summary' => '', 'ext' => ''];
+    }
+    usort($todo, fn($a, $b) => strcmp($b['date'], $a['date']));
+    return array_slice($todo, 0, $max);
+}
+/** v125: foto de la nota (og:image) para medios cuyo feed no la trae. Reusa la que ya se tenía; descarga como mucho $tope páginas por vuelta. */
+function conImagenes(array $items, array $viejas, $tope = 6) {
+    $ya = []; foreach ($viejas as $v) if (!empty($v['image'])) $ya[$v['link']] = $v['image'];
+    $falta = [];
+    foreach ($items as $i => $x) {
+        if (!empty($x['image'])) continue;
+        if (isset($ya[$x['link']])) { $items[$i]['image'] = $ya[$x['link']]; continue; }
+        if (count($falta) < $tope) $falta[$i] = $x['link'];
+    }
+    if (!$falta) return $items;
+    $mh = curl_multi_init(); $hs = []; $bufs = [];
+    foreach ($falta as $i => $url) {
+        $bufs[$i] = ''; $ch = nuevoCurl($url);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, false);
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($c, $d) use (&$bufs, $i) { $bufs[$i] .= $d; return (strlen($bufs[$i]) > 400000 || stripos($bufs[$i], '</head>') !== false) ? 0 : strlen($d); });
+        $hs[$i] = $ch; curl_multi_add_handle($mh, $ch);
+    }
+    $activo = null;
+    do { $st = curl_multi_exec($mh, $activo); if ($activo) curl_multi_select($mh, 1.0); } while ($activo && $st == CURLM_OK);
+    foreach ($hs as $i => $ch) {
+        curl_multi_remove_handle($mh, $ch); curl_close($ch);
+        $h = $bufs[$i];
+        if (preg_match('/<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\'][^>]*content=["\']([^"\']+)/i', $h, $m)
+            || preg_match('/<meta[^>]+content=["\']([^"\']+)["\'][^>]*(?:property|name)=["\'](?:og:image|twitter:image)["\']/i', $h, $m)) {
+            $img = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (preg_match('#^https?://#i', $img)) $items[$i]['image'] = $img;
+        }
+    }
+    curl_multi_close($mh);
     return $items;
 }
 function nuevoCurl($url) {
@@ -279,7 +334,7 @@ function unir(array $nuevas, array $viejas, $cap) {
 }
 /** Devuelve [clave => items] usando caché; descarga en paralelo lo vencido. */
 function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
-    global $GNEWS, $GUARDA;
+    global $GNEWS, $GUARDA, $OGIMG;
     $out = []; $pend = [];
     foreach ($claves as $k) {
         $f = "$DIR/v3-$k.json";
@@ -298,8 +353,11 @@ function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
             $xml = curl_multi_getcontent($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_multi_remove_handle($mh, $ch); curl_close($ch); unset($hs[$k]);
             $viejas = is_file($pend[$k]) ? (json_decode(file_get_contents($pend[$k]), true) ?: []) : [];
+            // v125: un medio que ya no va por Google Noticias no conserva sus enlaces viejos de Google (saldrían repetidas)
+            if (!in_array($k, $GNEWS)) $viejas = array_values(array_filter($viejas, fn($v) => stripos($v['link'] ?? '', '://news.google.com/') === false));
             try { $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null; } catch (Throwable $e) { $items = null; }
             $xml = null;
+            if ($items && in_array($k, $OGIMG)) { try { $items = conImagenes($items, $viejas); } catch (Throwable $e) {} }
             if ($items) { $items = unir($items, $viejas, $GUARDA); @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
             else { $out[$k] = $viejas; if (!is_file($pend[$k])) @file_put_contents($pend[$k], '[]', LOCK_EX); registrarFalla($k, $code); }
         }

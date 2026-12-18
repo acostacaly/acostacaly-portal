@@ -39,7 +39,8 @@ const FEEDS = {
   cinemania:     { n: 'Cinemanía',        u: 'https://www.20minutos.es/rss/cinemania/' },
   eom:           { n: 'El Orden Mundial', u: 'https://elordenmundial.com/feed/' },
   espectador:    { n: 'El Espectador',    u: 'gn' },
-  caracoltv:     { n: 'Noticias Caracol', u: 'gn' },
+  caracoltv:     { n: 'Noticias Caracol', u: 'https://www.noticiascaracol.com/content-sitemap-latest.xml' },
+  rcn:           { n: 'Noticias RCN',     u: 'https://www.noticiasrcn.com/feed-kiosko-google' },
   caracolradio:  { n: 'Caracol Radio',    u: 'https://caracol.com.co/arc/outboundfeeds/rss/?outputType=xml' },
   colombiano:    { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/colombia.xml' },
   heraldo:       { n: 'El Heraldo',       u: 'https://www.elheraldo.co/arc/outboundfeeds/rss/?outputType=xml' },
@@ -87,7 +88,7 @@ const FEEDS = {
 };
 const CATS = [
   { id: 'destacadas',  n: 'Destacadas' },
-  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional'] },
+  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'rcn', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional'] },
   { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint', 'cnn', 'dw', 'francia', 'infobaeam', 'elmundo', 'europapress', 'rtve', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso'] },
   { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'semanadep', 'md', 'marca', 'elpdep', 'ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'astenis', 'mdtenis'] },
   { id: 'farandula',   n: 'Farándula',   f: ['semgente', 'm20gente', 'elpgente', 'elptv', 'eltentret'] },
@@ -721,7 +722,7 @@ $('#cats').addEventListener('click', e => {
   elegirCat(b.dataset.c);
 });
 /* ---------- Clasificador de temas: evita que se cuelen noticias de otra categoría ---------- */
-const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'rtve', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso']);
+const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'rcn', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'rtve', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso']);
 const TEMAS = {
   deporte: ['futbol', 'futbolista', 'gol', 'goles', 'golazo', 'liga betplay', 'dimayor', 'seleccion colombia', 'champions', 'libertadores', 'sudamericana', 'premier league', 'laliga', 'la liga', 'bundesliga', 'serie a de italia', 'tenis', 'tenista', 'ciclismo', 'ciclista', 'tour de francia', 'giro de italia', 'nba', 'formula 1', 'f1', 'gran premio', 'mundial de clubes', 'eliminatorias', 'millonarios', 'atletico nacional', 'america de cali', 'junior de barranquilla', 'independiente santa fe', 'deportivo cali', 'real madrid', 'fc barcelona', 'barca', 'atletico de madrid', 'manchester', 'liverpool', 'chelsea', 'arsenal', 'juventus', 'psg', 'bayern', 'messi', 'cristiano ronaldo', 'mbappe', 'james rodriguez', 'luis diaz', 'egan bernal', 'entrenador', 'director tecnico', 'fichaje', 'delantero', 'arquero', 'portero', 'mediocampista', 'estadio', 'hinchas', 'medalla de oro', 'juegos olimpicos', 'boxeo', 'ufc', 'beisbol', 'mlb', 'nfl', 'atletismo', 'patinaje'],
   farandula: ['farandula', 'actriz', 'cantante', 'reality', 'influencer', 'influenciadora', 'celebridad', 'famosa', 'famoso', 'presentadora', 'presentador', 'boda', 'divorcio', 'romance', 'shakira', 'karol g', 'j balvin', 'maluma', 'feid', 'bad bunny', 'kardashian', 'taylor swift', 'princesa', 'reina letizia', 'familia real', 'alfombra roja', 'telenovela', 'protagonista', 'concierto', 'gira', 'grammy', 'latin grammy', 'videoclip', 'rapero', 'reggaeton', 'miss universo', 'la casa de los famosos'],
@@ -1807,7 +1808,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 124;
+const VER = 125;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -2235,7 +2236,7 @@ $('#dLigas').addEventListener('click', e => {
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
 
 // Noticias deportivas en tarjetas (mismo gesto que el inicio)
-const FEEDS_NAC = new Set(['ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempodep', 'eltdepfut', 'semanadep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol']);
+const FEEDS_NAC = new Set(['ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempodep', 'eltdepfut', 'semanadep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'rcn', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol']);
 const RE_COL = /colombi|betplay|dimayor|millonarios|atl[eé]tico nacional|am[eé]rica de cali|junior|santa fe|deportivo cali|medell[ií]n|once caldas|tolima|bucaramanga|pereira|james rodr|luis d[ií]az|egan bernal|nairo/i;
 const RE_DEP = {
   ciclismo: /ciclis|tour de francia|giro de italia|vuelta a espa|tour colombia|vuelta a colombia|pelot[oó]n|egan|nairo|rigoberto|pogacar|pogačar|vingegaard|contrarreloj|\buci\b|monumento/i,
@@ -2670,7 +2671,7 @@ const STOP = new Set('para como pero porque cuando donde desde hasta entre sobre
 const raiz6 = w => w.length > 6 ? w.slice(0, 6) : w;
 const GEN = new Set('fecha hora horas partid result video videos canal vivo minuto ultima ultimo nuevo nueva nuevos polemi asegur afirma afirmo segun tras cuando donde porque sobre entre ademas colomb mundo pais dias anos millon quien quienes moment conozca revela revelo habla hablo dijo esto estos estas otra otro despue antes mientr durant contra hasta desde tiene tienen sera seran puede pueden hacer hecho caso casos parte gente'.split(' ').map(raiz6));
 const fichas = t => new Set(sinTilde(t || '').replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 4 && !STOP.has(w)).map(raiz6).filter(w => !GEN.has(w)));
-const MEDIOS_COL = new Set(['vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'colombneg', 'ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'larepublica', 'portafolio', 'valora', 'semanaeco', 'eltiempodep', 'eltdepfut', 'semanadep', 'tiempotec', 'tecnosfera', 'eltiemposalud', 'eltentret', 'eltcine', 'semgente']);
+const MEDIOS_COL = new Set(['vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'colombneg', 'ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'rcn', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'larepublica', 'portafolio', 'valora', 'semanaeco', 'eltiempodep', 'eltdepfut', 'semanadep', 'tiempotec', 'tecnosfera', 'eltiemposalud', 'eltentret', 'eltcine', 'semgente']);
 let grupos = [], grupoDe = new Map();
 function agrupar() {
   grupos = []; grupoDe = new Map();
