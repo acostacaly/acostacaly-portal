@@ -14,6 +14,24 @@ Hostinger está conectado a este repositorio (rama `main` → `public_html`): to
 
 Cambia el número de versión en `index.html` (`app.js?v=N`), en `sw.js` (`V` y `SHELL`, que incluye `app.js` y `juegos.js`) y en `VER` de `src/app_src.js` para que los navegadores tomen la versión nueva.
 
+## Revisar antes de publicar (v128)
+Unir a `main` publica al instante, así que antes de unir: `cd src && npm install` (una vez) y `node src/pruebas/revisar.js`.
+Revisa que las versiones cuadren, la sintaxis de los JS y PHP, que `app.js` y `juegos.js` no repitan nombres globales,
+que la app arranque y recorra las secciones en un navegador simulado (con respuestas vacías y sin señal) y las pruebas de `src/pruebas/`.
+GitHub Actions corre lo mismo en cada envío (`.github/workflows/revisar.yml`): lo seguro es trabajar en una rama y unir a `main` con la revisión en verde.
+
+## Errores y métricas (v128)
+- La app manda cada error con su mensaje, archivo:línea:columna y versión (también las promesas sin atrapar), máximo 10 distintos por visita.
+  `m.php` los junta por día en `hoy-metricas/AAAA-MM-DD-err.json` y el panel (`m.php?panel=CLAVE`) los muestra arriba de las secciones.
+- Los contadores del día van en 16 archivos (`AAAA-MM-DD.bX.json`, según el id del teléfono) para que muchos envíos a la vez no hagan fila.
+  El panel también lee el archivo único de antes. Los envíos son cada minuto. Se borran los archivos de más de 90 días.
+
+## Fuentes de noticias que fallan (v128)
+`noticias.php` descarga 12 feeds a la vez en una cola continua y guarda el error real de cada uno en `cache/fallas.json`
+(`code` HTTP, `curl` 28 = se acabó el tiempo, `racha`, `ok` = última vez que funcionó). Un medio que falla queda en pausa
+(`hasta`): con 429 (como Google Noticias) 30 min, 1 h y luego 2 h; con otras fallas 10 a 60 min, y mientras tanto muestra sus últimas notas.
+La tarea programada le da 20 s a cada feed; una visita, 10 s.
+
 ## SEO
 - `index.html` trae canonical, Open Graph, Twitter y datos estructurados (JSON-LD) con la dirección `https://acostacaly.com/`. La imagen para compartir es `og-image.png` (1200 × 630).
 - `robots.txt` y `sitemap.xml` están en la raíz. Actualiza `lastmod` del sitemap cuando agregues páginas.

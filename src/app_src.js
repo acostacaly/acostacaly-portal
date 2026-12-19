@@ -200,17 +200,29 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && hojas.length) histo
 /* =========================================================
    MÉTRICAS PROPIAS (sin cookies; todo agregado en m.php)
    ========================================================= */
-const MET = { id: store.get('mid', null), q: [], t0: performance.now() };
+const MET = { id: store.get('mid', null), q: [], er: [], erVistos: new Set(), t0: performance.now() };
 if (!MET.id) { MET.id = Math.random().toString(36).slice(2, 12); store.set('mid', MET.id); store.set('mid0', ymd(new Date())); }
 function metrica(ev, v) { MET.q.push(v === undefined ? ev : [ev, Math.round(v)]); if (MET.q.length >= 40) enviarMet(); }
 function enviarMet() {
-  if (!MET.q.length || !location.protocol.startsWith('http')) return;
-  const body = JSON.stringify({ id: MET.id, d0: store.get('mid0', ''), ev: MET.q.splice(0) });
+  if ((!MET.q.length && !MET.er.length) || !location.protocol.startsWith('http')) return;
+  const body = JSON.stringify({ id: MET.id, d0: store.get('mid0', ''), ev: MET.q.splice(0), er: MET.er.splice(0) });
   try { if (!navigator.sendBeacon || !navigator.sendBeacon('m.php', new Blob([body], { type: 'text/plain' }))) fetch('m.php', { method: 'POST', body, keepalive: true }).catch(() => {}); } catch {}
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') enviarMet(); });
-setInterval(enviarMet, 30e3);
-addEventListener('error', () => metrica('error_js'));
+setInterval(enviarMet, 60e3);   // v128: cada minuto (antes 30 s): la mitad de envíos al servidor, mismos datos
+/* v128: cada error de la app se manda con su mensaje y su lugar (archivo:línea:columna) y la versión, para ver en el panel
+   QUÉ falló y en qué versión, no solo cuántas veces. También las promesas que fallan sin que nadie las atrape.
+   Máximo 10 errores distintos por visita; el mismo error se cuenta una sola vez por visita. */
+function anotarError(m, s, l, c) {
+  try {
+    m = String(m || '').slice(0, 220); if (!m || /^Script error\.?$/.test(m)) return;
+    const k = m + '|' + s + '|' + l + '|' + c; if (MET.erVistos.has(k) || MET.erVistos.size >= 10) return;
+    MET.erVistos.add(k); MET.er.push({ m, s: String(s || '').slice(-80), l: l | 0, c: c | 0, v: (() => { try { return VER; } catch { return 0; } })() });   // VER se declara más abajo: antes de esa línea vale 0
+    metrica('error_js');
+  } catch {}
+}
+addEventListener('error', e => { if (e && e.message) anotarError(e.message, e.filename, e.lineno, e.colno); });
+addEventListener('unhandledrejection', e => { const r = e && e.reason; if (r && r.name === 'AbortError') return; anotarError('Promesa: ' + (r && (r.message || r) || '?'), (r && r.stack || '').split('\n')[1] || '', 0, 0); });
 addEventListener('appinstalled', () => metrica('instalada'));
 metrica('visita'); if (matchMedia('(display-mode: standalone)').matches) metrica('modo_app');
 
@@ -1810,7 +1822,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 127;
+const VER = 128;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {

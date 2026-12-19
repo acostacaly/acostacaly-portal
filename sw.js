@@ -1,8 +1,8 @@
 // Hoy. · service worker: la app abre y se puede usar sin señal.
 // Cambia V, la versión de app.js y juegos.js (aquí, en index.html y VER en src/app_src.js) en cada publicación.
-const V = 'hoy-v127';
+const V = 'hoy-v128';
 const FUENTES = 'hoy-fuentes';   // letras de Google Fonts: se guardan una vez y no se borran al cambiar de versión
-const SHELL = ['/', '/app.js?v=127', '/juegos.js?v=127', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+const SHELL = ['/', '/app.js?v=128', '/juegos.js?v=128', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 // Páginas propias que conviene tener guardadas para leer sin señal (si alguna falla, las demás se guardan igual).
 // Archivos del ajedrez y su motor (Stockfish): se guardan de una vez para poder jugar contra la máquina sin señal.
 const JUEGOS = ['/ajedrez/ajedrez.js', '/ajedrez/stockfish.js', '/ajedrez/stockfish.wasm'].map(u => u + '?v=' + V.slice(5));

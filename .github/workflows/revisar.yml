@@ -1,0 +1,20 @@
+# Revisión automática (v128): corre src/pruebas/revisar.js en cada envío a una rama y en cada PR.
+# Ojo: Hostinger publica main apenas cambia, así que esto avisa pero no frena. Lo seguro es trabajar en una rama,
+# esperar el visto bueno de esta revisión y solo entonces unir a main.
+name: Revisar antes de publicar
+on:
+  push:
+  pull_request:
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Herramientas
+        run: cd src && npm install --no-audit --no-fund
+      - name: Revisar
+        run: node src/pruebas/revisar.js

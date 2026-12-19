@@ -231,6 +231,8 @@ function parsear($xml, $max, $gn = false) {
     global $RUIDO;
     libxml_use_internal_errors(true);
     $doc = simplexml_load_string($xml, 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET);
+    // v128: segundo intento sin caracteres de control (un solo carácter inválido tumbaba el feed entero, p. ej. El Heraldo)
+    if ($doc === false) { libxml_clear_errors(); $doc = simplexml_load_string(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $xml), 'SimpleXMLElement', LIBXML_NOCDATA | LIBXML_NONET | LIBXML_PARSEHUGE); }
     if ($doc === false) return null;
     if (isset($doc->url)) return parsearMapa($doc, $max);
     $nodos = isset($doc->channel->item) ? $doc->channel->item : (isset($doc->item) ? $doc->item : $doc->entry);
@@ -332,42 +334,75 @@ function unir(array $nuevas, array $viejas, $cap) {
     $alt = array_values(array_filter($out, fn($x) => ($x['date'] ?? '') === '' || $x['date'] >= $lim2));
     return array_slice(count($rec) >= 4 ? $rec : $alt, 0, $cap);
 }
-/** Devuelve [clave => items] usando caché; descarga en paralelo lo vencido. */
+/**
+ * Devuelve [clave => items] usando caché; descarga en paralelo lo vencido.
+ * v128: cola continua de 12 descargas a la vez (antes tandas de 12 que esperaban a la más lenta), el error real de cada
+ * descarga (una respuesta cortada por tiempo ya no se toma como buena) y pausa para el medio que falla: con 429 (demasiadas
+ * consultas, como Google Noticias) se espera 30 min, 1 h y luego 2 h antes de volver a pedirle; con otras fallas, 10 a 60 min.
+ * Mientras tanto ese medio sigue mostrando sus últimas notas.
+ */
 function obtener(array $claves, array $FEEDS, $DIR, $TTL, $MAX) {
     global $GNEWS, $GUARDA, $OGIMG;
     $out = []; $pend = [];
+    $fallas = leerFallas();
     foreach ($claves as $k) {
         $f = "$DIR/v3-$k.json";
-        if (is_file($f) && time() - filemtime($f) < $TTL) { $out[$k] = json_decode(file_get_contents($f), true) ?: []; }
+        $enPausa = ($fallas[$k]['hasta'] ?? 0) > time();
+        if (is_file($f) && (time() - filemtime($f) < $TTL || $enPausa)) { $out[$k] = json_decode(file_get_contents($f), true) ?: []; }
         else $pend[$k] = $f;
     }
     foreach ($pend as $f) if (is_file($f)) @touch($f);   // marca "en renovación" para que nadie más repita la descarga
-    // v106: de a 12 medios por tanda y soltando cada respuesta al leerla, para no pasar el límite de memoria
-    // del servidor con tantos medios; si un medio trae algo raro, se salta ese y siguen los demás.
-    foreach (array_chunk($pend, 12, true) as $tanda) {
-        $mh = curl_multi_init(); $hs = [];
-        foreach ($tanda as $k => $f) { $hs[$k] = nuevoCurl($FEEDS[$k]); curl_multi_add_handle($mh, $hs[$k]); }
+    $tiempo = PHP_SAPI === 'cli' ? 20 : 10;   // la tarea programada puede esperar más a un medio lento; una visita no
+    $cola = array_keys($pend); $mh = curl_multi_init(); $hs = []; $porCh = [];
+    $agregar = function () use (&$cola, &$hs, &$porCh, $mh, $FEEDS, $tiempo) {
+        while ($cola && count($hs) < 12) {
+            $k = array_shift($cola); $ch = nuevoCurl($FEEDS[$k]); curl_setopt($ch, CURLOPT_TIMEOUT, $tiempo);
+            curl_multi_add_handle($mh, $ch); $hs[$k] = $ch; $porCh[(int) $ch] = $k;
+        }
+    };
+    $agregar();
+    while ($hs) {
         $activo = null;
-        do { $st = curl_multi_exec($mh, $activo); if ($activo) curl_multi_select($mh, 1.0); } while ($activo && $st == CURLM_OK);
-        foreach ($hs as $k => $ch) {
-            $xml = curl_multi_getcontent($ch); $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_multi_remove_handle($mh, $ch); curl_close($ch); unset($hs[$k]);
+        do { $st = curl_multi_exec($mh, $activo); } while ($st == CURLM_CALL_MULTI_PERFORM);
+        while ($info = curl_multi_info_read($mh)) {
+            $ch = $info['handle']; $k = $porCh[(int) $ch] ?? null; if ($k === null) continue;
+            $errno = (int) $info['result']; $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $xml = $errno === 0 ? curl_multi_getcontent($ch) : null;
+            curl_multi_remove_handle($mh, $ch); curl_close($ch); unset($hs[$k], $porCh[(int) $ch]);
             $viejas = is_file($pend[$k]) ? (json_decode(file_get_contents($pend[$k]), true) ?: []) : [];
             // v125: un medio que ya no va por Google Noticias no conserva sus enlaces viejos de Google (saldrían repetidas)
             if (!in_array($k, $GNEWS)) $viejas = array_values(array_filter($viejas, fn($v) => stripos($v['link'] ?? '', '://news.google.com/') === false));
             try { $items = ($xml && $code < 400) ? parsear($xml, $MAX, in_array($k, $GNEWS)) : null; } catch (Throwable $e) { $items = null; }
             $xml = null;
             if ($items && in_array($k, $OGIMG)) { try { $items = conImagenes($items, $viejas); } catch (Throwable $e) {} }
-            if ($items) { $items = unir($items, $viejas, $GUARDA); @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; }
-            else { $out[$k] = $viejas; if (!is_file($pend[$k])) @file_put_contents($pend[$k], '[]', LOCK_EX); registrarFalla($k, $code); }
+            if ($items) { $items = unir($items, $viejas, $GUARDA); @file_put_contents($pend[$k], json_encode($items, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX); $out[$k] = $items; registrarOk($k); }
+            else { $out[$k] = $viejas; if (!is_file($pend[$k])) @file_put_contents($pend[$k], '[]', LOCK_EX); registrarFalla($k, $code, $errno); }
+            $agregar();
         }
-        curl_multi_close($mh);
+        if ($hs && $activo) curl_multi_select($mh, 1.0);
     }
+    curl_multi_close($mh);
     return $out;
 }
-function registrarFalla($k, $code) {
-    global $DIR; $f = "$DIR/fallas.json"; $d = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
-    $d[$k] = ['n' => ($d[$k]['n'] ?? 0) + 1, 'code' => $code, 't' => date('c')]; @file_put_contents($f, json_encode($d), LOCK_EX);
+function leerFallas() { global $DIR; $f = "$DIR/fallas.json"; return is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []; }
+function guardarFallas(callable $cambio) {
+    global $DIR; $h = @fopen("$DIR/fallas.json", 'c+'); if (!$h) return;
+    flock($h, LOCK_EX); $d = json_decode(stream_get_contents($h) ?: '{}', true) ?: []; $d = $cambio($d);
+    ftruncate($h, 0); rewind($h); fwrite($h, json_encode($d)); fflush($h); flock($h, LOCK_UN); fclose($h);
+}
+/** v128: guarda el error real (código HTTP y de curl: 28 = se acabó el tiempo) y pone al medio en pausa, cada vez más larga. */
+function registrarFalla($k, $code, $errno = 0) {
+    guardarFallas(function ($d) use ($k, $code, $errno) {
+        $racha = ($d[$k]['racha'] ?? 0) + 1;
+        $min = $code == 429 ? min(120, 30 * 2 ** ($racha - 1)) : min(60, 10 * $racha);
+        $d[$k] = ['n' => ($d[$k]['n'] ?? 0) + 1, 'racha' => $racha, 'code' => $code, 'curl' => $errno, 't' => date('c'),
+                  'hasta' => time() + $min * 60, 'ok' => $d[$k]['ok'] ?? null];
+        return $d;
+    });
+}
+function registrarOk($k) {
+    $d = leerFallas(); if (!isset($d[$k]) || empty($d[$k]['racha'])) return;   // solo escribe si venía fallando
+    guardarFallas(function ($d) use ($k) { if (isset($d[$k])) { $d[$k]['racha'] = 0; $d[$k]['hasta'] = 0; $d[$k]['ok'] = date('c'); } return $d; });
 }
 /** Quita los extractos largos (van aparte, en ?ext=). */
 function sinExt(array $feeds) { foreach ($feeds as $k => $l) foreach ($l as $i => $x) unset($feeds[$k][$i]['ext']); return $feeds; }

@@ -18,18 +18,50 @@ function dir_datos() {
 }
 $D = dir_datos();
 
+// v128: los contadores del día van en 16 archivos (según el id de cada teléfono) en vez de uno solo. Antes cada envío
+// leía y reescribía el archivo entero del día con candado: con miles de personas a la vez se hacía fila y frenaba todo el sitio.
+function cubeta($id) { return sprintf('%x', crc32($id) % 16); }
+function leerDia($D, $k) {
+    $d = ['u' => [], 'n' => [], 's' => []];
+    foreach (array_merge(["$D/$k.json"], glob("$D/$k.b?.json") ?: []) as $f) {
+        $x = is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : [];
+        $d['u'] += $x['u'] ?? [];
+        foreach ($x['n'] ?? [] as $e => $c) $d['n'][$e] = ($d['n'][$e] ?? 0) + $c;
+        foreach ($x['s'] ?? [] as $e => $v) { $o = $d['s'][$e] ?? [0, 0]; $d['s'][$e] = [$o[0] + $v[0], $o[1] + $v[1]]; }
+    }
+    return $d;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $raw = file_get_contents('php://input', false, null, 0, 20000);
     $j = json_decode($raw, true);
     if (!is_array($j) || !preg_match('/^[a-z0-9]{6,16}$/', $j['id'] ?? '') || !is_array($j['ev'] ?? null)) { http_response_code(204); exit; }
     $d0 = preg_match('/^\d{4}-\d{2}-\d{2}$/', $j['d0'] ?? '') ? $j['d0'] : date('Y-m-d');
-    $f = "$D/" . date('Y-m-d') . '.json';
+    $hoy = date('Y-m-d');
+    // v128: errores de la app con su mensaje y su lugar (archivo:línea), para saber QUÉ falló y no solo cuántas veces.
+    if (is_array($j['er'] ?? null) && $j['er']) {
+        $fe = fopen("$D/$hoy-err.json", 'c+');
+        if ($fe) {
+            flock($fe, LOCK_EX); $E = json_decode(stream_get_contents($fe) ?: '{}', true) ?: [];
+            foreach (array_slice($j['er'], 0, 5) as $x) {
+                if (!is_array($x)) continue;
+                $m = mb_substr(preg_replace('/\s+/u', ' ', (string) ($x['m'] ?? '')), 0, 220, 'UTF-8'); if ($m === '') continue;
+                $src = mb_substr(preg_replace('#^.*/#', '', (string) ($x['s'] ?? '')), 0, 60, 'UTF-8'); $l = (int) ($x['l'] ?? 0); $c = (int) ($x['c'] ?? 0); $v = (int) ($x['v'] ?? 0);
+                $key = md5("$m|$src|$l|$c");
+                if (!isset($E[$key]) && count($E) >= 300) continue;
+                $o = $E[$key] ?? ['m' => $m, 's' => $src, 'l' => $l, 'c' => $c, 'n' => 0, 'p' => [], 'v' => $v, 't0' => date('H:i')];
+                $o['n']++; $o['v'] = max($o['v'], $v); $o['t1'] = date('H:i'); $o['p'][$j['id']] = 1; if (count($o['p']) > 50) $o['p'] = array_slice($o['p'], -50, null, true);
+                $E[$key] = $o;
+            }
+            ftruncate($fe, 0); rewind($fe); fwrite($fe, json_encode($E, JSON_UNESCAPED_UNICODE)); fflush($fe); flock($fe, LOCK_UN); fclose($fe);
+        }
+    }
+    $f = "$D/$hoy.b" . cubeta($j['id']) . '.json';
     $fh = fopen($f, 'c+');
     if (!$fh) { http_response_code(204); exit; }
     flock($fh, LOCK_EX);
     $dat = json_decode(stream_get_contents($fh) ?: '{}', true) ?: [];
     $dat += ['u' => [], 'n' => [], 's' => []];
-    if (!isset($dat['u'][$j['id']]) && count($dat['u']) >= 50000) { flock($fh, LOCK_UN); fclose($fh); http_response_code(204); exit; }   // tope diario contra abuso
+    if (!isset($dat['u'][$j['id']]) && count($dat['u']) >= 20000) { flock($fh, LOCK_UN); fclose($fh); http_response_code(204); exit; }   // tope diario contra abuso (por archivo)
     $dat['u'][$j['id']] = $d0;
     foreach (array_slice($j['ev'], 0, 120) as $e) {
         $v = null;
@@ -40,6 +72,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($v !== null && $v >= 0 && $v < 1e7) { $s = $dat['s'][$e] ?? [0, 0]; $dat['s'][$e] = [$s[0] + $v, $s[1] + 1]; }
     }
     ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($dat)); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
+    // Una vez al día: fuera los archivos de más de 90 días.
+    $mk = "$D/limpieza.txt";
+    if (!is_file($mk) || time() - filemtime($mk) > 86400) { @touch($mk); foreach (glob("$D/20*.json") ?: [] as $x) if (time() - filemtime($x) > 90 * 86400) @unlink($x); }
     http_response_code(204); exit;
 }
 
@@ -54,7 +89,7 @@ if (!hash_equals($clave, (string)$_GET['panel'])) {
     http_response_code(403); echo 'Sin acceso'; exit;
 }
 $dias = [];
-for ($i = 29; $i >= 0; $i--) { $k = date('Y-m-d', strtotime("-$i day")); $dias[$k] = is_file("$D/$k.json") ? (json_decode(file_get_contents("$D/$k.json"), true) ?: []) : []; }
+for ($i = 29; $i >= 0; $i--) { $k = date('Y-m-d', strtotime("-$i day")); $dias[$k] = leerDia($D, $k); if (!$dias[$k]['u'] && !$dias[$k]['n']) $dias[$k] = []; }
 $h = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $fila = []; $tot7 = []; $s7 = []; $k7 = array_slice(array_keys($dias), -7);
 foreach ($dias as $k => $d) {
@@ -94,6 +129,16 @@ section{background:#0d1320;border-radius:14px;padding:4px 16px 14px;margin-top:1
 <?php foreach (array_reverse($fila, true) as $k => $f) { if (!$f['u']) continue; $pc = fn($x) => $x === null ? '—' : ($f['nu'] ? $x . ' (' . round($x / $f['nu'] * 100) . ' %)' : '—');
 echo "<tr><td>$k</td><td>{$f['u']}</td><td>{$f['v']}</td><td>{$f['nu']}</td><td>{$pc($f['r1'])}</td><td>{$pc($f['r7'])}</td><td>" . ($f['tt'] ?? '—') . "</td><td>{$f['err']}</td></tr>"; } ?>
 </table></section>
+<?php // v128: errores de la app con mensaje y lugar, últimos 7 días (los más repetidos arriba)
+$errs = [];
+foreach ($k7 as $k) foreach ((is_file("$D/$k-err.json") ? (json_decode(file_get_contents("$D/$k-err.json"), true) ?: []) : []) as $key => $x) {
+    $o = $errs[$key] ?? $x + ['dias' => [], 'per' => []]; if (isset($errs[$key])) $o['n'] += $x['n'];
+    $o['dias'][$k] = 1; $o['per'] += $x['p'] ?? []; $o['v'] = max($o['v'] ?? 0, $x['v'] ?? 0); $errs[$key] = $o; }
+uasort($errs, fn($a, $b) => $b['n'] <=> $a['n']);
+echo '<section><h2>Errores de la app (últimos 7 días)</h2>';
+if (!$errs) echo '<p class=v>Ninguno registrado.</p>';
+foreach (array_slice($errs, 0, 40) as $x) echo '<div class=b style="display:block;padding:6px 0;border-bottom:1px solid #2a2924"><b>' . $x['n'] . '×</b> · ' . count($x['per']) . ' personas · v' . (int) $x['v'] . ' · ' . $h(implode(', ', array_keys($x['dias']))) . '<br><code>' . $h($x['m']) . '</code><br><span class=v>' . $h($x['s']) . ':' . (int) $x['l'] . ':' . (int) ($x['c'] ?? 0) . '</span></div>';
+echo '</section>'; ?>
 <?= $tabla('Secciones (últimos 7 días)', $grupo('tab:')) ?>
 <?= $tabla('Noticias leídas por categoría', $grupo('leer:')) ?>
 <?= $tabla('Herramientas de Más', $grupo('herr:')) ?>

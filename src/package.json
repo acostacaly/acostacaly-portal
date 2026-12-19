@@ -1,0 +1,14 @@
+{
+  "name": "hoy-portal-herramientas",
+  "private": true,
+  "description": "Herramientas para armar y revisar el portal Hoy antes de publicar (no se publican: src/ está bloqueada al público).",
+  "scripts": {
+    "armar": "python3 build.py",
+    "revisar": "node pruebas/revisar.js"
+  },
+  "devDependencies": {
+    "acorn": "^8.14.0",
+    "jsdom": "^25.0.1",
+    "terser": "^5.36.0"
+  }
+}

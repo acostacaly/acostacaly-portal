@@ -25,7 +25,8 @@ ServerSignature Off
 # Archivos internos que nunca deben verse desde afuera
 RedirectMatch 404 ^/cache(/|$)
 RedirectMatch 404 /\.git
-<FilesMatch "\.(bak|py|md|log|sql|sh|ini|env|lock)$">
+RedirectMatch 404 ^/\.github(/|$)
+<FilesMatch "\.(bak|py|md|log|sql|sh|ini|env|lock|yml|yaml)$">
   Require all denied
 </FilesMatch>
 
