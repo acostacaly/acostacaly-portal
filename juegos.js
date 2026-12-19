@@ -32,7 +32,7 @@ function rachaDe(clave) { const h = store.get(clave, {}); let d = hoy0(), c = 0;
 /* ---------- Sonido y vibración (v31): cada juego suena distinto y solo en los momentos que importan; se apaga con 🔊 ---------- */
 let _ac = null, _bus = null, _eco = null, _ruido = null, temaJ = '';
 const conSonido = () => store.get('jSonido', true);
-const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { fallo(e); } };
 const VIBRA = { tic: 6, pon: 10, ok: 14, mal: 45, combo: [15, 30, 15], gana: [20, 40, 20, 40, 60], jugo: [12, 24, 30], agua: 12, sube: [20, 30, 20, 30, 80], pierde: [60, 40, 90], alerta: [30, 60, 30], latido: [25, 90, 35], inicio: [10, 40, 14] };
 // Un solo motor de audio: compresor (para que nada reviente) y un eco corto que da cuerpo.
 function audio() {
@@ -173,7 +173,7 @@ function sonar(t, k = 0, x) {
     else if (t === 'cuenta') voz(T, 0, 1200 * st(s * 2), .03, { tipo: 'sine', v: .022, eco: 0, ataque: .002 });
     else if (t === 'latido') { golpe(T, 0, .3, 90); golpe(T, .18, .22, 80); }
     else if (t === 'inicio') { golpe(T, 0, .15); [0, 7].forEach((n, i) => voz(T, i * .1, 523 * st(n), .2, { v: .06, eco: .4 })); }
-  } catch {}
+  } catch (e) { fallo(e); }
 }
 /* Tensión: nada de música de fondo. Un aviso cuando la partida se complica y un latido corto en el momento crítico, que se va solo. */
 const tensoJ = (() => {
@@ -1940,7 +1940,7 @@ async function ligaApi(a, d = {}) {
   try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store', signal: ctl ? ctl.signal : undefined }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; const sv = r.headers ? parseFloat(r.headers.get('X-Liga-Ms')) : NaN; if (sv >= 0) LIGA_SRV = LIGA_SRV ? LIGA_SRV * .6 + sv * .4 : sv; }
   catch (x) { const e = new Error(x && x.name === 'AbortError' ? 'La liga tardó demasiado en responder.' : 'Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
   finally { if (corte) clearTimeout(corte); }
-  try { j = await r.json(); } catch {}
+  try { j = await r.json(); } catch (e) { fallo(e); }
   if (!r.ok || j.error) {
     if (r.status === 401 && y) store.set('ligaYo', null);   // el apodo de este teléfono ya no existe en el servidor
     const e = new Error(j.error || 'El servidor no respondió. Inténtalo de nuevo.'); e.code = r.status; throw e;
@@ -2177,12 +2177,12 @@ async function ligaPortadaCuenta() {
     if (n && el.isConnected) el.textContent = `${plural(n, 'partida')} del día en Colombia hasta ahora`;
     // En cada tarjeta del día: cuánta gente ya lo jugó hoy.
     document.querySelectorAll('[data-jn]').forEach(g => { const k = jug[g.dataset.jn]; if (k) g.textContent = `👥 ${k} ${k === 1 ? 'lo jugó' : 'lo jugaron'} hoy`; });
-  } catch {}
+  } catch (e) { fallo(e); }
   const es = document.querySelector('.lg-port-s'); if (!es) return;
   try {
     const W = await ligaApi('semana'); if (!es.isConnected) return;
     es.textContent = W.yo ? `Vas de ${W.yo.pos} con ${nf(W.yo.puntos, 0)} puntos · cierra en ${ligaQueda(W.quedan)}` : `${W.total ? plural(W.total, 'persona') + ' compitiendo' : 'Arranca tú'} · cierra en ${ligaQueda(W.quedan)}`;
-  } catch {}
+  } catch (e) { fallo(e); }
 }
 const ligaQueda = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return d ? `${plural(d, 'día')}${h ? ' y ' + h + ' h' : ''}` : h ? `${h} h` : `${Math.max(1, Math.round(s / 60))} min`; };
 const LG_PREMIO = { oro: ['🥇', 'oro'], plata: ['🥈', 'plata'], bronce: ['🥉', 'bronce'] };
@@ -2328,7 +2328,7 @@ function ligaCodLeer(f) { const i = f.querySelector('input'), c = (i.value || ''
 function duPausa(V, mio) { return document.hidden ? 5000 : !V || V.estado === 'espera' ? 2000 : mio ? 2500 : 800; }
 // v130: al volver a la app, el duelo abierto pregunta de inmediato (en segundo plano espera 5 s entre consultas).
 let duDespierta = null;
-document.addEventListener('visibilitychange', () => { if (!document.hidden && duDespierta) try { duDespierta(); } catch {} });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && duDespierta) try { duDespierta(); } catch (e) { fallo(e); } });
 function duCodigo(c) { return `<div class="du-cod" aria-label="Código ${esc(c)}">${[...c].map(x => `<span>${esc(x)}</span>`).join('')}</div>`; }
 function duAvatar(apodo, cls) { const a = (apodo || '?').trim(); return `<span class="du-av ${cls || ''}">${esc([...a][0] ? [...a][0].toUpperCase() : '?')}</span>`; }
 // Anillo de cuenta regresiva (el que juega ve cuánto le queda de un vistazo).
@@ -2426,7 +2426,7 @@ async function ligaDuelo(modo, cod) {
       const m = $d('#c4M'); m.insertAdjacentHTML('afterend', `<div class="lg-du-xp">+${{ g: 60, e: 25, p: 10 }[res]} XP</div>`);
     }
     botonesFin();
-    if (primera) { const sondea = async k => { if (!activo() || k > 40 || V.sig) return; try { const w = await ligaApi('estado', { c }); if (!activo()) return; V = w; if (w.sig) return botonesFin(); } catch {} tm = setTimeout(() => sondea(k + 1), 2500); };
+    if (primera) { const sondea = async k => { if (!activo() || k > 40 || V.sig) return; try { const w = await ligaApi('estado', { c }); if (!activo()) return; V = w; if (w.sig) return botonesFin(); } catch (e) { fallo(e); } tm = setTimeout(() => sondea(k + 1), 2500); };
       tm = setTimeout(() => sondea(0), 2500); }
   };
   const botonesFin = () => {

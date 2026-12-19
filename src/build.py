@@ -6,7 +6,10 @@ def between(a, b): i = v2.index(a); j = v2.index(b, i); return v2[i:j].rstrip()
 seg = {'CIUDADES': open(os.path.join(D, 'ciudades_v7.js')).read().rstrip(), 'DATOS': '\n'.join(L[33:85]),
  'FESTIVOS': between('function pascua(y)', '\nfunction renderPuente'), 'ICO': between('const ICO = {', '\nlet ciudad = store.get'),
  'HERR': open(os.path.join(D, 'herr_v7.js')).read().rstrip()}
-src = open(os.path.join(D, 'app_src.js')).read()
+# v131: el código de la app está partido por secciones en src/app/NN-nombre.js; se unen en orden (mismo resultado que el
+# app_src.js de antes: todo sigue en un solo ámbito global, así que el orden de los archivos importa).
+APP = os.path.join(D, 'app')
+src = ''.join(open(os.path.join(APP, f)).read() for f in sorted(os.listdir(APP)) if f.endswith('.js'))
 for k, v in seg.items(): m = '/*@@%s@@*/' % k; assert m in src, m; src = src.replace(m, v)
 # escritorio_src.js: ratón y teclado en el computador (va al final de app.js, dentro de su propia función).
 src += '\n' + open(os.path.join(D, 'escritorio_src.js')).read()

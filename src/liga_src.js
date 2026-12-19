@@ -22,7 +22,7 @@ async function ligaApi(a, d = {}) {
   try { r = await fetch(LIGA_URL + '?a=' + a, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), cache: 'no-store', signal: ctl ? ctl.signal : undefined }); LIGA_RTT = LIGA_RTT ? LIGA_RTT * .6 + (performance.now() - t0) * .4 : performance.now() - t0; const sv = r.headers ? parseFloat(r.headers.get('X-Liga-Ms')) : NaN; if (sv >= 0) LIGA_SRV = LIGA_SRV ? LIGA_SRV * .6 + sv * .4 : sv; }
   catch (x) { const e = new Error(x && x.name === 'AbortError' ? 'La liga tardó demasiado en responder.' : 'Sin conexión. Inténtalo de nuevo en un momento.'); e.code = 0; throw e; }
   finally { if (corte) clearTimeout(corte); }
-  try { j = await r.json(); } catch {}
+  try { j = await r.json(); } catch (e) { fallo(e); }
   if (!r.ok || j.error) {
     if (r.status === 401 && y) store.set('ligaYo', null);   // el apodo de este teléfono ya no existe en el servidor
     const e = new Error(j.error || 'El servidor no respondió. Inténtalo de nuevo.'); e.code = r.status; throw e;
@@ -259,12 +259,12 @@ async function ligaPortadaCuenta() {
     if (n && el.isConnected) el.textContent = `${plural(n, 'partida')} del día en Colombia hasta ahora`;
     // En cada tarjeta del día: cuánta gente ya lo jugó hoy.
     document.querySelectorAll('[data-jn]').forEach(g => { const k = jug[g.dataset.jn]; if (k) g.textContent = `👥 ${k} ${k === 1 ? 'lo jugó' : 'lo jugaron'} hoy`; });
-  } catch {}
+  } catch (e) { fallo(e); }
   const es = document.querySelector('.lg-port-s'); if (!es) return;
   try {
     const W = await ligaApi('semana'); if (!es.isConnected) return;
     es.textContent = W.yo ? `Vas de ${W.yo.pos} con ${nf(W.yo.puntos, 0)} puntos · cierra en ${ligaQueda(W.quedan)}` : `${W.total ? plural(W.total, 'persona') + ' compitiendo' : 'Arranca tú'} · cierra en ${ligaQueda(W.quedan)}`;
-  } catch {}
+  } catch (e) { fallo(e); }
 }
 const ligaQueda = s => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600); return d ? `${plural(d, 'día')}${h ? ' y ' + h + ' h' : ''}` : h ? `${h} h` : `${Math.max(1, Math.round(s / 60))} min`; };
 const LG_PREMIO = { oro: ['🥇', 'oro'], plata: ['🥈', 'plata'], bronce: ['🥉', 'bronce'] };
@@ -410,7 +410,7 @@ function ligaCodLeer(f) { const i = f.querySelector('input'), c = (i.value || ''
 function duPausa(V, mio) { return document.hidden ? 5000 : !V || V.estado === 'espera' ? 2000 : mio ? 2500 : 800; }
 // v130: al volver a la app, el duelo abierto pregunta de inmediato (en segundo plano espera 5 s entre consultas).
 let duDespierta = null;
-document.addEventListener('visibilitychange', () => { if (!document.hidden && duDespierta) try { duDespierta(); } catch {} });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && duDespierta) try { duDespierta(); } catch (e) { fallo(e); } });
 function duCodigo(c) { return `<div class="du-cod" aria-label="Código ${esc(c)}">${[...c].map(x => `<span>${esc(x)}</span>`).join('')}</div>`; }
 function duAvatar(apodo, cls) { const a = (apodo || '?').trim(); return `<span class="du-av ${cls || ''}">${esc([...a][0] ? [...a][0].toUpperCase() : '?')}</span>`; }
 // Anillo de cuenta regresiva (el que juega ve cuánto le queda de un vistazo).
@@ -508,7 +508,7 @@ async function ligaDuelo(modo, cod) {
       const m = $d('#c4M'); m.insertAdjacentHTML('afterend', `<div class="lg-du-xp">+${{ g: 60, e: 25, p: 10 }[res]} XP</div>`);
     }
     botonesFin();
-    if (primera) { const sondea = async k => { if (!activo() || k > 40 || V.sig) return; try { const w = await ligaApi('estado', { c }); if (!activo()) return; V = w; if (w.sig) return botonesFin(); } catch {} tm = setTimeout(() => sondea(k + 1), 2500); };
+    if (primera) { const sondea = async k => { if (!activo() || k > 40 || V.sig) return; try { const w = await ligaApi('estado', { c }); if (!activo()) return; V = w; if (w.sig) return botonesFin(); } catch (e) { fallo(e); } tm = setTimeout(() => sondea(k + 1), 2500); };
       tm = setTimeout(() => sondea(0), 2500); }
   };
   const botonesFin = () => {

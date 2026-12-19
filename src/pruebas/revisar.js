@@ -2,7 +2,7 @@
 //   cd src && npm install   (una vez)
 //   node src/pruebas/revisar.js
 // Falla (código 1) si encuentra algo que rompería la app en los teléfonos:
-//   1. números de versión que no cuadran (index.html, sw.js y VER de app_src.js)
+//   1. números de versión que no cuadran (index.html, sw.js y VER de src/app/)
 //   2. errores de sintaxis en los JS publicados y en los PHP
 //   3. nombres globales repetidos entre app.js y juegos.js (comparten ámbito: un const repetido rompe Juegos)
 //   4. errores al arrancar la app y al pasar por cada sección, en un navegador simulado (jsdom), con y sin red
@@ -20,7 +20,8 @@ paso('1. Versiones', () => {
   const vIdx = (leer('index.html').match(/app\.js\?v=(\d+)/) || [])[1];
   const sw = leer('sw.js'), vSw = (sw.match(/const V = 'hoy-v(\d+)'/) || [])[1];
   const vSh = [...sw.matchAll(/\/(?:app|juegos)\.js\?v=(\d+)/g)].map(m => m[1]);
-  const vVer = (leer('src/app_src.js').match(/const VER = (\d+);/) || [])[1];
+  const app = fs.readdirSync(path.join(S, 'app')).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(S, 'app', f), 'utf8')).join('');
+  const vVer = (app.match(/const VER = (\d+);/) || [])[1];
   const todas = [vIdx, vSw, vVer, ...vSh];
   if (todas.every(v => v && v === vIdx)) ok('todas en v' + vIdx); else mal(`no cuadran: index ${vIdx}, sw ${vSw}, SHELL ${vSh.join('/')}, VER ${vVer}`);
 });
@@ -84,6 +85,9 @@ const p4 = paso('4. Arranque en navegador simulado', () => {
       for (const [n, codigo] of [['juegos.js', juegos], ['ajedrez.js', ajedrez]]) { try { const sc = w.document.createElement('script'); sc.textContent = codigo; w.document.head.appendChild(sc); } catch (e) { errores.push(n + ': ' + e.message); } }
       setTimeout(() => {
         if (!w.__appOk) errores.push('la app no terminó de arrancar (__appOk)');
+        // v131: sin señal, el arranque no debe tener errores atrapados (antes se escondían: p. ej. el resumen del día
+        // fallaba siempre en el primer segundo). Con respuestas vacías sí puede haberlos, porque los datos no tienen forma.
+        if (!conRed) { try { for (const x of w.eval('[...MET.erVistos]')) errores.push('error atrapado: ' + String(x).split('|')[0]); } catch (e) { errores.push('no pude leer los errores atrapados: ' + e.message); } }
         if (errores.length) mal(nombre + ': ' + [...new Set(errores)].slice(0, 6).join(' | ')); else ok(nombre);
         w.close(); fin();
       }, 1500);

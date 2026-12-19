@@ -32,7 +32,7 @@ function rachaDe(clave) { const h = store.get(clave, {}); let d = hoy0(), c = 0;
 /* ---------- Sonido y vibración (v31): cada juego suena distinto y solo en los momentos que importan; se apaga con 🔊 ---------- */
 let _ac = null, _bus = null, _eco = null, _ruido = null, temaJ = '';
 const conSonido = () => store.get('jSonido', true);
-const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+const vibrar = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { fallo(e); } };
 const VIBRA = { tic: 6, pon: 10, ok: 14, mal: 45, combo: [15, 30, 15], gana: [20, 40, 20, 40, 60], jugo: [12, 24, 30], agua: 12, sube: [20, 30, 20, 30, 80], pierde: [60, 40, 90], alerta: [30, 60, 30], latido: [25, 90, 35], inicio: [10, 40, 14] };
 // Un solo motor de audio: compresor (para que nada reviente) y un eco corto que da cuerpo.
 function audio() {
@@ -173,7 +173,7 @@ function sonar(t, k = 0, x) {
     else if (t === 'cuenta') voz(T, 0, 1200 * st(s * 2), .03, { tipo: 'sine', v: .022, eco: 0, ataque: .002 });
     else if (t === 'latido') { golpe(T, 0, .3, 90); golpe(T, .18, .22, 80); }
     else if (t === 'inicio') { golpe(T, 0, .15); [0, 7].forEach((n, i) => voz(T, i * .1, 523 * st(n), .2, { v: .06, eco: .4 })); }
-  } catch {}
+  } catch (e) { fallo(e); }
 }
 /* Tensión: nada de música de fondo. Un aviso cuando la partida se complica y un latido corto en el momento crítico, que se va solo. */
 const tensoJ = (() => {

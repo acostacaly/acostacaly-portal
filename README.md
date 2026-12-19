@@ -4,7 +4,7 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 
 ## Estructura
 - Raíz: archivos que se publican en `public_html` (HTML, JS, PHP, íconos, `.htaccess`).
-- `src/`: código fuente. `python3 src/build.py` genera `app.js` en la raíz. La carpeta está bloqueada para el público con `.htaccess`.
+- `src/`: código fuente. v131: la app está partida por secciones en `src/app/NN-nombre.js` (base y métricas, menú y actualización, festivos/reloj/clima, noticias, finanzas, cinta y Hoy, juegos/Más/arranque, deportes, compartir/mi equipo/indicadores, social, portada «Para ti»). `python3 src/build.py` las une en orden y genera `app.js` en la raíz. Siguen compartiendo un solo ámbito global, así que el orden importa. La carpeta está bloqueada para el público con `.htaccess`.
 - `juegos.js` es `src/juegos_src.js` seguido de `src/liga_src.js` (la liga en línea). Si solo cambian los juegos, basta con unir esos dos archivos; no hace falta correr `build.py`, que también rehace `app.js`.
 - `src/escritorio_src.js` va al final de `app.js` (lo añade `build.py`): flechas, rueda y arrastre en los carruseles y teclas para bajar la página y pasar noticias. Solo actúa con ratón o trackpad.
 - `cache/` lo crean los PHP en el servidor; no va al repositorio.
@@ -12,7 +12,7 @@ Portal personal: noticias por temas, deportes, finanzas (TRM oficial), festivos,
 ## Publicar
 Hostinger está conectado a este repositorio (rama `main` → `public_html`): todo lo que se une a `main` se publica solo en acostacaly.com.
 
-Cambia el número de versión en `index.html` (`app.js?v=N`), en `sw.js` (`V` y `SHELL`, que incluye `app.js` y `juegos.js`) y en `VER` de `src/app_src.js` para que los navegadores tomen la versión nueva.
+Cambia el número de versión en `index.html` (`app.js?v=N`), en `sw.js` (`V` y `SHELL`, que incluye `app.js` y `juegos.js`) y en `VER` de `src/app/07-juegos-mas-arranque.js` para que los navegadores tomen la versión nueva.
 
 ## Revisar antes de publicar (v128)
 Unir a `main` publica al instante, así que antes de unir: `cd src && npm install` (una vez) y `node src/pruebas/revisar.js`.
@@ -25,6 +25,10 @@ GitHub Actions corre lo mismo en cada envío (`.github/workflows/revisar.yml`): 
   `m.php` los junta por día en `hoy-metricas/AAAA-MM-DD-err.json` y el panel (`m.php?panel=CLAVE`) los muestra arriba de las secciones.
 - Los contadores del día van en 16 archivos (`AAAA-MM-DD.bX.json`, según el id del teléfono) para que muchos envíos a la vez no hagan fila.
   El panel también lee el archivo único de antes. Los envíos son cada minuto. Se borran los archivos de más de 90 días.
+
+- v131: los errores que el código atrapa a propósito (para que una sección que falla no tumbe las demás) también llegan al panel,
+  como "Atrapado: …", con `fallo(e)` (en `src/app/01-base.js`). Se ignoran los normales de un teléfono (sin espacio, sin permiso,
+  cancelado, sin señal). `revisar.js` falla si el arranque sin señal deja algún error atrapado.
 
 ## Fuentes de noticias que fallan (v128)
 `noticias.php` descarga 12 feeds a la vez en una cola continua y guarda el error real de cada uno en `cache/fallas.json`
@@ -63,14 +67,14 @@ que devuelve `col` (Colombia) y `mundo` (hechos destacados), y el teléfono lo g
 `/finanzas/`, `/deportes/`, `/social/`, `/hoy/` y `/juegos/` las sirve `seccion.php` (regla en `.htaccess`): es la misma app de `index.html` con título, descripción, canonical y H1 propios, `<base href="/">` y `window.HOY_TAB` para abrir esa sección. Noticias es la portada (`/noticias/` redirige a `/`). Al cambiar de sección, la app actualiza la URL con `history.replaceState`. Las cinco están en `sitemap.xml` y en el pie.
 
 ## Deportes: fútbol, ciclismo, tenis y más
-La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más deportes) que se recuerda en el teléfono (`depDep`). Fútbol sigue igual. Lo demás está en `src/app_src.js` (bloque "v54 · MÁS DEPORTES"):
+La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más deportes) que se recuerda en el teléfono (`depDep`). Fútbol sigue igual. Lo demás está en `src/app/08-deportes.js` (bloque "v54 · MÁS DEPORTES"):
 - Tenis: marcadores de ATP y WTA (individuales) de ESPN.
 - Más deportes: NBA, Fórmula 1 (sesiones, top 3 y próxima fecha) y Grandes Ligas de marzo a noviembre, también de ESPN. Atletismo, voleibol y el resto van en las noticias.
 - Ciclismo: no hay fuente gratuita y abierta con resultados en vivo, así que muestra el calendario 2027 (`CICLISMO`, hay que cargar el de 2028 a fin de 2027) y noticias de ciclismo.
 - Igual que el fútbol, cada celular pide los datos directo a ESPN (el servidor está bloqueado por ESPN) y los guarda en `depOtros1`: cada 5 minutos, o cada minuto si hay algo en vivo. Así no hay una cuota central que se agote con muchos usuarios.
 - El punto rojo del menú y los botones del selector cuentan también lo que esté en vivo en tenis, NBA, Fórmula 1 y Grandes Ligas.
 - El scroll del inicio tiene bloques de Tenis, Más deportes y Ciclismo (`bTenis`, `bMasDep`, `bCiclismo`); salen solo cuando hay algo que mostrar.
-- Regla del "en vivo" (v126): algo sale EN VIVO solo si ESPN lo dice, el dato tiene menos de 15 min y no pasó el tiempo máximo del deporte (`vivoSano`, `VIVO_MAX`, `VIVO_DURA` en `src/app_src.js`). Se aplica a fútbol, tenis, NBA, NFL, NHL, Grandes Ligas, Fórmula 1 y UFC, también a lo guardado en el teléfono. Cada minuto y al volver a la app se revisa de nuevo (`revisarVivos`), y los bloques de deportes del inicio se rearman (`feedPortada.refrescarDep`). Prueba: `node src/pruebas/vivo_prueba.js`.
+- Regla del "en vivo" (v126): algo sale EN VIVO solo si ESPN lo dice, el dato tiene menos de 15 min y no pasó el tiempo máximo del deporte (`vivoSano`, `VIVO_MAX`, `VIVO_DURA` en `src/app/08-deportes.js`). Se aplica a fútbol, tenis, NBA, NFL, NHL, Grandes Ligas, Fórmula 1 y UFC, también a lo guardado en el teléfono. Cada minuto y al volver a la app se revisa de nuevo (`revisarVivos`), y los bloques de deportes del inicio se rearman (`feedPortada.refrescarDep`). Prueba: `node src/pruebas/vivo_prueba.js`.
 
 ## Sin señal
 - `sw.js` guarda la app, los juegos, los íconos, las letras y las páginas de festivos, dólar hoy y un día como hoy. Pide primero a la red, pero si no responde en 3,5 s muestra la copia guardada (con señal débil la app ya no se queda en blanco). `app.js?v=N` y `juegos.js?v=N` salen directo de la copia. Desde v123 la app pide revisar `sw.js` cada vez que vuelve del fondo y cada 30 min; cuando entra una versión nueva se recarga sola si la persona no ha tocado nada (o al volver a la app), y si está usando la app sale un aviso con «Actualizar».
@@ -101,7 +105,7 @@ La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más de
 En la app, "Para hoy" arma cada día una selección nueva con una tarjeta grande arriba y no repite lo de los 4 días anteriores (se guarda en `portal:nfDias`). Los filtros mezclan su lista en cada visita, menos "Lo más visto", que va en orden y numerado. "Ver otras" trae otra tanda y "Sorpréndeme" propone un título al azar, con "Otra sugerencia" dentro de la ficha.
 
 ## País en las noticias internacionales
-En las tarjetas (portada, Noticias, titulares y lector) las notas internacionales cuyo título no dice de dónde son muestran el país con su bandera (en Windows, solo el nombre). Lo deduce `paisDe()` en `src/app_src.js` con el título, el resumen, la sección del enlace (Infobae, El País, El Mundo, Europa Press) y el encabezado de agencia "Ciudad (País), 12 dic (EFE)". Para no equivocarse no pone nada si la nota tiene que ver con Colombia, si el título ya nombra ese país, si dos países pesan parecido o si es de deportes. Los términos están en `PAIS_LISTA`.
+En las tarjetas (portada, Noticias, titulares y lector) las notas internacionales cuyo título no dice de dónde son muestran el país con su bandera (en Windows, solo el nombre). Lo deduce `paisDe()` en `src/app/04-noticias.js` con el título, el resumen, la sección del enlace (Infobae, El País, El Mundo, Europa Press) y el encabezado de agencia "Ciudad (País), 12 dic (EFE)". Para no equivocarse no pone nada si la nota tiene que ver con Colombia, si el título ya nombra ese país, si dos países pesan parecido o si es de deportes. Los términos están en `PAIS_LISTA`.
 
 ## Podcasts (sección Social y scroll del inicio)
 `social.php` arma la lista de podcasts que se escuchan en Colombia, con fuentes públicas y gratis (sin cuenta ni clave):

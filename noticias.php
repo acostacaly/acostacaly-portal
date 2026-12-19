@@ -68,7 +68,6 @@ $FEEDS = [
     'francia'       => 'https://www.france24.com/es/rss',
     'elmundo'       => 'https://e00-elmundo.uecdn.es/elmundo/rss/portada.xml',
     'europapress'   => 'https://www.europapress.es/rss/rss.aspx',
-    'rtve'          => 'https://api2.rtve.es/rss/temas_noticias.xml',
     'valora'        => 'https://www.valoraanalitik.com/feed/',
     'semanaeco'     => 'https://www.semana.com/arc/outboundfeeds/rss/category/economia/?outputType=xml',
     'semanadep'     => 'https://www.semana.com/arc/outboundfeeds/rss/category/deportes/?outputType=xml',

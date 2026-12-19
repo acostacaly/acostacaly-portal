@@ -1,10 +1,11 @@
 // Prueba de la regla del "en vivo" (v126): node src/pruebas/vivo_prueba.js
-// Toma la regla tal cual de src/app_src.js (entre "vivo:regla" y "vivo:fin") y la prueba sola, sin navegador.
+// Toma la regla tal cual de los archivos de src/app/ (entre "vivo:regla" y "vivo:fin") y la prueba sola, sin navegador.
 'use strict';
 const fs = require('fs'), path = require('path'), assert = require('assert');
-const src = fs.readFileSync(path.join(__dirname, '..', 'app_src.js'), 'utf8');
+const APP = path.join(__dirname, '..', 'app');   // v131: la app está partida por secciones en src/app/
+const src = fs.readdirSync(APP).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(APP, f), 'utf8')).join('');
 const i = src.indexOf('/* vivo:regla'), j = src.indexOf('/* vivo:fin */');
-assert(i >= 0 && j > i, 'No encontré el bloque vivo:regla … vivo:fin en app_src.js');
+assert(i >= 0 && j > i, 'No encontré el bloque vivo:regla … vivo:fin en src/app/');
 const { vivoSano } = new Function(src.slice(i, j) + '\nreturn { vivoSano };')();
 
 const H = 36e5, M = 60e3;
