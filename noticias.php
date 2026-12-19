@@ -55,6 +55,9 @@ $FEEDS = [
     // v125: Noticias Caracol directo de su mapa de noticias (antes vía Google Noticias, que hoy respondía 429 y no traía fotos)
     'caracoltv'     => 'https://www.noticiascaracol.com/content-sitemap-latest.xml',
     'rcn'           => 'https://www.noticiasrcn.com/feed-kiosko-google',
+    // v132: más medios colombianos (variedad): Blu Radio por su mapa de noticias (como Caracol) y El Nuevo Siglo por RSS
+    'blu'           => 'https://www.bluradio.com/content-sitemap-latest.xml',
+    'nuevosiglo'    => 'https://www.elnuevosiglo.com.co/rss.xml',
     'caracolradio'  => 'https://caracol.com.co/arc/outboundfeeds/rss/?outputType=xml',
     'colombiano'    => 'https://www.elcolombiano.com/rss/colombia.xml',
     'heraldo'       => 'https://www.elheraldo.co/arc/outboundfeeds/rss/?outputType=xml',
@@ -105,9 +108,9 @@ $TTL = 900;   // caché por feed (segundos)
 $MAX = 12;    // noticias que se leen de cada feed
 $GUARDA = 16; // noticias que se conservan por medio (se suman a las anteriores: si un medio falla, no se queda vacío)
 $GNEWS = ['espectador', 'cnn'];   // vía Google Noticias: se limpia el nombre del medio del título
-$OGIMG = ['caracoltv'];   // v125: su mapa no trae fotos; se toma la foto de la página de cada nota nueva (pocas por vuelta)
+$OGIMG = ['caracoltv', 'blu'];   // v125: su mapa no trae fotos; se toma la foto de la página de cada nota nueva (pocas por vuelta)
 // Ruido que no es noticia (loterías, horóscopos)
-$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la|de) (loter|sorteo|hoy)|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|pijao de oro|motil[oó]n|antioque[ñn]ita|sinuano (d[ií]a|noche)|carib[eé][ñn]a (d[ií]a|noche)|sorteo realizado)/iu';
+$RUIDO = '/\b(loter[ií]a|chontico|baloto|chance|sin[uú]\s?fresco|astro\s?luz|super\s?astro|hor[oó]scopo|resultados? (del|de la|de) (loter|sorteo|hoy)|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|pijao de oro|motil[oó]n|antioque[ñn]ita|sinuano (d[ií]a|noche)|carib[eé][ñn]a (d[ií]a|noche)|sorteo realizado|pico y placa)/iu';
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 
@@ -252,7 +255,9 @@ function parsear($xml, $max, $gn = false) {
         if ($titulo === '' || !preg_match('#^https?://#i', $link) || preg_match($RUIDO, $titulo)) continue;
         $resumen = limpio((string) $it->description);
         if ($resumen === '') $resumen = limpio((string) $it->summary . (string) $it->children('http://purl.org/rss/1.0/modules/content/')->encoded);
-        if ($resumen === $titulo || $gn) $resumen = '';
+        // v132: feeds que repiten el título al comienzo del resumen (p. ej. El Nuevo Siglo)
+        if ($resumen !== $titulo && mb_stripos($resumen, $titulo) === 0) $resumen = ltrim(mb_substr($resumen, mb_strlen($titulo)), " .:-–—\t");
+        if ($resumen === $titulo || $resumen === '' || $gn) $resumen = '';
         $resumen = corta($resumen, 320);
         $cont = (string) $it->children('http://purl.org/rss/1.0/modules/content/')->encoded;
         if ($cont === '') $cont = (string) $it->content;
@@ -270,7 +275,7 @@ function parsearMapa($doc, $max) {
         $nw = $u->children('http://www.google.com/schemas/sitemap-news/0.9');
         if (!isset($nw->news)) continue;
         $n = $nw->news;
-        $titulo = limpio(preg_replace('/\s*-\s*Noticias\s?Caracol\s*$/iu', '', (string) $n->title));
+        $titulo = limpio(preg_replace('/\s*[-|]\s*(Noticias\s?Caracol|Blu\s?Radio)\s*$/iu', '', (string) $n->title));
         $ts = strtotime((string) $n->publication_date);
         $im = $u->children('http://www.google.com/schemas/sitemap-image/1.1');
         $img = isset($im->image) ? (string) $im->image->loc : '';

@@ -41,6 +41,8 @@ const FEEDS = {
   espectador:    { n: 'El Espectador',    u: 'gn' },
   caracoltv:     { n: 'Noticias Caracol', u: 'https://www.noticiascaracol.com/content-sitemap-latest.xml' },
   rcn:           { n: 'Noticias RCN',     u: 'https://www.noticiasrcn.com/feed-kiosko-google' },
+  blu:           { n: 'Blu Radio',        u: 'https://www.bluradio.com/content-sitemap-latest.xml' },
+  nuevosiglo:    { n: 'El Nuevo Siglo',   u: 'https://www.elnuevosiglo.com.co/rss.xml' },
   caracolradio:  { n: 'Caracol Radio',    u: 'https://caracol.com.co/arc/outboundfeeds/rss/?outputType=xml' },
   colombiano:    { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/colombia.xml' },
   heraldo:       { n: 'El Heraldo',       u: 'https://www.elheraldo.co/arc/outboundfeeds/rss/?outputType=xml' },
@@ -87,7 +89,7 @@ const FEEDS = {
 };
 const CATS = [
   { id: 'destacadas',  n: 'Destacadas' },
-  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'rcn', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional'] },
+  { id: 'colombia',    n: 'Colombia',    f: ['eltiempo', 'semana', 'espectador', 'caracoltv', 'rcn', 'blu', 'nuevosiglo', 'caracolradio', 'infobaecol', 'colombiano', 'heraldo', 'elpaiscali', 'silla', 'orillas', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional'] },
   { id: 'mundo',       n: 'Mundo',       f: ['bbc', 'elpais', 'elpaisint', 'cnn', 'dw', 'francia', 'infobaeam', 'elmundo', 'europapress', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso'] },
   { id: 'deporte',     n: 'Deporte',     f: ['eltiempodep', 'eltdepfut', 'semanadep', 'md', 'marca', 'elpdep', 'ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'astenis', 'mdtenis'] },
   { id: 'farandula',   n: 'Farándula',   f: ['semgente', 'm20gente', 'elpgente', 'elptv', 'eltentret'] },

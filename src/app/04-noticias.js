@@ -90,7 +90,26 @@ function itemsCat(id) {
     }
     return mezclaMedios(out);
   } else deCat(id).forEach(x => add({ ...x, cat: id }));
-  return mezclaMedios(out.sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, 40));
+  return mezclaMedios(equilibrar(out, 40, 6, 90));
+}
+// v132: variedad de medios. Un medio que publica mucho (Semana sacaba 16 notas en 2 horas) no llena la lista:
+// cada nota extra del mismo medio cuenta como si fuera "paso" minutos más vieja, y ningún medio pasa de "tope"
+// mientras otros tengan notas. Si faltan notas para completar, entran las que sobraron (nunca deja huecos).
+function equilibrar(l, n, tope, paso) {
+  const cola = {}, cnt = {}, out = [], pen = paso * 60e3;
+  for (const x of l.slice().sort((a, b) => (b.date || 0) - (a.date || 0))) (cola[x.src] = cola[x.src] || []).push(x);
+  const srcs = Object.keys(cola);
+  while (out.length < n) {
+    let mejor = null, mv = -Infinity;
+    for (const s of srcs) {
+      const c = cnt[s] || 0, q = cola[s]; if (!q.length || c >= tope) continue;
+      const v = +(q[0].date || 0) - c * pen; if (v > mv) { mv = v; mejor = s; }
+    }
+    if (!mejor) break;
+    out.push(cola[mejor].shift()); cnt[mejor] = (cnt[mejor] || 0) + 1;
+  }
+  if (out.length < n) out.push(...srcs.flatMap(s => cola[s]).sort((a, b) => (b.date || 0) - (a.date || 0)).slice(0, n - out.length));
+  return out;
 }
 // v104: el mismo medio nunca sale dos veces seguidas; si toca, sube la siguiente nota de otro medio
 function mezclaMedios(l) {
@@ -149,7 +168,7 @@ $('#cats').addEventListener('click', e => {
   elegirCat(b.dataset.c);
 });
 /* ---------- Clasificador de temas: evita que se cuelen noticias de otra categoría ---------- */
-const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'rcn', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso']);
+const GENERALES = new Set(['eltiempo', 'semana', 'bbc', 'elpais', 'elpaisint', 'larepublica', 'eltentret', 'espectador', 'caracoltv', 'rcn', 'blu', 'nuevosiglo', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol', 'silla', 'orillas', 'infobaeam', 'cnn', 'dw', 'francia', 'elmundo', 'europapress', 'vanguardia', 'pubnoti', 'minutotreinta', 'occidente', 'radional', 'eltmundo', 'colombmundo', 'eltlatam', 'infobaelat', 'lanacion', 'clarin', 'universalmx', 'latercera', 'eluniverso']);
 const TEMAS = {
   deporte: ['futbol', 'futbolista', 'gol', 'goles', 'golazo', 'liga betplay', 'dimayor', 'seleccion colombia', 'champions', 'libertadores', 'sudamericana', 'premier league', 'laliga', 'la liga', 'bundesliga', 'serie a de italia', 'tenis', 'tenista', 'ciclismo', 'ciclista', 'tour de francia', 'giro de italia', 'nba', 'formula 1', 'f1', 'gran premio', 'mundial de clubes', 'eliminatorias', 'millonarios', 'atletico nacional', 'america de cali', 'junior de barranquilla', 'independiente santa fe', 'deportivo cali', 'real madrid', 'fc barcelona', 'barca', 'atletico de madrid', 'manchester', 'liverpool', 'chelsea', 'arsenal', 'juventus', 'psg', 'bayern', 'messi', 'cristiano ronaldo', 'mbappe', 'james rodriguez', 'luis diaz', 'egan bernal', 'entrenador', 'director tecnico', 'fichaje', 'delantero', 'arquero', 'portero', 'mediocampista', 'estadio', 'hinchas', 'medalla de oro', 'juegos olimpicos', 'boxeo', 'ufc', 'beisbol', 'mlb', 'nfl', 'atletismo', 'patinaje'],
   farandula: ['farandula', 'actriz', 'cantante', 'reality', 'influencer', 'influenciadora', 'celebridad', 'famosa', 'famoso', 'presentadora', 'presentador', 'boda', 'divorcio', 'romance', 'shakira', 'karol g', 'j balvin', 'maluma', 'feid', 'bad bunny', 'kardashian', 'taylor swift', 'princesa', 'reina letizia', 'familia real', 'alfombra roja', 'telenovela', 'protagonista', 'concierto', 'gira', 'grammy', 'latin grammy', 'videoclip', 'rapero', 'reggaeton', 'miss universo', 'la casa de los famosos'],
@@ -705,7 +724,7 @@ function abrirTitulares(ini) {
         <h3>${esc(x.title)}</h3><div class="tr-m">${metaNota(x, nuevo(x))}</div></div></article>`;
     const tarjeta = (x, i) => `<article class="tc${leidas[x.link] ? ' leida' : ''}" data-i="${i}">${imgNota(x, 'tc-img')}<h3>${esc(x.title)}</h3><div class="tr-m">${metaNota(x)}</div></article>`;
 
-    const todas = () => { const v = new Set(); return CATS.filter(x => x.f && !x.oculta).flatMap(x => itemsCat(x.id)).filter(x => !v.has(x.link) && v.add(x.link)).sort((a, b) => (b.date || 0) - (a.date || 0)); };
+    const todas = () => { const v = new Set(), l = CATS.filter(x => x.f && !x.oculta).flatMap(x => itemsCat(x.id)).filter(x => !v.has(x.link) && v.add(x.link)); return equilibrar(l, l.length, Math.max(8, Math.ceil(l.length * 0.1)), 45); };   // v132: "Todo" también reparte entre medios
     const base = () => sel === 'guardadas' ? guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null })) : (sel === 'todas' || sel === '__lista') ? todas() : itemsCat(sel);
 
     const pintaChips = () => {
