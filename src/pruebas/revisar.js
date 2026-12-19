@@ -37,7 +37,7 @@ paso('2. Sintaxis', () => {
   ok(phps.length + ' archivos PHP revisados');
 });
 
-paso('3. Nombres globales app.js / juegos.js', () => {
+paso('3. Nombres globales app.js / juegos.js / ajedrez.js', () => {
   const acorn = req('acorn');
   const tops = f => {
     const ast = acorn.parse(leer(f), { ecmaVersion: 'latest', sourceType: 'script' }), lex = new Set(), fun = new Set();
@@ -49,14 +49,20 @@ paso('3. Nombres globales app.js / juegos.js', () => {
     }
     return { lex, fun };
   };
-  const a = tops('app.js'), b = tops('juegos.js');
-  const choques = [...b.lex].filter(x => a.lex.has(x) || a.fun.has(x)).concat([...b.fun].filter(x => a.lex.has(x)));
-  if (choques.length) mal('repetidos (rompen Juegos): ' + choques.join(', ')); else ok('sin choques');
+  // app.js, juegos.js y ajedrez/ajedrez.js se cargan como scripts en la misma página: comparten los nombres globales.
+  const arch = ['app.js', 'juegos.js', 'ajedrez/ajedrez.js'], t = arch.map(tops);
+  let hubo = false;
+  for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
+    const a = t[i], b = t[j];
+    const choques = [...b.lex].filter(x => a.lex.has(x) || a.fun.has(x)).concat([...b.fun].filter(x => a.lex.has(x)));
+    if (choques.length) { mal(`repetidos entre ${arch[i]} y ${arch[j]}: ` + choques.join(', ')); hubo = true; }
+  }
+  if (!hubo) ok('sin choques entre ' + arch.join(', '));
 });
 
 const p4 = paso('4. Arranque en navegador simulado', () => {
   const { JSDOM, VirtualConsole } = req('jsdom');
-  const app = leer('app.js'), juegos = leer('juegos.js');
+  const app = leer('app.js'), juegos = leer('juegos.js'), ajedrez = leer('ajedrez/ajedrez.js');
   const html = leer('index.html').replace(/<link[^>]+fonts\.googleapis[^>]+>/g, '')
     .replace(/<script src="app\.js[^"]*"[^>]*><\/script>/, () => '<script>' + app.split('</script').join('<\\/script') + '</script>');
   const correr = (nombre, conRed) => new Promise(fin => {
@@ -75,7 +81,7 @@ const p4 = paso('4. Arranque en navegador simulado', () => {
     const w = dom.window;
     setTimeout(() => {
       for (const id of ['p-finanzas', 'p-deportes', 'p-social', 'p-hoy', 'p-juegos', 'p-noticias']) { try { const b = w.document.querySelector(`#menu button[data-ir="${id}"]`); b && b.click(); } catch (e) { errores.push(id + ': ' + e.message); } }
-      try { const sc = w.document.createElement('script'); sc.textContent = juegos; w.document.head.appendChild(sc); } catch (e) { errores.push('juegos.js: ' + e.message); }
+      for (const [n, codigo] of [['juegos.js', juegos], ['ajedrez.js', ajedrez]]) { try { const sc = w.document.createElement('script'); sc.textContent = codigo; w.document.head.appendChild(sc); } catch (e) { errores.push(n + ': ' + e.message); } }
       setTimeout(() => {
         if (!w.__appOk) errores.push('la app no terminó de arrancar (__appOk)');
         if (errores.length) mal(nombre + ': ' + [...new Set(errores)].slice(0, 6).join(' | ')); else ok(nombre);

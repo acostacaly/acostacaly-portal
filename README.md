@@ -92,7 +92,8 @@ La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más de
 - Rendimiento de `liga.php`: las tablas se crean una sola vez; una marca `../hoy-datos/esquema-HUELLA.ok` (huella md5 del bloque `$ESQUEMA`) evita repetirlo en cada consulta. Si cambias el esquema, la huella cambia sola y se vuelve a aplicar.
 - `ajedrez/ajedrez.js` se arma con `src/build.py`; sin terser queda sin minificar (funciona igual, pesa más).
 - Enlace de invitación: `/juegos/?ajedrez=CÓDIGO`.
-- Escala: sirve para cientos de partidas a la vez en el hosting compartido. Para miles, el paso natural es pasar el tiempo real a un servicio como Supabase Realtime.
+- Escala (v130): cada teléfono consulta cada 0,8 s cuando le toca al rival, cada 2,5 s en su turno, cada 2 s esperando rival y cada 5 s con la app en segundo plano (al volver pregunta de inmediato, `duDespierta`). Son unas 1,5 consultas por segundo por duelo.
+- Protección (v130): `DUELOS_MAX` (60) duelos activos a la vez entre Conecta 4 y ajedrez; pasado el tope, las partidas nuevas reciben "Hay muchos duelos en vivo ahora mismo". Para apagar los duelos sin publicar código, crear el archivo vacío `../hoy-config/duelos-apagados` (las partidas en curso terminan normal). Con eso aguanta varios cientos de jugadores en el hosting compartido sin afectar el resto del portal. Para miles a la vez, el paso natural es pasar el tiempo real a un servicio como Supabase Realtime.
 
 ## Netflix (sección Social)
 `social.php` arma desde TMDB (región Colombia, disponible en Netflix) varias listas: lo más visto, estrenos de los últimos 4 meses, en español, para reír, suspenso, acción, en familia, terror, documentales y joyas (mejor calificadas). Todo va en un solo `pool` (`nf` en la respuesta) y se renueva cada 6 horas en `cache/netflix3.json`; si TMDB falla, queda la copia anterior. `netflix` sigue saliendo como lista simple de lo más visto para versiones viejas de la app.

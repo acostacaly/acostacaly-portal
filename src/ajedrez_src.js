@@ -405,6 +405,7 @@ async function ajDuelo(modo, cod, ritmo = '10+0') {
       : `${V.ganador !== 'x' ? '<button class="btn pri" data-du="revancha">Revancha</button>' : ''}<button class="btn${V.ganador === 'x' ? ' pri' : ''}" data-du="buscar">Otro rival</button><button class="btn" data-du="menu">Salir</button>`);
   };
   // Consulta al servidor: seguido cuando juega el rival, más despacio en tu turno (ahí solo cambian las tablas o el reloj).
+  duDespierta = () => { if (activo() && !vuelo && V && V.estado !== 'fin') { clearTimeout(tm); tm = setTimeout(ciclo, 50); } };   // v130
   const ciclo = async () => {
     if (!activo() || !c || (V && V.estado === 'fin') || vuelo) return;
     vuelo = true; clearTimeout(tm);

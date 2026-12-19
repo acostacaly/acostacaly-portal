@@ -2322,7 +2322,13 @@ function ligaC4Menu() {
 function ligaCodForm() { return `<form class="lg-cod" data-cod autocomplete="off"><input name="c" maxlength="7" placeholder="¿Te pasaron un código?" autocapitalize="characters" spellcheck="false" aria-label="Código de la partida"><button class="btn">Entrar</button></form>`; }
 function ligaCodLeer(f) { const i = f.querySelector('input'), c = (i.value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 4) { toast('Escribe el código de 4 letras que te pasaron'); i.focus(); return ''; } return c; }
 // Cada cuánto preguntar al servidor: seguido cuando le toca al rival (ahí llega su jugada), más despacio en tu turno.
-function duPausa(V, mio) { return !V || V.estado === 'espera' ? 1200 : mio ? 1500 : 450; }
+// v130: 0,8 s / 2,5 s / 2 s esperando (antes 0,45 / 1,5 / 1,2) y 5 s con la app en segundo plano: casi la mitad de consultas,
+// para que el hosting compartido aguante cientos de jugadores sin afectar el resto del portal. La jugada del rival llega
+// como mucho 0,8 s después; el servidor da por ido a quien no consulta en 25 s (40 s en ajedrez), así que 5 s es seguro.
+function duPausa(V, mio) { return document.hidden ? 5000 : !V || V.estado === 'espera' ? 2000 : mio ? 2500 : 800; }
+// v130: al volver a la app, el duelo abierto pregunta de inmediato (en segundo plano espera 5 s entre consultas).
+let duDespierta = null;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && duDespierta) try { duDespierta(); } catch {} });
 function duCodigo(c) { return `<div class="du-cod" aria-label="Código ${esc(c)}">${[...c].map(x => `<span>${esc(x)}</span>`).join('')}</div>`; }
 function duAvatar(apodo, cls) { const a = (apodo || '?').trim(); return `<span class="du-av ${cls || ''}">${esc([...a][0] ? [...a][0].toUpperCase() : '?')}</span>`; }
 // Anillo de cuenta regresiva (el que juega ve cuánto le queda de un vistazo).
@@ -2429,6 +2435,7 @@ async function ligaDuelo(modo, cod) {
       : `<button class="btn pri" data-du="revancha">Revancha</button><button class="btn" data-du="buscar">Otro rival</button><button class="btn" data-du="menu">Salir</button>`);
   };
   // Consulta liviana: si nada cambió, el servidor responde corto y solo se ajusta el reloj.
+  duDespierta = () => { if (activo() && !vuelo && V && V.estado !== 'fin') { clearTimeout(tm); tm = setTimeout(ciclo, 50); } };
   const ciclo = async () => {
     if (!activo() || !c || (V && V.estado === 'fin') || vuelo) return;
     vuelo = true; clearTimeout(tm);

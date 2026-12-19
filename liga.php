@@ -127,6 +127,21 @@ function medallasDe(array $ids): array {
     return $o;
 }
 
+/* ---------- v130: protección del portal con los duelos en vivo ----------
+   Cada duelo consulta al servidor más o menos 1,5 veces por segundo, y comparte los procesos PHP con las noticias.
+   Para que unos duelos de más nunca tumben el portal: tope de duelos activos a la vez (DUELOS_MAX) y un interruptor
+   para apagarlos sin publicar código (crear el archivo vacío ../hoy-config/duelos-apagados). Solo frena partidas nuevas:
+   las que van en curso terminan normal. */
+const DUELOS_MAX = 60;
+function cupoDuelos(): void {
+    global $AHORA;
+    if (is_file(dirname(__DIR__) . '/hoy-config/duelos-apagados')) falla('Los duelos en vivo están en pausa por mantenimiento. Vuelve en un rato.', 503);
+    $hace = $AHORA - 60;
+    $n = (int) (uno('SELECT COUNT(*) n FROM salas WHERE ganador IS NULL AND (v1 > ? OR v2 > ?)', [$hace, $hace])['n'] ?? 0)
+       + (int) (uno('SELECT COUNT(*) n FROM ajpartidas WHERE ganador IS NULL AND (v1 > ? OR v2 > ?)', [$hace, $hace])['n'] ?? 0);
+    if ($n >= DUELOS_MAX) falla('Hay muchos duelos en vivo ahora mismo. Prueba en unos minutos.', 503);
+}
+
 /* ---------- Reglas de cada juego: cómo se calcula el puntaje y qué es imposible ---------- */
 // menor = true: gana el número más bajo (tiempo); false: gana el más alto (puntos).
 const JUEGOS = ['bloques' => false, 'sudoku' => true, 'acueducto' => true, 'fruteria' => true, 'palabra' => true];
@@ -507,11 +522,11 @@ case 'cobrar': {
 
 /* ----- Duelo en vivo (Conecta 4) ----- */
 case 'sala': {   // crear sala privada (para invitar por enlace)
-    $me = yo(); limite('sala:' . $me['id'], 20, 600);
+    $me = yo(); cupoDuelos(); limite('sala:' . $me['id'], 20, 600);
     salir(['codigo' => nuevaSala((int) $me['id'], 0)]);
 }
 case 'buscar': {   // emparejar con alguien que esté esperando, o abrir sala pública y esperar
-    $me = yo(); limite('buscar:' . $me['id'], 30, 600);
+    $me = yo(); cupoDuelos(); limite('buscar:' . $me['id'], 30, 600);
     $db->beginTransaction();
     $s = uno('SELECT * FROM salas WHERE publica = 1 AND j2 IS NULL AND ganador IS NULL AND j1 != ? AND v1 > ? ORDER BY creado LIMIT 1', [$me['id'], $AHORA - 8]);
     if ($s) { entrarSala($s, (int) $me['id']); $db->commit(); salir(['codigo' => $s['codigo']]); }
@@ -563,7 +578,7 @@ case 'rendirse': {
     salir(salaVista(uno('SELECT * FROM salas WHERE codigo = ?', [$c]), (int) $me['id']));
 }
 case 'revancha': {   // la primera persona que la pide abre una sala nueva; la otra la ve en su próxima consulta
-    $me = yo(); $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($IN['c'] ?? '')));
+    $me = yo(); cupoDuelos(); $c = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($IN['c'] ?? '')));
     $db->beginTransaction();
     $s = uno('SELECT * FROM salas WHERE codigo = ?', [$c]);
     if (!$s || $s['ganador'] === null || !$s['j2'] || ((int) $s['j1'] !== (int) $me['id'] && (int) $s['j2'] !== (int) $me['id'])) { $db->rollBack(); falla('No se puede pedir revancha aquí.', 409); }
@@ -573,11 +588,11 @@ case 'revancha': {   // la primera persona que la pide abre una sala nueva; la o
 }
 /* ----- Duelo en vivo (ajedrez) ----- */
 case 'aj_sala': {   // sala privada para invitar por enlace
-    $me = yo(); limite('ajsala:' . $me['id'], 20, 600);
+    $me = yo(); cupoDuelos(); limite('ajsala:' . $me['id'], 20, 600);
     salir(['codigo' => ajNueva((int) $me['id'], 0, ajRitmo())]);
 }
 case 'aj_buscar': {   // emparejar con alguien que espere con el mismo ritmo, o abrir sala pública y esperar
-    $me = yo(); limite('ajbuscar:' . $me['id'], 30, 600); $r = ajRitmo();
+    $me = yo(); cupoDuelos(); limite('ajbuscar:' . $me['id'], 30, 600); $r = ajRitmo();
     $db->beginTransaction();
     $p = uno('SELECT * FROM ajpartidas WHERE publica = 1 AND ritmo = ? AND j2 IS NULL AND ganador IS NULL AND j1 != ? AND v1 > ? ORDER BY creado LIMIT 1', [$r, $me['id'], $AHORA - 8]);
     if ($p) { ajEntrar($p, (int) $me['id']); $db->commit(); salir(['codigo' => $p['codigo']]); }
@@ -663,7 +678,7 @@ case 'aj_rendirse': {   // abandonar; si nadie ha jugado todavía, la partida se
     salir(ajVista(ajFila($c), (int) $me['id']));
 }
 case 'aj_revancha': {   // la primera persona que la pide abre la sala, con los colores cambiados; la otra la ve en su próxima consulta
-    $me = yo(); $c = ajCod();
+    $me = yo(); cupoDuelos(); $c = ajCod();
     $db->beginTransaction();
     $p = ajFila($c); $yo = $p ? ajColorDe($p, (int) $me['id']) : '';
     if (!$p || $p['ganador'] === null || !$p['j2'] || !$yo) { $db->rollBack(); falla('No se puede pedir revancha aquí.', 409); }
