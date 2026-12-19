@@ -262,7 +262,9 @@ let _oculta = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { _oculta = Date.now(); return; }
   try { if (versiculo && versiculo.fecha !== hoyVers()) cargarVersiculo(); } catch {}   // v104: cambió el día con la app abierta
-  if (!_oculta || Date.now() - _oculta < 20 * 60e3) return;
+  // v127: aunque haya estado fuera poco rato, si las noticias tienen más de 10 minutos se piden de nuevo
+  // (en Android los relojes de la app se congelan en segundo plano y el refresco de cada 15 min no corre).
+  if (!_oculta || Date.now() - _oculta < 20 * 60e3) { if (Date.now() - RED.notiT > 10 * 60e3) try { cargarNoticias(); } catch {} return; }
   _oculta = 0;
   if (hojas.length) { const n = hojas.length; while (hojas.length) quitarHoja(); try { history.go(-n); } catch {} }
   irTab('p-noticias'); reiniciarSeccion('p-noticias');
@@ -614,7 +616,7 @@ async function cargarNoticias() {
       catch (e) { if (navigator.onLine !== false) metrica('noti_falla:' + (e && e.name === 'AbortError' ? 'tiempo' : /HTTP/.test(e && e.message) ? e.message.replace(/\D/g, '') : 'formato')); }
     }
     if (!porFeed) { notiFallas++; RED.caida = true; pintarSinRed(); setTimeout(cargarNoticias, Math.min(notiFallas, 4) * 30e3); if (!noti) { noti = {}; armarCola(); } return; }
-    notiFallas = 0; RED.caida = false; pintarSinRed();
+    notiFallas = 0; RED.caida = false; RED.notiT = Date.now(); pintarSinRed();
   } else {   // abierto como archivo local: rss2json
     porFeed = {};
     await Promise.allSettled(Object.keys(FEEDS).map(async k => {
@@ -1808,7 +1810,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 126;
+const VER = 127;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {
@@ -3374,10 +3376,10 @@ const feedPortada = (() => {
   const raiz = $('#nFeed'); if (!raiz) return { datos() {}, reiniciar() {}, refrescarDep() {} };
   const lista = raiz.querySelector('.fd-lista'), cola = raiz.querySelector('.fd-fin');
   const MAX = 80, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let hist, usados, cur, acc, unicos, terminado, ocio;
+  let hist, usados, cur, acc, unicos, terminado, ocio, baseT = 0, pend = false;
   // Viernes, sábado, domingo y festivos (hora de Colombia): el scroll trae más series, música, podcasts y videos.
   function modoOcio() { const d = hoyCO(), w = d.getDay(); let f = ''; try { f = festivoDe(d) || ''; } catch {} if (f) return { k: 'festivo', n: f }; if (w === 5 || w === 6 || w === 0) return { k: 'finde', n: ['domingo', '', '', '', '', 'viernes', 'sábado'][w] }; return null; }
-  function empezar() { hist = []; usados = new Set(); cur = { nf: 0, pod: 0, podL: null, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0, mus: 0, yt: 0 }; acc = []; unicos = new Set(); terminado = false; ocio = modoOcio();
+  function empezar() { baseT = RED.notiT; pend = false; hist = []; usados = new Set(); cur = { nf: 0, pod: 0, podL: null, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0, mus: 0, yt: 0 }; acc = []; unicos = new Set(); terminado = false; ocio = modoOcio();
     const sm = raiz.querySelector('.fd-sep small'); if (sm) sm.textContent = !ocio ? 'se mezcla distinto cada vez que entras' : ocio.k === 'festivo' ? 'hoy es festivo: más series, música, podcasts y videos' : `es ${ocio.n}: más series, música, podcasts y videos`;
     raiz.classList.toggle('fd-ocio', !!ocio); }
   empezar();
@@ -3695,14 +3697,28 @@ const feedPortada = (() => {
   function cerca() { if (terminado || !raiz.offsetParent) return false; const r = cola.getBoundingClientRect(), sr = scroller.getBoundingClientRect(); return r.top < sr.bottom + 1400; }
   function alimentar() { let v = 0; while (cerca() && v++ < 4) cargarMas(3); }
   new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) alimentar(); }, { root: scroller, rootMargin: '0px 0px 1400px 0px' }).observe(cola);
-  document.addEventListener('tab', e => { if (e.detail === 'p-noticias') requestAnimationFrame(alimentar); });
+  function rehacer() {
+    if (tabActual === 'p-noticias' && scroller.scrollTop > 200) return false;
+    empezar(); lista.innerHTML = ''; cola.hidden = false; cargarMas(3); requestAnimationFrame(alimentar); return true;
+  }
+  const verPend = () => { if (pend && (tabActual !== 'p-noticias' || scroller.scrollTop <= 200)) rehacer(); };
+  scroller.addEventListener('scroll', verPend, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) verPend(); });
+  document.addEventListener('tab', e => { if (e.detail === 'p-noticias') { verPend(); requestAnimationFrame(alimentar); } });
   raiz.addEventListener('click', e => {
     const b = e.target.closest('[data-fa]'); if (!b || !raiz.contains(b)) return;
     const f = acc[+b.dataset.fa]; if (f) f(b, +(b.dataset.i || 0));
   });
   return {
-    datos() { if (terminado && hist.length < MAX) { terminado = false; cola.hidden = false; const f = lista.querySelector('.fd-final'); if (f) f.remove(); } if (!hist.length) cargarMas(3); requestAnimationFrame(alimentar); },
-    reiniciar() { if (scroller.scrollTop > 200) return; empezar(); lista.innerHTML = ''; cola.hidden = false; cargarMas(3); requestAnimationFrame(alimentar); },
+    // v127: el scroll se armaba con lo guardado en el teléfono al abrir y nunca se rehacía cuando llegaban las
+    // noticias nuevas del servidor. Ahora, si el scroll quedó armado con datos más viejos que los que hay, se rehace
+    // (o queda pendiente hasta que la persona vuelva arriba, para no moverle lo que está leyendo).
+    datos() {
+      if (hist.length && RED.notiT > baseT + 60e3) { if (rehacer()) return; pend = true; }
+      if (terminado && hist.length < MAX) { terminado = false; cola.hidden = false; const f = lista.querySelector('.fd-final'); if (f) f.remove(); }
+      if (!hist.length) cargarMas(3); requestAnimationFrame(alimentar);
+    },
+    reiniciar() { return rehacer(); },
     // v126: los bloques de deportes ya puestos en el scroll se vuelven a armar con los datos de ahora.
     // Antes se pintaban una sola vez y un partido terminado seguía "EN VIVO" en el inicio.
     refrescarDep() {
