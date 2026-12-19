@@ -1,8 +1,8 @@
 // Hoy. · service worker: la app abre y se puede usar sin señal.
 // Cambia V, la versión de app.js y juegos.js (aquí, en index.html y VER en src/app_src.js) en cada publicación.
-const V = 'hoy-v128';
+const V = 'hoy-v129';
 const FUENTES = 'hoy-fuentes';   // letras de Google Fonts: se guardan una vez y no se borran al cambiar de versión
-const SHELL = ['/', '/app.js?v=128', '/juegos.js?v=128', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
+const SHELL = ['/', '/app.js?v=129', '/juegos.js?v=129', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 // Páginas propias que conviene tener guardadas para leer sin señal (si alguna falla, las demás se guardan igual).
 // Archivos del ajedrez y su motor (Stockfish): se guardan de una vez para poder jugar contra la máquina sin señal.
 const JUEGOS = ['/ajedrez/ajedrez.js', '/ajedrez/stockfish.js', '/ajedrez/stockfish.wasm'].map(u => u + '?v=' + V.slice(5));
@@ -40,7 +40,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   if (u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') { e.respondWith(copiaORed(req, FUENTES)); return; }
   // Datos (noticias.php, social.php…): los maneja la app con su propia copia en el teléfono.
-  if (u.origin !== location.origin || u.pathname.endsWith('.php')) return;
+  if (u.origin !== location.origin || u.pathname.endsWith('.php') || u.pathname.startsWith('/datos/')) return;   // v129: datos/noticias.json tampoco
   if (u.search.includes('v=') && /\.js$/.test(u.pathname)) { e.respondWith(copiaORed(req, V)); return; }
   // Una sección (/finanzas/…) que nunca se abrió con señal: sirve la portada, la app abre la sección por la URL.
   e.respondWith(redOCopia(req, req.mode === 'navigate' ? '/' : null));

@@ -623,6 +623,13 @@ async function cargarNoticias() {
   let porFeed = null;
   if (location.protocol.startsWith('http')) {
     // Dos intentos al servidor; si falla, se conserva lo que ya se ve (nunca se reemplaza por vacío).
+    // v129: primero el archivo estático (datos/noticias.json, lo reparte la CDN sin gastar PHP). Si no está o tiene más de
+    // 40 minutos (la tarea programada falló), se pide a noticias.php, que además pone a renovar las noticias en el servidor.
+    try {
+      const j = await getJSON('/datos/noticias.json?b=' + Math.floor(Date.now() / 120e3), 15000);
+      if (j.feeds && Object.keys(j.feeds).length && Date.now() - Date.parse(j.updated) < 40 * 60e3) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); }
+      else metrica('noti_estatico_viejo');
+    } catch (e) { if (navigator.onLine !== false) metrica('noti_estatico_falla'); }
     for (let k = 0; k < 2 && !porFeed; k++) {
       try { const j = await getJSON('noticias.php?todo=1' + (k ? '&r=' + Date.now() : ''), k ? 30000 : 20000); if (j.feeds && Object.keys(j.feeds).length) { porFeed = deFeeds(j.feeds); guardarCacheNoti(j.feeds); } }
       catch (e) { if (navigator.onLine !== false) metrica('noti_falla:' + (e && e.name === 'AbortError' ? 'tiempo' : /HTTP/.test(e && e.message) ? e.message.replace(/\D/g, '') : 'formato')); }
@@ -1164,13 +1171,14 @@ function loClave(x) {
   if (elegidas.length < 2) return '';
   return `<div class="clave"><div class="lbl"><span>Lo clave</span><span class="faint">de ${plural(vistos.size, 'medio')}</span></div><ul>${elegidas.map(o => `<li>${esc(o.f)} <small>${esc(o.src)}</small></li>`).join('')}</ul></div>`;
 }
-// Texto más largo de la nota. v110: el servidor guarda hasta ~3.500 caracteres de lo que el medio publica en su feed
+// Texto más largo de la nota. v129: el servidor da hasta 1.500 caracteres (la entrada) de lo que el medio publica en su feed
 // (noticias.php?ext=medio), con subtítulos ("## ") y viñetas ("• "). Si el feed del medio solo trae dos líneas, pide la
 // entrada de la nota a noticias.php?nota=enlace (el servidor la lee una vez de la página y la guarda para todos).
 // Lo leído queda en el teléfono para verlo sin señal.
 const extLector = (() => {
-  let mem = store.get('extNotas', {}); const pedidos = new Map();
-  const guardar = (link, t) => { mem[link] = [Date.now(), t]; const ks = Object.keys(mem); if (ks.length > 60) ks.sort((a, b) => mem[a][0] - mem[b][0]).slice(0, ks.length - 60).forEach(k => delete mem[k]); try { store.set('extNotas', mem); } catch {} };
+  store.del('extNotas');   // v129: copias viejas con el texto largo (hasta 3.500); las nuevas van en extNotas2
+  let mem = store.get('extNotas2', {}); const pedidos = new Map();
+  const guardar = (link, t) => { mem[link] = [Date.now(), t]; const ks = Object.keys(mem); if (ks.length > 60) ks.sort((a, b) => mem[a][0] - mem[b][0]).slice(0, ks.length - 60).forEach(k => delete mem[k]); try { store.set('extNotas2', mem); } catch {} };
   const yaEsta = x => (mem[x.link] || [])[1] || '';
   const puede = x => x.feed && FEEDS[x.feed] && location.protocol.startsWith('http');
   async function pedir(x) {
@@ -1822,7 +1830,7 @@ $('#datoOtro').onclick = () => { if (Math.random() < 0.3) { datoModo = 'wiki'; d
 /* =========================================================
    JUEGOS (módulo aparte, se carga al abrir la pestaña)
    ========================================================= */
-const VER = 128;
+const VER = 129;
 const nJuego = () => diaN(hoy0()) - diaN(new Date(2026, 10, 30)) + 1;
 let juegosCarg = null;
 function cargarJuegos() {

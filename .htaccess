@@ -53,6 +53,10 @@ RedirectMatch 404 ^/\.github(/|$)
     Header set Cache-Control "no-cache"
     Header set Access-Control-Allow-Origin "*"
   </FilesMatch>
+  # v129: noticias como archivo estático (lo escribe la tarea programada cada 10 min): 2 min en la CDN y el navegador
+  <FilesMatch "^noticias\.json$">
+    Header set Cache-Control "public, max-age=120"
+  </FilesMatch>
   <FilesMatch "\.(js|css|html|json|svg|webmanifest)$">
     Header append Vary Accept-Encoding
   </FilesMatch>

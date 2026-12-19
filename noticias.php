@@ -2,6 +2,7 @@
 /**
  * Proxy de noticias del portal.
  *   noticias.php?f=clave   → un feed
+ *   datos/noticias.json    → v129: la misma foto que ?todo=1 como archivo estático (lo que pide la app primero).
  *   noticias.php?todo=1    → todos los feeds. Se sirve siempre una foto ya armada (cache/todo.json) al instante;
  *                            la renovación ocurre aparte: tarea programada (cron) o, de respaldo, después de responder.
  *   noticias.php?ext=clave → los extractos largos de un medio ({enlace: texto}); la app los pide al abrir una noticia
@@ -100,6 +101,7 @@ $FEEDS = [
     'astenis'       => 'https://feeds.as.com/mrss-s/pages/as/site/as.com/section/tenis/portada',
     'mdtenis'       => 'https://www.mundodeportivo.com/rss/tenis.xml',
 ];
+const EXTRACTO_MAX = 1500;   // v129: tope del texto que se muestra de cada nota (el resto, en el medio)
 $TTL = 900;   // caché por feed (segundos)
 $MAX = 12;    // noticias que se leen de cada feed
 $GUARDA = 16; // noticias que se conservan por medio (se suman a las anteriores: si un medio falla, no se queda vacío)
@@ -196,12 +198,13 @@ function escoger(array $ps, $max, $bloques) {
 }
 /**
  * Texto para leer en la app, de lo que el medio publica en su propio feed (description o content:encoded).
- * v110: hasta ~3.500 caracteres y 14 bloques (antes ~1.100 y 5), con subtítulos y viñetas. Vacío si no aporta más que el resumen.
+ * v110: con subtítulos y viñetas. v129: hasta 1.500 caracteres y 6 bloques (antes 3.500 y 14), para mostrar solo la entrada
+ * de la nota y mandar al medio por el resto (menos riesgo de derechos de autor). Vacío si no aporta más que el resumen.
  */
 function extracto($desc, $cont, $titulo, $resumen) {
     $a = parrafos($desc, $titulo); $b = parrafos($cont, $titulo);
     $la = mb_strlen(implode(' ', $a), 'UTF-8'); $lb = mb_strlen(implode(' ', $b), 'UTF-8');
-    $txt = escoger($lb > $la + 60 ? $b : $a, 3500, 14);
+    $txt = escoger($lb > $la + 60 ? $b : $a, EXTRACTO_MAX, 6);
     return mb_strlen($txt, 'UTF-8') > mb_strlen($resumen, 'UTF-8') + 80 ? $txt : '';
 }
 function imagen($it) {
@@ -412,7 +415,13 @@ function renovarTodo(array $FEEDS, $DIR, $TTL, $MAX, $forzar = false) {
     @set_time_limit(120);
     $feeds = obtener(array_keys($FEEDS), $FEEDS, $DIR, $forzar ? 0 : $TTL, $MAX);
     $js = json_encode(['feeds' => sinExt($feeds), 'updated' => date('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    if (array_sum(array_map('count', $feeds)) > 50) { @file_put_contents("$DIR/todo.tmp", $js, LOCK_EX); @rename("$DIR/todo.tmp", "$DIR/todo.json"); }
+    if (array_sum(array_map('count', $feeds)) > 50) {
+        @file_put_contents("$DIR/todo.tmp", $js, LOCK_EX); @rename("$DIR/todo.tmp", "$DIR/todo.json");
+        // v129: la misma foto como archivo público (datos/noticias.json). La app la pide directo: el servidor web y la CDN
+        // la reparten sin pasar por PHP, así que miles de aperturas a la vez no gastan procesos PHP.
+        $pub = __DIR__ . '/datos';
+        if (is_dir($pub) || @mkdir($pub, 0755, true)) { @file_put_contents("$pub/noticias.tmp", $js, LOCK_EX); @rename("$pub/noticias.tmp", "$pub/noticias.json"); }
+    }
     // Una vez al día: fuera las entradas de notas (cache/notas/) de más de 8 días.
     $mk = "$DIR/notas-limpieza.txt";
     if (!is_file($mk) || time() - filemtime($mk) > 86400) { @touch($mk); foreach (glob("$DIR/notas/*") ?: [] as $f) if (time() - filemtime($f) > 8 * 86400) @unlink($f); }
@@ -470,7 +479,7 @@ function textoPagina($html, $titulo) {
     $lb = mb_strlen(implode(' ', $bloques), 'UTF-8'); $ll = mb_strlen(implode(' ', $ld), 'UTF-8');
     $ps = $ll > $lb + 300 ? $ld : $bloques;
     if (!$ps && $desc !== '') $ps = parrafos('<p>' . htmlspecialchars($desc, ENT_QUOTES, 'UTF-8') . '</p>', $titulo);
-    return escoger($ps, 1500, 6);
+    return escoger($ps, EXTRACTO_MAX, 6);
 }
 function descargarNota($url) {
     $ch = nuevoCurl($url); $buf = '';
@@ -515,7 +524,8 @@ if (isset($_GET['ext'])) {
     $k = preg_replace('/[^a-z]/', '', strtolower((string) $_GET['ext']));
     if (!isset($FEEDS[$k])) salir(400, ['error' => 'feed desconocido']);
     $f = "$DIR/v3-$k.json"; $x = [];
-    foreach ((is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []) as $it) if (!empty($it['ext'])) $x[$it['link']] = $it['ext'];
+    // v129: lo guardado antes con el tope viejo (3.500) también sale recortado
+    foreach ((is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []) as $it) if (!empty($it['ext'])) $x[$it['link']] = mb_strlen($it['ext'], 'UTF-8') > EXTRACTO_MAX + 100 ? escoger(explode("\n\n", $it['ext']), EXTRACTO_MAX, 6) : $it['ext'];
     echo json_encode(['x' => (object) $x], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit;
 }
 if (isset($_GET['nota'])) {
@@ -531,7 +541,7 @@ if (isset($_GET['nota'])) {
     $item = null; $f = "$DIR/v3-$k.json";
     foreach ((is_file($f) ? (json_decode(file_get_contents($f), true) ?: []) : []) as $it) if (($it['link'] ?? '') === $link) { $item = $it; break; }
     if (!$item) salir(404, ['error' => 'nota desconocida']);
-    if (!empty($item['ext'])) { echo json_encode(['t' => $item['ext']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
+    if (!empty($item['ext'])) { echo json_encode(['t' => escoger(explode("\n\n", $item['ext']), EXTRACTO_MAX, 6)], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
     $lk = fopen("$cf.lock", 'c'); if ($lk) flock($lk, LOCK_EX);   // si dos personas abren la misma nota, la segunda espera y lee la copia
     if ($d = $leer()) { echo json_encode(['t' => $d['t']], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); exit; }
     header('Cache-Control: no-store');
