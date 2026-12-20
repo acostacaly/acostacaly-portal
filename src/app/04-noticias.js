@@ -283,7 +283,7 @@ const PAIS_LISTA = [
   ['HU', 'Hungría', ['hungria'], ['hungar*'], ['budapest'], ['orban']],
   ['RO', 'Rumania', ['rumania'], ['rumana', 'rumanos', 'rumanas'], ['bucarest'], []],
   ['CZ', 'Chequia', ['chequia', 'republica checa'], [], ['praga'], []],
-  ['IL', 'Israel', ['israel'], ['israeli', 'israelies'], ['tel aviv', 'haifa'], ['netanyahu']],
+  ['IL', 'Israel', ['israel'], ['israeli', 'israelies'], ['tel aviv', 'haifa'], ['netanyahu', 'eisenkot']],
   ['PS', 'Palestina', ['palestina'], ['palestin*'], ['gaza', 'franja de gaza', 'cisjordania', 'ramala'], []],
   ['LB', 'Líbano', ['libano'], ['libanesa', 'libaneses'], ['beirut'], ['hezbola']],
   ['SY', 'Siria', ['siria'], ['siri*'], ['damasco', 'alepo'], []],
