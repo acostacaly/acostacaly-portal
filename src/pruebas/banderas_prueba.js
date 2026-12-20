@@ -45,6 +45,9 @@ caso('país de pasada en el resumen', null, 'wwwhatia', 'Cuatro estados demandan
 caso('sección de Infobae', 'SV', 'infobaelat', 'Gobierno anuncia nuevo plan de becas universitarias', '', 'https://www.infobae.com/el-salvador/2026/12/19/plan-becas/');
 caso('sección nacional de un medio chileno', 'CL', 'latercera', 'Corte rechaza recurso de la empresa sanitaria', '', 'https://www.latercera.com/nacional/noticia/corte-rechaza/');
 caso('persona en el título', 'US', 'cnn', 'Vance enfrenta abucheos en un encuentro de jóvenes conservadores', '');
+caso('montaña rusa no es Rusia', null, 'eltentret', 'Así es la nueva montaña rusa del parque que alcanza 60 km/h', '');
+caso('medio colombiano con nota local sin decir Colombia', null, 'colombneg', 'Gobierno promete proteger al agro tras nuevo acuerdo comercial con EE. UU.', '');
+caso('medio colombiano con nota de otro país', 'VE', 'eltmundo', 'Gobierno de Venezuela anuncia nuevas medidas económicas', 'El chavismo presentó el plan en Caracas.');
 console.log(`✓ banderas: ${n} casos`);
 
 if (process.argv[2]) {

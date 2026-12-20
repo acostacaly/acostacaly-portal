@@ -361,16 +361,20 @@ const banderaDe = c => String.fromCodePoint(...[...c].map(l => 0x1F1E6 + l.charC
 // un país nombrado en el resumen, así que cualquier país dicho en el texto le gana o lo empata y entonces no sale nada).
 const PAIS_MEDIO = { lanacion: 'AR', clarin: 'AR', latercera: 'CL', universalmx: 'MX', eluniverso: 'EC', elmundo: 'ES', europapress: 'ES' };
 const PAIS_LOCAL = /(^|[^a-z])(gobierno|ministr[oa]s?|ministerio|alcald|intendent|gobernador|provincia|municipi|policia|fiscal|jue(z|za|ces)|tribunal|senado|senador|diputad|congreso|camara de|elecciones|tarifa|inflacion|salario|presidente|presidenta|oposicion|reforma|corte suprema|hospital|colectivo|subte|metro de|bono|jubilad|pension|impuesto|aguinaldo|sindicato|paro|huelga|carabineros|gendarmeria|boletin oficial)/;
+// Frases que nombran un país sin hablar de él (la montaña rusa de un parque no es Rusia)
+const PAIS_NO = /(montanas? rusas?|ruleta rusa|ensaladilla rusa|ladilla rusa|tortilla (de patatas|espanola)|gripe espanola|french fries|tostadas? francesas?|llave inglesa|pan frances|beso frances)/g;
 function paisDe(x) {
-  const t = _norm(x.title), s = _norm(x.summary), sc = {}, enRes = {}, apoyo = {};
+  const t = _norm(x.title).replace(PAIS_NO, ' '), s = _norm(x.summary).replace(PAIS_NO, ' '), sc = {}, enRes = {}, apoyo = {};
   const suma = (c, w) => { sc[c] = (sc[c] || 0) + w; };
   for (const m of t.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w * 2); apoyo[c] = 1; }
   for (const m of s.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w); enRes[c] = (enRes[c] || 0) + w; }
   const ag = PAIS_AGENCIA.exec(s); if (ag) { const e = PAIS_TERM[ag[1].trim()]; if (e && e[2]) { suma(e[0], 4); apoyo[e[0]] = 1; } }
   for (const [re, c] of PAIS_URL) if (re.test(x.link || '')) { suma(c, 3); apoyo[c] = 1; break; }
-  const pm = PAIS_MEDIO[x.feed]; if (pm && PAIS_LOCAL.test(t + ' ' + s)) { suma(pm, 2); apoyo[pm] = 1; }
   if ((sc.CO || 0) >= 2) return null;   // tiene que ver con Colombia: no hace falta
+  // Medio de un solo país con nota local (en un medio colombiano: el Gobierno, la Andi… sin decir Colombia) → país del medio
+  const pm = PAIS_MEDIO[x.feed] || (MEDIOS_COL.has(x.feed) ? 'CO' : ''); if (pm && PAIS_LOCAL.test(t + ' ' + s)) { suma(pm, pm === 'CO' ? 3 : 2); apoyo[pm] = 1; }
   const orden = Object.entries(sc).sort((a, b) => b[1] - a[1]);
+  if (orden.length && orden[0][0] === 'CO') return null;
   if (!orden.length || orden[0][1] < 2 || (orden[1] && orden[1][1] * 2 > orden[0][1])) return null;
   // v145: un país nombrado una sola vez y solo en el resumen no basta (p. ej. "estados de EE. UU." con México de pasada)
   const c = orden[0][0]; if (!apoyo[c] && (enRes[c] || 0) < 3) return null;
