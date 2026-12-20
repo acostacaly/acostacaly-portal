@@ -6,21 +6,25 @@
  * tiene portada, prueba Google Books sin clave. Lo encontrado queda en cache/libros-ol.json y no se vuelve a buscar
  * (lo que no aparece se reintenta a las dos semanas).
  * El resultado completo queda en cache/libros-v1.json por 6 horas, así que casi todas las visitas solo leen ese archivo.
- * Mientras falten libros por buscar, cada visita (máximo una por minuto, con candado) completa hasta 12.
+ * v134: la primera visita sin caché busca todos los que falten de una vez (en tandas de 12, hasta ~25 s), con un
+ * tercer respaldo: la foto de la portada en Wikipedia (español y luego inglés), solo si la página es de un libro.
  */
+@set_time_limit(90);
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/libros.json';
-$CF = "$DIR/libros-v1.json"; $EF = "$DIR/libros-ol.json"; $LK = "$DIR/libros.lock";
+$CF = "$DIR/libros-v2.json"; $EF = "$DIR/libros-ol2.json"; $LK = "$DIR/libros.lock";
 $fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 21600;
 if ($fresco) { header('Cache-Control: public, max-age=1800'); readfile($CF); exit; }
 
 $base = json_decode((string) @file_get_contents($BASE), true);
 if (!$base || empty($base['libros'])) { http_response_code(503); echo '{"error":"sin lista"}'; exit; }
 $enr = is_file($EF) ? (json_decode((string) @file_get_contents($EF), true) ?: []) : [];
+// v134: de la versión anterior se conservan solo las portadas ya encontradas (lo demás se vuelve a buscar con Wikipedia)
+if (!$enr && is_file("$DIR/libros-ol.json")) foreach ((json_decode((string) @file_get_contents("$DIR/libros-ol.json"), true) ?: []) as $k => $e) if (!empty($e['cv']) || !empty($e['gb'])) $enr[$k] = $e;
 $ahora = time();
 $pend = [];
 foreach ($base['libros'] as $b) {
@@ -60,8 +64,19 @@ function olMejor($json) {
 }
 
 $hizo = false;
+// Portada en Wikipedia: solo si el resumen dice que es un libro, novela, ensayo… (evita fotos de otra cosa con el mismo nombre)
+function wikiUrl($lang, $t) { return "https://$lang.wikipedia.org/api/rest_v1/page/summary/" . rawurlencode(str_replace(' ', '_', $t)) . '?redirect=true'; }
+function wikiFoto($json) {
+    $j = json_decode($json, true); if (!$j || ($j['type'] ?? '') !== 'standard') return '';
+    $txt = mb_strtolower(($j['description'] ?? '') . ' ' . mb_substr($j['extract'] ?? '', 0, 260));
+    if (!preg_match('/\b(libro|novela|ensayo|memorias|cuentos|relatos|obra|autobiograf|book|novel|novella|memoir|essay|short stor|nonfiction|non-fiction|diario|diary|saga)/u', $txt)) return '';
+    $u = $j['thumbnail']['source'] ?? ($j['originalimage']['source'] ?? '');
+    return preg_match('#^https://upload\.wikimedia\.org/#', $u) ? $u : '';
+}
+$t0 = microtime(true);
 if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
-    @touch($LK); $hizo = true;
+  @touch($LK); $hizo = true;
+  while ($pend && microtime(true) - $t0 < 25) {
     $lote = array_slice($pend, 0, 12);
     $r1 = traerLb(array_combine(array_column($lote, 'id'), array_map(fn($b) => olUrl($b['t'], $b['a']), $lote)));
     $res = []; $faltan = []; $cayo = [];
@@ -87,13 +102,26 @@ if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
             }
         }
     }
+    // Cuarta vuelta: Wikipedia (título en español en es.wikipedia y título original en en.wikipedia)
+    $sin = array_values(array_filter($lote, fn($b) => empty($res[$b['id']]['cv']) && empty($res[$b['id']]['gb'])));
+    if ($sin) {
+        $urls = [];
+        foreach ($sin as $b) { $urls[$b['id'] . '|es'] = wikiUrl('es', $b['t']); $urls[$b['id'] . '|en'] = wikiUrl('en', $b['en'] ?? $b['t']); }
+        $r4 = traerLb($urls);
+        foreach ($sin as $b) {
+            $f = wikiFoto($r4[$b['id'] . '|es'] ?? '') ?: wikiFoto($r4[$b['id'] . '|en'] ?? '');
+            if ($f) { $res[$b['id']] = ['gb' => $f] + ($res[$b['id']] ?? []); unset($cayo[$b['id']]); }
+        }
+    }
     foreach ($lote as $b) {
         $m = $res[$b['id']] ?? null;
         $enr[$b['id']] = (!empty($m['cv']) || !empty($m['gb'])) ? $m + ['t' => $ahora] : (isset($cayo[$b['id']]) ? ['f' => $ahora] : ['x' => $ahora] + (array) $m);
     }
     @file_put_contents($EF, json_encode($enr, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
     $pend = array_slice($pend, count($lote));
-    @unlink($LK);
+    @touch($LK);
+  }
+  @unlink($LK);
 }
 
 $out = [];

@@ -1648,6 +1648,19 @@ button:focus-visible,.btn:focus-visible,a.btn-lg:focus-visible{outline:2px solid
 .fd-lb b{font-size:18px;line-height:1.25}.fd-lb small{color:var(--muted);font-size:12.5px}.fd-lb i{font-style:normal;font-size:13.5px;line-height:1.45;color:var(--muted);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .lb-img.lb-fd em,.lb-img.lb-big em{font-size:13px}
 @media (prefers-reduced-motion:reduce){.so-lb .slb{animation:none}}
+/* v134 · accesos a Guardados */
+.t-guar{position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--card2);color:var(--text)}
+.t-guar svg{width:17px;height:17px}.t-guar.hay svg{color:#ffd166;fill:#ffd166}
+.t-guar b{position:absolute;top:-3px;right:-4px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:var(--accent);color:var(--on-accent);font-size:10.5px;font-weight:700;line-height:17px;text-align:center}.t-guar b:empty{display:none}
+.gu-acc{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.gu-acc>span{display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;flex:none}.gu-acc>span svg{width:17px;height:17px;color:#ffd166;fill:#ffd166}
+.gu-acc .cats{margin:0;padding:0;flex:1;min-width:0}.gu-acc .cats b{font-size:11px;opacity:.75;margin-left:2px}.gu-acc .cats b:empty{display:none}
+.hoja-mas .tu-dia.td-gu{background:radial-gradient(120% 90% at 100% 0,rgba(255,255,255,.22),transparent 55%),linear-gradient(150deg,#b7791f,#7c3aed);box-shadow:0 16px 30px -18px #b7791f,inset 0 1px 0 rgba(255,255,255,.3);margin-top:8px}
+.fd-gu{display:flex;flex-direction:column;gap:2px;padding:6px 14px;border-radius:22px;background:var(--card);border:1px solid var(--line)}
+.fd-gu .gf{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line)}
+.fd-gu .gf>i{flex:none;width:44px;height:60px;border-radius:8px;background:var(--card2) center/cover}.fd-gu .gf .lb-img{width:44px;padding:3px;flex:none}.fd-gu .gf .lb-img em{font-size:8px}.fd-gu .gf .lb-img small{display:none}
+.fd-gu .gf span{display:flex;flex-direction:column;gap:2px;min-width:0}.fd-gu .gf b{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fd-gu .gf small{font-size:12px;color:var(--muted)}
+.fd-gu .cats{margin:8px 0 6px;padding:0}.fd-gu .cats b{font-size:11px;opacity:.75;margin-left:2px}
 @keyframes nfIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.nf-hero,.so-nf .snf{animation:none}}
 footer.pie{margin-top:auto;padding-top:18px;border-top:1px solid var(--line);font-size:12.5px;line-height:1.5;color:var(--faint)}
@@ -2029,6 +2042,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
     <div class="top-der">
       <span class="t-hora" id="tHora"></span>
       <button class="t-clima" id="tClima" type="button" aria-label="Clima"><span>Clima</span></button>
+      <button class="t-guar" id="tGuar" type="button" aria-label="Guardados" title="Guardados: noticias, películas y libros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1z"/></svg><b></b></button>
     </div>
   </header>
   <div class="sinred" id="sinRed" role="status" hidden></div>
@@ -2055,7 +2069,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
         <button class="circ peq" id="nAbrir" aria-label="Abrir noticia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg></button>
         <button class="circ" id="nNext" aria-label="Siguiente noticia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
-      <div class="n-acc"><button class="btn-lg" id="nGuardadas" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1z"/></svg>Guardados <b></b></button>
+      <div class="n-acc"><button class="btn-lg" id="nGuardadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1z"/></svg>Guardados <b></b></button>
       <button class="btn-lg" id="nTodos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Titulares</button></div>
       <div class="tend-z"><div class="tz" id="nTend" hidden></div>
       <div class="pq-w" id="nPorQue" hidden></div></div>
@@ -2205,7 +2219,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=133" defer onerror="__reparar()"></script>
+<script src="app.js?v=134" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

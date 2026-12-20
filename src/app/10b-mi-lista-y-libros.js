@@ -8,6 +8,10 @@
    Todo lo guardado vive solo en este navegador (localStorage), igual que las noticias guardadas.
    ========================================================= */
 const PELI_MAX = 200, LIBRO_MAX = 200, LB_MOS = 12, LB_C = '#f59e0b';
+const resumenGuardados = () => { const p = [guardadas.length ? guardadas.length + (guardadas.length === 1 ? ' noticia' : ' noticias') : '', misPelis.length ? misPelis.length + (misPelis.length === 1 ? ' película o serie' : ' películas y series') : '', misLibros.length ? misLibros.length + (misLibros.length === 1 ? ' libro' : ' libros') : ''].filter(Boolean);
+  return p.length ? p.join(' · ') : 'Noticias, películas y series, y libros para después'; };
+// v134: fila de accesos arriba de Social, una pestaña por lista con su número.
+const filaGuardados = () => `<div class="gu-acc" id="sGuar"><span>${IC.guardado}Guardados</span><div class="cats">${[['noticias', 'Noticias', guardadas.length], ['pelis', 'Películas y series', misPelis.length], ['libros', 'Libros', misLibros.length]].map(([k, t, n]) => `<button data-gua="${k}">${t} <b>${n || ''}</b></button>`).join('')}</div></div>`;
 const btnMiLista = (attr, txt, n) => `<button class="mi-l" ${attr}>${IC.guardado}${txt}${n ? ` <b>${n}</b>` : ''}</button>`;
 
 /* ---------- películas y series ---------- */
@@ -62,13 +66,17 @@ function guPelis(c, repinta) {
 /* ---------- libros ---------- */
 let libros = null, lbLista = 'hoy';
 const lbOrden = {}, lbVistos = new Set();
+// v134: copia nueva (c:libros2) para que nadie se quede con la de v133, que tenía pocas portadas. Mientras el servidor
+// avise que faltan portadas (pend), la app vuelve a pedir a los 2 minutos.
 async function cargarLibros() {
-  const c = store.get('c:libros', null), min = c && c.d && c.d.pend ? 15 : 360;
+  const c = store.get('c:libros2', null), min = c && c.d && c.d.pend ? 2 : 360;
   if (c && c.d && Date.now() - c.t < min * 60e3) libros = c.d;
   else {
-    try { const d = await getJSON('libros.php', 15000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros', { t: Date.now(), d }); } else if (c) libros = c.d; }
+    try { const d = await getJSON('libros.php', 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros2', { t: Date.now(), d }); } else if (c) libros = c.d; }
     catch { if (c && c.d) libros = c.d; }
+    store.del('c:libros');
   }
+  if (libros && libros.pend && !cargarLibros.otra) cargarLibros.otra = setTimeout(() => { cargarLibros.otra = 0; cargarLibros(); }, 125e3);
   lbPool.d = null;
   try { pintarLibros(); } catch (e) { fallo(e); }
 }

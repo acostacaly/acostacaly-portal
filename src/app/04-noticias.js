@@ -519,7 +519,13 @@ function pintarMazo() { mazoIni.pintar(); }
 $('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
 // ---------- Guardados (v133): noticias, películas y series, y libros, en una sola hoja con pestañas ----------
 const totalGuardados = () => guardadas.length + misPelis.length + misLibros.length;
-function pintarBtnGuardadas() { const b = $('#nGuardadas'); if (b) { const n = totalGuardados(); b.querySelector('b').textContent = n || ''; b.hidden = !n; } }
+// v134: el botón de la portada, el marcador de arriba (en todas las secciones) y la fila de Social siempre a la vista, con el total.
+function pintarBtnGuardadas() {
+  const n = totalGuardados(), b = $('#nGuardadas'); if (b) { b.querySelector('b').textContent = n || ''; b.hidden = false; }
+  const t = $('#tGuar'); if (t) { t.querySelector('b').textContent = n ? (n > 99 ? '99+' : n) : ''; t.classList.toggle('hay', !!n); t.setAttribute('aria-label', n ? 'Guardados: ' + n : 'Guardados'); }
+  const cnt = { noticias: guardadas.length, pelis: misPelis.length, libros: misLibros.length };
+  $$('[data-gua]').forEach(x => { const k = x.querySelector('b'); if (k) k.textContent = cnt[x.dataset.gua] || ''; });
+}
 function abrirGuardadas(tab) {
   if (typeof tab !== 'string') tab = '';
   metrica('guardadas' + (tab ? ':' + tab : ''));
@@ -558,7 +564,9 @@ function guNoticias(c, repinta) {
     abrirLector(lista.find(g => g.link === x.link), lista, lista.findIndex(g => g.link === x.link));
   });
 }
-$('#nGuardadas').onclick = () => abrirGuardadas(); pintarBtnGuardadas();
+$('#nGuardadas').onclick = () => abrirGuardadas();
+$('#tGuar').onclick = () => { metrica('guar_arriba'); abrirGuardadas(); };
+pintarBtnGuardadas();
 /* ---------- Lector y lista de titulares (v4) ---------- */
 let leidas = store.get('leidas', {});
 (() => { const lim = Date.now() - 10 * 864e5; for (const k in leidas) if (leidas[k] < lim) delete leidas[k]; store.set('leidas', leidas); })();
