@@ -34,7 +34,7 @@ const resumen = {
     { starter: false, jersey: '2', athlete: { shortName: 'J. Cancelo' }, subbedIn: true, subbedInFor: { athlete: { displayName: 'Raphinha' } }, plays: [{ clock: { displayValue: "46'" }, substitution: true }] }] },
     { homeAway: 'away', team: { id: '89' }, roster: [{ starter: true, jersey: '1', athlete: { shortName: 'Á. Remiro' }, plays: [{ clock: { displayValue: "70'" }, yellowCard: true }] }] }],
   gameInfo: { venue: { fullName: 'Spotify Camp Nou', address: { city: 'Barcelona' } }, attendance: 0, officials: [{ displayName: 'Juez Prueba', position: { displayName: 'Referee' } }] },
-  headToHeadGames: [{ events: [{ id: '9', date: '2026-04-01T20:00Z', competitionName: '2025-26 LALIGA', competitors: [{ homeAway: 'home', team: { displayName: 'Real Sociedad' }, score: '1' }, { homeAway: 'away', team: { displayName: 'Barcelona' }, score: '2' }] }] }],
+  seasonseries: [{ type: 'head-to-head', events: [{ id: '9', date: '2026-04-01T20:00Z', competitionName: '2025-26 LALIGA', competitors: [{ homeAway: 'home', team: { displayName: 'Real Sociedad' }, score: '1' }, { homeAway: 'away', team: { displayName: 'Barcelona' }, score: '2' }] }] }],
 };
 const nba = { events: [evento({ id: '801', liga: 46, ini: ahora - 20 * 36e5, st: 'post', det: 'Final', loc: equipo('1', 'Charlotte Hornets', 'Hornets', 'CHA'), vis: equipo('2', 'Portland Trail Blazers', 'Trail Blazers', 'POR'), gl: '98', gv: '100' })] };
 const respuesta = url => {
@@ -42,7 +42,8 @@ const respuesta = url => {
   if (/summary\?event=702/.test(url)) return resumen;
   if (/summary\?event=701/.test(url)) return { header: { competitions: [{ status: { type: { state: 'in' } }, competitors: [{ id: '2919', homeAway: 'home', score: '1' }, { id: '8109', homeAway: 'away', score: '0' }],
     details: [{ clock: { displayValue: "45'+2'" }, scoringPlay: true, team: { id: '2919' }, participants: [{ athlete: { shortName: 'D. Moreno' } }] }] }] }, boxscore: { teams: [{ team: { id: '2919' } }, { team: { id: '8109' } }] },
-    rosters: [{ homeAway: 'home', team: { id: '2919' } }, { homeAway: 'away', team: { id: '8109' } }], gameInfo: { venue: { fullName: 'Palogrande', address: { city: 'Manizales' } } } };
+    rosters: [{ homeAway: 'home', team: { id: '2919' } }, { homeAway: 'away', team: { id: '8109' } }],
+    keyEvents: [{ type: { type: 'goal' }, scoringPlay: true, clock: { displayValue: "45'+2'" }, team: { id: '2919' }, participants: [{ athlete: { displayName: 'Dayro Moreno' } }] }, { type: { type: 'yellow-card' }, clock: { displayValue: "30'" }, team: { id: '8109' }, participants: [{ athlete: { displayName: 'Jugador Amonestado' } }] }], gameInfo: { venue: { fullName: 'Palogrande', address: { city: 'Manizales' } } } };
   if (/basketball\/nba\/scoreboard/.test(url)) return nba;
   return {};
 };
@@ -90,7 +91,7 @@ const espera = ms => new Promise(r => setTimeout(r, ms));
   $('#dVista button[data-v="prox"]').click(); await espera(50);
   $('#dPartidos .pt[data-pt="701"]').click(); await espera(400);
   const h2 = $$('.hoja').pop().textContent;
-  ok(/D\. Moreno/.test(h2) && /no publica alineaciones/.test(h2) && /Palogrande, Manizales/.test(h2) && /cada 45 segundos/.test(h2), 'ficha en vivo de la Copa Colombia: gol, estadio y aviso de que no hay alineaciones' + (/no publica/.test(h2) ? '' : ' · ' + h2.slice(0, 400)));
+  ok(/D\. Moreno/.test(h2) && !/Dayro Moreno/.test(h2) && /Jugador Amonestado/.test(h2) && /no publica alineaciones/.test(h2) && /Palogrande, Manizales/.test(h2) && /cada 45 segundos/.test(h2), 'ficha en vivo de la Copa Colombia: gol, estadio y aviso de que no hay alineaciones' + (/no publica/.test(h2) ? '' : ' · ' + h2.slice(0, 400)));
   w.history.back(); await espera(200);
   // Más deportes: resultados con su día
   w.eval("otros.t = Date.now(); irDeporte('mas'); otroVista = 'res'; pintarOtro();"); await espera(100);

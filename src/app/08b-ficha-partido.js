@@ -25,7 +25,7 @@ function compactaFicha(j, p) {
   const idL = String(p.loc.tid || casa.id || ''), idV = String(p.vis.tid || fuera.id || '');
   const lado = id => String(id) === idL ? 'l' : String(id) === idV ? 'v' : '';
   const nom = a => (a || {}).shortName || (a || {}).displayName || '';
-  const ev = [], ya = new Set(), pon = e => { const k = e.k + e.j + e.m; if (!e.j || ya.has(k)) return; ya.add(k); ev.push(e); };
+  const ev = [], ya = new Set(), pon = e => { const k = e.k + e.l + e.m + (e.k === 'c' ? e.j : ''); if (!e.j || ya.has(k)) return; ya.add(k); ev.push(e); };
   for (const d of h.details || []) {
     const l = lado((d.team || {}).id); if (!l || d.shootout) continue;
     const ps = (d.participants || []).map(x => nom(x.athlete)), m = minEs((d.clock || {}).displayValue);
@@ -46,6 +46,14 @@ function compactaFicha(j, p) {
       if (pl.substitution && x.subbedIn) pon({ k: 'c', m, j: n, s: nom((x.subbedInFor || {}).athlete), l });
     }
   }
+  // keyEvents: completa tarjetas (y goles) en las ligas que no traen alineaciones
+  for (const k of j.keyEvents || []) {
+    const t = ((k.type || {}).type || '').toLowerCase(), l = lado((k.team || {}).id); if (!l || k.shootout) continue;
+    const n = nom(((k.participants || [])[0] || {}).athlete), m = minEs((k.clock || {}).displayValue);
+    if (k.scoringPlay) pon({ k: 'g', m, j: n, a: '', l, x: /own/.test(t) ? 'ag' : /penalty/.test(t) ? 'pen' : '' });
+    else if (/red-card/.test(t)) pon({ k: 'r', m, j: n, l });
+    else if (/yellow-card/.test(t)) pon({ k: 'a', m, j: n, l });
+  }
   ev.sort((a, b) => minNum(a.m) - minNum(b.m));
   // Estadísticas por equipo
   const st = {};
@@ -57,7 +65,8 @@ function compactaFicha(j, p) {
   const arb = ((gi.officials || []).find(o => /referee|árbitro/i.test(((o.position || {}).displayName || ''))) || (gi.officials || [])[0] || {}).displayName || '';
   // Últimos enfrentamientos (hasta 5)
   const h2h = [];
-  for (const g of j.headToHeadGames || []) for (const e of g.events || []) {
+  for (const g of [...(j.headToHeadGames || []), ...(j.seasonseries || [])]) for (const e of g.events || []) {
+    if (String(e.id) === String(p.id)) continue;   // la serie trae también este mismo partido
     const cs = e.competitors || [], a = cs.find(c => c.homeAway === 'home'), b = cs.find(c => c.homeAway === 'away');
     if (a && b && a.team && b.team) { if (!h2h.some(x => x.id === e.id)) h2h.push({ id: e.id, f: e.date || e.gameDate || '', a: a.team.displayName || '', ga: a.score ?? '', b: b.team.displayName || '', gb: b.score ?? '', c: e.competitionName || '' }); }
     else if (e.homeTeamScore !== undefined) {   // otra forma en que ESPN lo manda (lastFiveGames)
@@ -90,14 +99,14 @@ function htmlFicha(p, l, f) {
     <div class="fp-mar">${eqH(p.loc, 'l')}<div class="fp-res">${post || vivo ? `<span>${esc(gL ?? '–')}</span><em>–</em><span>${esc(gV ?? '–')}</span>` : '<em class="fp-vs">vs.</em>'}</div>${eqH(p.vis, 'v')}</div>
     <div class="fp-est">${est}</div>
     ${pe ? `<div class="fp-pen">Penales: ${esc(p.loc.n)} ${pe.l} – ${pe.v} ${esc(p.vis.n)}</div>` : ''}
-    ${p.nota ? `<div class="fp-nota">${esc(notaEs(p.nota))}</div>` : ''}</div>`;
+    ${p.nota ? `<div class="fp-nota">${esc([p.loc, p.vis].reduce((t, e) => e.ab ? t.replace(new RegExp('\\b' + e.ab + '\\b', 'g'), e.n) : t, notaEs(p.nota)))}</div>` : ''}</div>`;
   if (!f) return h + '<span class="skel" style="height:160px;margin-top:14px"></span>';
   if (f.err) return h + `<p class="err" style="text-align:center;padding:18px 6px">No se pudo cargar el detalle del partido. Revisa tu conexión.</p><div class="pie"><button class="btn" data-fp-otra>Intentar de nuevo</button></div>`;
   // Lo que pasó: goles, tarjetas y cambios, en orden de minuto
   const ICF = { g: '⚽', a: '<i class="fp-tj am"></i>', r: '<i class="fp-tj ro"></i>', c: '⇄' };
   const linea = e => {
     const txt = e.k === 'g' ? `<b>${esc(e.j)}</b>${e.x === 'pen' ? ' <small>(penal)</small>' : e.x === 'ag' ? ' <small>(en contra)</small>' : ''}${e.a ? `<small>asistencia de ${esc(e.a)}</small>` : ''}`
-      : e.k === 'c' ? `<span>Entra <b>${esc(e.j)}</b>${e.s ? `<small>sale ${esc(e.s)}</small>` : ''}</span>` : `<span>${esc(e.j)}${e.k === 'r' ? ' <small>expulsado</small>' : ''}</span>`;
+      : e.k === 'c' ? `<span>Entra <b>${esc(e.j)}</b></span>${e.s ? `<small>sale ${esc(e.s)}</small>` : ''}` : `<span>${esc(e.j)}</span>${e.k === 'r' ? '<small>expulsado</small>' : e.k === 'a' ? '<small>amarilla</small>' : ''}`;
     return `<div class="fp-ev ${e.l === 'l' ? 'izq' : 'der'} k-${e.k}"><span class="fp-m">${esc(e.m)}</span><span class="fp-ic">${ICF[e.k]}</span><span class="fp-tx">${txt}</span></div>`;
   };
   if (f.ev.length) h += `<div class="sec-t">Lo que pasó</div><div class="fp-evs">${f.ev.map(linea).join('')}</div>`;
