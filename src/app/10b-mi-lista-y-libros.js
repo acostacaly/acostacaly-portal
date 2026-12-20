@@ -71,10 +71,10 @@ const lbOrden = {}, lbVistos = new Set();
 async function cargarLibros() {
   // v154: los libros se renuevan cada día; la copia guardada sirve solo el mismo día (y la dirección cambia con el día
   // para que la CDN no entregue la de ayer).
-  const c = store.get('c:libros3', null), min = c && c.d && c.d.pend ? 2 : 360, hoy = ymd(new Date());
+  const c = store.get('c:libros4', null), min = c && c.d && c.d.pend ? 2 : 360, hoy = ymd(new Date());
   if (c && c.d && Date.now() - c.t < min * 60e3 && c.d.dia === hoy) libros = c.d;
   else {
-    try { const d = await getJSON('libros.php?v=2&d=' + hoy, 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros3', { t: Date.now(), d }); } else if (c) libros = c.d; }
+    try { const d = await getJSON('libros.php?v=2&d=' + hoy, 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros4', { t: Date.now(), d }); } else if (c) libros = c.d; }
     catch { if (c && c.d) libros = c.d; }
     store.del('c:libros'); store.del('c:libros2');
   }
