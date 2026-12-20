@@ -71,8 +71,9 @@ function clasif(array $d, string $tipo): string {
     if ($tipo === 'movie') foreach ($d['release_dates']['results'] ?? [] as $p) {
         foreach ($p['release_dates'] ?? [] as $x) if (trim((string) ($x['certification'] ?? '')) !== '') { $por[$p['iso_3166_1']] = trim($x['certification']); break; }
     } else foreach ($d['content_ratings']['results'] ?? [] as $p) if (trim((string) ($p['rating'] ?? '')) !== '') $por[$p['iso_3166_1']] = trim($p['rating']);
-    if (!empty($por['CO'])) return $por['CO'];
-    if (!empty($por['US'])) return 'EE. UU. ' . $por['US'];
+    $sin = '/^(NR|UR|Unrated|Not Rated|-)$/i';   // «sin clasificar» no es una clasificación
+    if (!empty($por['CO']) && !preg_match($sin, $por['CO'])) return $por['CO'];
+    if (!empty($por['US']) && !preg_match($sin, $por['US'])) return 'EE. UU. ' . $por['US'];
     return '';
 }
 // La ficha completa de un título (se guarda 3 días por título).
@@ -134,7 +135,7 @@ if (isset($_GET['f'])) {
 }
 
 /* ---------- la sección completa ---------- */
-$CF = "$DIR/pelis-v2.json";
+$CF = "$DIR/pelis-v3.json";
 if (is_file($CF) && filesize($CF) > 100 && time() - filemtime($CF) < 6 * 3600) { header('Cache-Control: public, max-age=900'); readfile($CF); exit; }
 $viejo = is_file($CF) && filesize($CF) > 100 ? (string) file_get_contents($CF) : '';
 if (is_file($CF)) @touch($CF); else @file_put_contents($CF, '');   // las visitas que lleguen mientras se arma leen la copia anterior
@@ -231,6 +232,9 @@ if (count($cines) < 4 && count($plat) < 2) {   // TMDB no respondió: queda la c
     if ($viejo !== '') { @file_put_contents($CF, $viejo, LOCK_EX); echo $viejo; exit; }
     @unlink($CF); http_response_code(503); echo '{"error":"tmdb"}'; exit;
 }
+// Solo lo que sale en alguna lista (la cartelera limpia deja títulos sueltos en el pool)
+$usa = array_flip(array_merge($cines, $prox, $tend, $top, ...array_map(fn($p) => array_merge($p['pel'], $p['ser']), $plat)));
+$pool = array_intersect_key($pool, $usa);
 $out = ['pool' => $pool, 'cines' => $cines, 'prox' => $prox, 'tend' => $tend, 'top' => $top, 'plat' => $plat, 'act' => date('c')];
 $js = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 @file_put_contents($CF, $js, LOCK_EX);

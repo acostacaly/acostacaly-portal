@@ -62,14 +62,14 @@ const pelFichas = new Map();
 async function cargarPelis() {
   if (cargarPelis.p) return cargarPelis.p;
   return (cargarPelis.p = (async () => {
-    try { const d = await datos('pelis2', 'peliculas.php', 360); if (d && d.pool) pelis = d; } catch { /* sin señal: queda lo guardado */ }
+    try { const d = await datos('pelis3', 'peliculas.php?v=3', 360); if (d && d.pool) pelis = d; } catch { /* sin señal: queda lo guardado */ }
     cargarPelis.p = null;
     try { temaRefresca('peliculas'); } catch (e) { fallo(e); }
     return pelis;
   })());
 }
 // Clasificación por edad: Colombia usa T (todos), 7, 12, 15 y 18. Si TMDB no la tiene, viene la de EE. UU. marcada.
-function clTxt(cl) { cl = String(cl || '').trim(); if (!cl) return ''; if (/^EE\. UU\./.test(cl)) return cl; if (/^(T|TP|ATP|0|G|TV-G|TV-Y)$/i.test(cl)) return 'Todos'; const m = cl.match(/\d+/); return m ? '+' + m[0] : cl; }
+function clTxt(cl) { cl = String(cl || '').trim(); if (!cl || /(^|\s)(NR|UR)$/.test(cl)) return ''; if (/^EE\. UU\./.test(cl)) return cl; if (/^(T|TP|ATP|0|G|TV-G|TV-Y)$/i.test(cl)) return 'Todos'; const m = cl.match(/\d+/); return m ? '+' + m[0] : cl; }
 function clCls(cl) { const t = clTxt(cl), m = t.match(/\d+/), n = m ? +m[0] : t === 'Todos' ? 0 : -1; return n < 0 ? 'cl-x' : n === 0 ? 'cl-0' : n <= 7 ? 'cl-7' : n <= 13 ? 'cl-12' : n <= 16 ? 'cl-15' : 'cl-18'; }
 // Si Colombia no la ha publicado, va la de EE. UU. tal cual (G, PG, PG-13, R), con el color de la edad más parecida.
 const clUS = { G: 'cl-0', PG: 'cl-7', 'PG-13': 'cl-12', R: 'cl-18', 'NC-17': 'cl-18', 'TV-Y': 'cl-0', 'TV-Y7': 'cl-7', 'TV-G': 'cl-0', 'TV-PG': 'cl-7', 'TV-14': 'cl-15', 'TV-MA': 'cl-18' };
@@ -92,7 +92,7 @@ function pelHorarios(n) { return 'https://www.google.com/search?q=' + encodeURIC
 function pintaPelis(c, s, sub) {
   if (sub) { pelVista = sub; if (temaAbierto) temaAbierto.sub = ''; }
   if (!pelis) { temaEspera(c, 'Trayendo la cartelera…'); cargarPelis(); return; }
-  if (Date.now() - ((store.get('c:pelis2', {}) || {}).t || 0) > 6 * 3600e3) cargarPelis();
+  if (Date.now() - ((store.get('c:pelis3', {}) || {}).t || 0) > 6 * 3600e3) cargarPelis();
   const P = pelis, vistas = [
     { id: 'cines', n: 'En cines', b: P.cines.length || '' }, { id: 'prox', n: 'Próximamente' }, { id: 'plat', n: 'Plataformas' },
     { id: 'tend', n: 'Tendencia' }, { id: 'top', n: 'Mejor calificadas' }, { id: 'mia', n: 'Mi lista', b: misPelis.filter(p => !p.visto).length || '' }];
