@@ -14,7 +14,7 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/recetas.json';
-$CF = "$DIR/recetas-v2.json"; $FF = "$DIR/recetas-fotos2.json"; $LK = "$DIR/recetas.lock";
+$CF = "$DIR/recetas-v3.json"; $FF = "$DIR/recetas-fotos3.json"; $LK = "$DIR/recetas.lock";
 $fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 86400;
 if ($fresco) { header('Cache-Control: public, max-age=3600'); readfile($CF); exit; }
 
@@ -38,17 +38,19 @@ function traerRc(array $urls) {
     curl_multi_close($mh);
     return $o;
 }
-function wikiRc($t) { return 'https://es.wikipedia.org/api/rest_v1/page/summary/' . rawurlencode(str_replace(' ', '_', $t)) . '?redirect=true'; }
+function wikiRc($lang, $t) { return "https://$lang.wikipedia.org/api/rest_v1/page/summary/" . rawurlencode(str_replace(' ', '_', $t)) . '?redirect=true'; }
+// Foto del resumen: miniatura de Wikimedia (upload. o thumb.wikimedia.org), sin la parte de seguimiento de la dirección.
+// Si la foto original es grande se pide la miniatura de 500 px (uno de los tamaños estándar de Wikimedia).
 function fotoRc($json) {
     $j = json_decode($json, true); if (!$j || ($j['type'] ?? '') !== 'standard') return null;
-    $u = $j['thumbnail']['source'] ?? ($j['originalimage']['source'] ?? '');
-    if (!preg_match('#^https://upload\.wikimedia\.org/#', $u)) return null;
-    // miniatura de 640 px (las del resumen vienen de 320) solo si la foto original es más grande; si no, la original
-    $ow = (int) ($j['originalimage']['width'] ?? 0); $o = $j['originalimage']['source'] ?? '';
-    if ($ow > 640 && preg_match('#/\d+px-[^/]+$#', $u)) $u = preg_replace('#/\d+px-([^/]+)$#', '/640px-$1', $u);
-    elseif ($ow && $ow <= 640 && preg_match('#^https://upload\.wikimedia\.org/#', $o) && !preg_match('#\.(svg|tif|tiff)$#i', $o)) $u = $o;
-    return ['img' => $u, 'u' => (string) ($j['content_urls']['mobile']['page'] ?? '')];
+    $u = (string) ($j['thumbnail']['source'] ?? '');
+    if (!preg_match('#^https://(upload|thumb)\.wikimedia\.org/#', $u)) return null;
+    $u = preg_replace('#\?.*$#', '', $u);
+    if ((int) ($j['originalimage']['width'] ?? 0) > 500) $u = preg_replace('#/\d+px-([^/]+)$#', '/500px-$1', $u);
+    return ['img' => $u, 'u' => (string) ($j['content_urls']['mobile']['page'] ?? ($j['content_urls']['desktop']['page'] ?? ''))];
 }
+// Títulos a probar, en orden: los de la receta en Wikipedia en español y luego el primero en inglés (más fotos).
+function titulosRc($r) { $w = (array) ($r['w'] ?? []); $o = []; foreach ($w as $t) $o[] = ['es', $t]; if ($w) $o[] = ['en', $w[0]]; return $o; }
 
 // Recetas sin foto buscada, no encontrada hace más de dos semanas o con la consulta fallida hace más de 20 minutos.
 $pend = [];
@@ -65,7 +67,7 @@ if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
     $cola = []; foreach ($pend as $r) $cola[] = [$r, 0];
     while ($cola && microtime(true) - $t0 < 35) {
         $lote = array_splice($cola, 0, 8); $urls = [];
-        foreach ($lote as $i => [$r, $n]) { $w = (array) ($r['w'] ?? []); if (isset($w[$n])) $urls[$i] = wikiRc($w[$n]); else $fotos[$r['id']] = ['x' => $ahora]; }
+        foreach ($lote as $i => [$r, $n]) { $w = titulosRc($r); if (isset($w[$n])) $urls[$i] = wikiRc($w[$n][0], $w[$n][1]); else $fotos[$r['id']] = ['x' => $ahora]; }
         if (!$urls) continue;
         $res = traerRc($urls);
         foreach ($urls as $i => $u) {
@@ -73,7 +75,7 @@ if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
             $f = $txt ? fotoRc($txt) : null;
             if ($f) { $fotos[$r['id']] = $f; continue; }
             if ($co === 200 || $co === 404) $cola[] = [$r, $n + 1];          // ese título no sirve: el siguiente
-            else $fotos[$r['id']] = ['f' => $ahora];                         // falló la consulta: otra vez en 20 min
+            else $fotos[$r['id']] = ['f' => $ahora, 'c' => $co];            // falló la consulta: otra vez en 20 min
         }
         usleep(250000);
     }

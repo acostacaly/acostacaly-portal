@@ -83,7 +83,7 @@ function rcFicha(c, s, r, otra) {
     <h4 class="rc-h">Preparación</h4>
     <ol class="rc-pas">${r.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
     ${r.tip ? `<div class="rc-tip"><b>Consejo</b><span>${esc(r.tip)}</span></div>` : ''}
-    <div class="pie"><button class="btn pri" data-rccomp>Compartir receta</button>${otra ? '<button class="btn" data-rcotra>Otra receta ↻</button>' : ''}${r.wu && /^https:\/\/es\.(m\.)?wikipedia\.org\//.test(r.wu) ? `<a class="btn" href="${esc(r.wu)}" target="_blank" rel="noopener">El plato en Wikipedia ↗</a>` : ''}</div>`;
+    <div class="pie"><button class="btn pri" data-rccomp>Compartir receta</button>${otra ? '<button class="btn" data-rcotra>Otra receta ↻</button>' : ''}${r.wu && /^https:\/\/(es|en)\.(m\.)?wikipedia\.org\//.test(r.wu) ? `<a class="btn" href="${esc(r.wu)}" target="_blank" rel="noopener">El plato en Wikipedia ↗</a>` : ''}</div>`;
   c.onclick = e => {
     const ing = e.target.closest('[data-rci]'); if (ing) { ing.classList.toggle('on'); return; }
     if (e.target.closest('[data-rccomp]')) { compartirTodo({ titulo: r.t, texto: rcTexto(r), origen: 'receta' }); return; }
