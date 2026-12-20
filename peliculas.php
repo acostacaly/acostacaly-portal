@@ -134,7 +134,7 @@ if (isset($_GET['f'])) {
 }
 
 /* ---------- la sección completa ---------- */
-$CF = "$DIR/pelis-v1.json";
+$CF = "$DIR/pelis-v2.json";
 if (is_file($CF) && filesize($CF) > 100 && time() - filemtime($CF) < 6 * 3600) { header('Cache-Control: public, max-age=900'); readfile($CF); exit; }
 $viejo = is_file($CF) && filesize($CF) > 100 ? (string) file_get_contents($CF) : '';
 if (is_file($CF)) @touch($CF); else @file_put_contents($CF, '');   // las visitas que lleguen mientras se arma leen la copia anterior
@@ -193,11 +193,11 @@ foreach ($PLAT as $pid => $n) {
 // Duración, clasificación, tráiler y fecha en Colombia para lo que está en cines o por llegar (fichas guardadas 3 días;
 // como mucho 40 nuevas por vuelta, en grupos de 10).
 $falta = [];
-foreach (array_merge(array_slice($cines, 0, 30), array_slice($prox, 0, 20)) as $key) {
+foreach (array_merge($cines, array_slice($prox, 0, 24)) as $key) {
     [$tipo, $id] = explode(':', $key); $af = $archFicha($tipo, (int) $id);
     if (!is_file($af) || time() - filemtime($af) > 3 * 86400) $falta[$key] = $rutaFicha($tipo, (int) $id);
 }
-foreach (array_chunk(array_slice($falta, 0, 40, true), 10, true) as $grupo)
+foreach (array_chunk(array_slice($falta, 0, 60, true), 10, true) as $grupo)
     foreach (tmdb($grupo) as $key => $d) {
         if (!$d || empty($d['id'])) continue;
         [$tipo, $id] = explode(':', $key);
@@ -208,6 +208,17 @@ foreach (array_merge($cines, $prox) as $key) {
     $fi = is_file($af) ? (json_decode((string) file_get_contents($af), true) ?: []) : [];
     foreach (['dur', 'cl', 'tr', 'fco'] as $c) if (!empty($fi[$c])) $pool[$key][$c] = $fi[$c];
 }
+// Limpieza de la cartelera: TMDB mezcla cortos, funciones de festival y títulos sin traducir que no están en las salas
+// del país. Queda lo que tiene estreno en cines de Colombia en los últimos 5 meses; lo que no tiene esa fecha, solo si es
+// un estreno grande (muchos votos y popularidad). Fuera los cortos (menos de 60 min) y los títulos sin letras latinas.
+$hace5 = date('Y-m-d', strtotime('-150 days'));
+$cines = array_values(array_filter($cines, function ($k) use ($pool, $hoy, $hace5) {
+    $x = $pool[$k];
+    if (!preg_match('/\p{Latin}/u', $x['t']) || (!empty($x['dur']) && $x['dur'] < 60)) return false;
+    if (!empty($x['fco'])) return $x['fco'] <= $hoy && $x['fco'] >= $hace5;
+    return $x['v'] >= 40 && $x['p'] >= 20;
+}));
+$prox = array_values(array_filter($prox, fn($k) => preg_match('/\p{Latin}/u', $pool[$k]['t']) && (!empty($pool[$k]['fco']) || $pool[$k]['p'] >= 8)));
 // Los próximos con fecha propia de Colombia van por esa fecha.
 usort($prox, fn($a, $b) => strcmp($pool[$a]['fco'] ?? $pool[$a]['f'], $pool[$b]['fco'] ?? $pool[$b]['f']));
 $prox = array_values(array_filter($prox, fn($k) => ($pool[$k]['fco'] ?? $pool[$k]['f']) > $hoy));

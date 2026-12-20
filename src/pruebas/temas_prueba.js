@@ -58,7 +58,7 @@ const hojaArriba = () => { const h = $$('.hoja'); return h[h.length - 1]; };
   revisa(h && h.classList.contains('hoja-tema') && /Películas/.test(h.querySelector('h2').textContent), 'no abrió la sección de Películas desde /social/peliculas/');
   revisa(w.location.pathname === '/social/peliculas/', 'la dirección no quedó en /social/peliculas/ (' + w.location.pathname + ')');
   revisa(h && h.querySelectorAll('.tm-grid .pc').length >= 6, 'En cines no pintó la cartelera');
-  revisa(h && h.querySelector('.pc-cl.cl-12'), 'falta la clasificación por edad en las tarjetas');
+  revisa(h && h.querySelector('.pc-cl.cl-12') && h.querySelector('.pc-cl.cl-us'), 'falta la clasificación por edad en las tarjetas (de Colombia o de EE. UU.)');
   // 2. Cada pestaña de Películas
   for (const v of ['prox', 'plat', 'tend', 'top', 'mia', 'cines']) {
     const b = h.querySelector(`[data-pv="${v}"]`); if (!b) { fallas.push('falta la pestaña ' + v); continue; }

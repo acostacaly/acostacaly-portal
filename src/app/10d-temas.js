@@ -62,7 +62,7 @@ const pelFichas = new Map();
 async function cargarPelis() {
   if (cargarPelis.p) return cargarPelis.p;
   return (cargarPelis.p = (async () => {
-    try { const d = await datos('pelis1', 'peliculas.php', 360); if (d && d.pool) pelis = d; } catch { /* sin señal: queda lo guardado */ }
+    try { const d = await datos('pelis2', 'peliculas.php', 360); if (d && d.pool) pelis = d; } catch { /* sin señal: queda lo guardado */ }
     cargarPelis.p = null;
     try { temaRefresca('peliculas'); } catch (e) { fallo(e); }
     return pelis;
@@ -71,7 +71,11 @@ async function cargarPelis() {
 // Clasificación por edad: Colombia usa T (todos), 7, 12, 15 y 18. Si TMDB no la tiene, viene la de EE. UU. marcada.
 function clTxt(cl) { cl = String(cl || '').trim(); if (!cl) return ''; if (/^EE\. UU\./.test(cl)) return cl; if (/^(T|TP|ATP|0|G|TV-G|TV-Y)$/i.test(cl)) return 'Todos'; const m = cl.match(/\d+/); return m ? '+' + m[0] : cl; }
 function clCls(cl) { const t = clTxt(cl), m = t.match(/\d+/), n = m ? +m[0] : t === 'Todos' ? 0 : -1; return n < 0 ? 'cl-x' : n === 0 ? 'cl-0' : n <= 7 ? 'cl-7' : n <= 13 ? 'cl-12' : n <= 16 ? 'cl-15' : 'cl-18'; }
-const clBadge = (cl, cls) => { const t = clTxt(cl); return t && !/^EE/.test(t) ? `<span class="pc-cl ${clCls(cl)}${cls ? ' ' + cls : ''}" title="Clasificación por edad">${esc(t)}</span>` : ''; };
+// Si Colombia no la ha publicado, va la de EE. UU. tal cual (G, PG, PG-13, R), con el color de la edad más parecida.
+const clUS = { G: 'cl-0', PG: 'cl-7', 'PG-13': 'cl-12', R: 'cl-18', 'NC-17': 'cl-18', 'TV-Y': 'cl-0', 'TV-Y7': 'cl-7', 'TV-G': 'cl-0', 'TV-PG': 'cl-7', 'TV-14': 'cl-15', 'TV-MA': 'cl-18' };
+const clBadge = (cl, cls) => { const t = clTxt(cl); if (!t) return '';
+  if (/^EE/.test(t)) { const u = t.replace(/^EE\. UU\.\s*/, ''); return `<span class="pc-cl ${clUS[u] || 'cl-x'} cl-us${cls ? ' ' + cls : ''}" title="Clasificación de EE. UU.">${esc(u)}</span>`; }
+  return `<span class="pc-cl ${clCls(cl)}${cls ? ' ' + cls : ''}" title="Clasificación por edad en Colombia">${esc(t)}</span>`; };
 const durTxt = m => !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
 const pelNota = n => n.n ? `★ ${String(n.n).replace('.', ',')}` : '';
 const pelFecha = s => { if (!s || !/^\d{4}-\d\d-\d\d/.test(s)) return ''; const d = deYmd(s.slice(0, 10)); return fCorta(d) + (d.getFullYear() !== hoyCO().getFullYear() ? ' ' + d.getFullYear() : ''); };
@@ -88,7 +92,7 @@ function pelHorarios(n) { return 'https://www.google.com/search?q=' + encodeURIC
 function pintaPelis(c, s, sub) {
   if (sub) { pelVista = sub; if (temaAbierto) temaAbierto.sub = ''; }
   if (!pelis) { temaEspera(c, 'Trayendo la cartelera…'); cargarPelis(); return; }
-  if (Date.now() - ((store.get('c:pelis1', {}) || {}).t || 0) > 6 * 3600e3) cargarPelis();
+  if (Date.now() - ((store.get('c:pelis2', {}) || {}).t || 0) > 6 * 3600e3) cargarPelis();
   const P = pelis, vistas = [
     { id: 'cines', n: 'En cines', b: P.cines.length || '' }, { id: 'prox', n: 'Próximamente' }, { id: 'plat', n: 'Plataformas' },
     { id: 'tend', n: 'Tendencia' }, { id: 'top', n: 'Mejor calificadas' }, { id: 'mia', n: 'Mi lista', b: misPelis.filter(p => !p.visto).length || '' }];
@@ -104,10 +108,10 @@ function pintaPelis(c, s, sub) {
       if (pelGen && !gens.some(g => g[0] === pelGen)) pelGen = '';
       const ks = P.cines.filter(k => !pelGen || (P.pool[k].g || []).includes(pelGen)), h = P.pool[ks[0]];
       v.innerHTML = `<p class="tm-sub">${plural(P.cines.length, 'película')} en cartelera en Colombia${pelCiudad() ? ` · toca una para ver horarios en ${esc(pelCiudad())}` : ''}</p>
-        ${h && h.bg && !pelGen ? `<button class="nf-hero pc-hero" data-pk="${esc(ks[0])}" style="background-image:${cssUrl(h.bg)}">${marcaPeli(ks[0])}<span class="nf-ht"><em>La más vista en cines</em><b>${esc(h.t)}</b><small>${esc([durTxt(h.dur), (h.g || []).join(', '), pelNota(h)].filter(Boolean).join(' · '))}</small>${clBadge(h.cl, 'pc-cl-h')}</span></button>` : ''}
+        ${h && h.bg && !pelGen ? `<button class="nf-hero pc-hero" data-pk="${esc(ks[0])}" style="background-image:${cssUrl(h.bg)}">${marcaPeli(ks[0])}<span class="nf-ht"><em>La más popular en cines</em><b>${esc(h.t)}</b><small>${esc([durTxt(h.dur), (h.g || []).join(', '), pelNota(h)].filter(Boolean).join(' · '))}</small>${clBadge(h.cl, 'pc-cl-h')}</span></button>` : ''}
         ${gens.length > 2 ? `<div class="cats tm-gen"><button data-pg=""${!pelGen ? ' class="on"' : ''}>Todas</button>${gens.map(([g]) => `<button data-pg="${esc(g)}"${g === pelGen ? ' class="on"' : ''}>${esc(g)}</button>`).join('')}</div>` : ''}
         ${pelGrid(h && h.bg && !pelGen ? ks.slice(1) : ks)}
-        <div class="tm-nota"><b>Clasificación por edad</b><span>${['T', '7', '12', '15', '18'].map(x => clBadge(x)).join('')} Todos, mayores de 7, 12, 15 y 18 años, según la clasificación en Colombia.</span></div>`;
+        <div class="tm-nota"><b>Clasificación por edad</b><span>${['T', '7', '12', '15', '18'].map(x => clBadge(x)).join('')} Todos, mayores de 7, 12, 15 y 18 años, según la clasificación en Colombia. Si aún no está publicada, sale la de EE. UU. (G, PG, PG-13, R) con un borde punteado.</span></div>`;
     } else if (pelVista === 'prox') {
       const grupos = []; let ult = '';
       P.prox.forEach(k => { const n = P.pool[k], f = (n.fco || n.f || '').slice(0, 10), d = f ? deYmd(f) : null;
@@ -164,7 +168,7 @@ function pelFicha(c, s, n, otra, desde) {
     const cl = clTxt(x.cl);
     c.innerHTML = `${x.bg || x.tr ? `<div class="pf-bg${x.tr ? ' tr' : ''}" ${x.tr ? `data-tr="${esc(x.tr)}" role="button" aria-label="Ver tráiler"` : ''} style="background-image:${x.bg ? cssUrl(x.bg) : 'none'}">${x.tr ? '<span class="pf-play"><i>▶</i>Ver tráiler</span>' : ''}</div>` : ''}
       <div class="nf-f pf-f">${x.img ? `<img src="${esc(x.img)}" alt="">` : ''}<div><span class="cat" style="--c:#e50914">${esc(enCines ? 'En cines' : prox ? 'Próximo estreno' : x.tipo || '')}</span><h3>${esc(x.t)}</h3>${x.ot && x.ot !== x.t ? `<small class="pf-ot">${esc(x.ot)}</small>` : ''}<small>${esc(meta)}</small>
-        <div class="pf-ch">${cl ? `<span class="pc-cl ${clCls(x.cl)}">${esc(cl)}</span>` : ''}${x.n ? `<span class="pf-n">${esc(pelNota(x))}${x.v ? `<small>${nf(x.v, 0)} votos</small>` : ''}</span>` : ''}</div></div></div>
+        <div class="pf-ch">${cl ? clBadge(x.cl) + (/^EE/.test(cl) ? '<small class="pf-us">clasificación de EE. UU.</small>' : '') : ''}${x.n ? `<span class="pf-n">${esc(pelNota(x))}${x.v ? `<small>${nf(x.v, 0)} votos</small>` : ''}</span>` : ''}</div></div></div>
       ${x.tag ? `<p class="pf-tag">${esc(x.tag)}</p>` : ''}
       ${x.sin ? `<p>${esc(x.sin)}</p>` : cargando ? '<span class="skel" style="height:60px;margin:8px 0"></span>' : ''}
       <div class="mi-g" data-pgf></div>
@@ -191,7 +195,7 @@ function pelFicha(c, s, n, otra, desde) {
 function htmlCines(dataAttr, accion) {
   if (!pelis || (pelis.cines || []).length < 4) return '';
   const ks = pelis.cines.slice(0, 10), h = pelis.pool[ks[0]];
-  return `<button class="fd-nf pc-fd" ${dataAttr}="${accion(ks[0])}" style="background-image:${h.bg ? cssUrl(h.bg) + ',' : ''}linear-gradient(135deg,#e50914,#3a0a0d)"><span><em>En cines · ${esc([durTxt(h.dur), (h.g || [])[0]].filter(Boolean).join(' · '))}</em><b>${esc(h.t)}</b><small>${esc([clTxt(h.cl) && !/^EE/.test(clTxt(h.cl)) ? 'Clasificación ' + clTxt(h.cl) : '', pelNota(h)].filter(Boolean).join(' · '))}</small>${h.sin ? `<i>${esc(recorta(h.sin, 120))}</i>` : ''}</span></button>
+  return `<button class="fd-nf pc-fd" ${dataAttr}="${accion(ks[0])}" style="background-image:${h.bg ? cssUrl(h.bg) + ',' : ''}linear-gradient(135deg,#e50914,#3a0a0d)"><span><em>En cines · ${esc([durTxt(h.dur), (h.g || [])[0]].filter(Boolean).join(' · '))}</em><b>${esc(h.t)}</b><small>${esc([clTxt(h.cl) ? 'Clasificación ' + clTxt(h.cl).replace(/^EE\. UU\.\s*/, '') : '', pelNota(h)].filter(Boolean).join(' · '))}</small>${h.sin ? `<i>${esc(recorta(h.sin, 120))}</i>` : ''}</span></button>
     <div class="so-car so-nf">${ks.slice(1).map(k => { const n = pelis.pool[k]; return `<button class="snf" ${dataAttr}="${accion(k)}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}>${clBadge(n.cl)}${n.n ? `<i>${esc(pelNota(n))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc([durTxt(n.dur), (n.g || [])[0]].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div>`;
 }
 
