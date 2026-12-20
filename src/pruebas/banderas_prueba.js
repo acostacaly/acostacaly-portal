@@ -13,7 +13,7 @@ const codigo = [
   entre(noti, 'const GENERALES', 'const paisHtml'),
   entre(col, 'const MEDIOS_COL', '\n') + '\n',
 ].join('\n');
-const H = new Function('navigator', codigo + '\nreturn { FEEDS, clasificar, paisDe, MEDIOS_COL, PAIS_INFO };')({ userAgent: 'node' });
+const H = new Function('navigator', codigo + '\nreturn { FEEDS, clasificar, paisDe, MEDIOS_COL, PAIS_INFO, PAIS_RE, PAIS_TERM, _norm };')({ userAgent: 'node' });
 
 const pais = (feed, title, summary = '', link = '') => {
   const x = { title, summary, link, feed, src: (H.FEEDS[feed] || {}).n };
@@ -48,6 +48,7 @@ if (process.argv[2]) {
       const x = { title: r.title, summary: r.summary || '', link: r.link, feed: k, src: H.FEEDS[k].n }, c = H.clasificar(k, x);
       if (!c.length || c.includes('deporte') || c.includes('social') || (c.includes('colombia') && H.MEDIOS_COL.has(k))) continue;
       const p = H.paisDe(x, k), f = por[k] || (por[k] = [0, 0]); t++; f[0]++; if (p) { si++; f[1]++; con.push([p, x]); } else sin.push(x);
+      if (process.env.VER && x.title.includes(process.env.VER)) console.log('VER', p, x.link, [...H._norm(x.title + ' | ' + x.summary).matchAll(H.PAIS_RE)].map(m => m[2] + '>' + H.PAIS_TERM[m[2]][0]).join(', '));
       if (p === 'CO') console.log('¿CO?', k, x.title.slice(0, 90));
     }
   }
