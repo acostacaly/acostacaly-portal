@@ -16,7 +16,7 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/libros.json';
-$CF = "$DIR/libros-v2.json"; $EF = "$DIR/libros-ol2.json"; $LK = "$DIR/libros.lock";
+$CF = "$DIR/libros-v3.json"; $EF = "$DIR/libros-ol2.json"; $LK = "$DIR/libros.lock";
 $fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 21600;
 if ($fresco) { header('Cache-Control: public, max-age=1800'); readfile($CF); exit; }
 
@@ -128,7 +128,7 @@ $out = [];
 foreach ($base['libros'] as $b) {
     $e = $enr[$b['id']] ?? [];
     unset($b['en']);
-    if (!empty($e['cv'])) $b['img'] = 'https://covers.openlibrary.org/b/id/' . (int) $e['cv'] . '-M.jpg';
+    if (!empty($e['cv'])) $b['img'] = '/portada.php?id=' . (int) $e['cv'];   // v135: copia local (portada.php)
     elseif (!empty($e['gb'])) $b['img'] = $e['gb'];
     if (!empty($e['p']) && $e['p'] > 40 && $e['p'] < 3000) $b['p'] = (int) $e['p'];
     if (!empty($e['ol']) && preg_match('#^/works/OL\w+$#', $e['ol'])) $b['ol'] = $e['ol'];

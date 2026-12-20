@@ -69,12 +69,12 @@ const lbOrden = {}, lbVistos = new Set();
 // v134: copia nueva (c:libros2) para que nadie se quede con la de v133, que tenía pocas portadas. Mientras el servidor
 // avise que faltan portadas (pend), la app vuelve a pedir a los 2 minutos.
 async function cargarLibros() {
-  const c = store.get('c:libros2', null), min = c && c.d && c.d.pend ? 2 : 360;
+  const c = store.get('c:libros3', null), min = c && c.d && c.d.pend ? 2 : 360;
   if (c && c.d && Date.now() - c.t < min * 60e3) libros = c.d;
   else {
-    try { const d = await getJSON('libros.php', 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros2', { t: Date.now(), d }); } else if (c) libros = c.d; }
+    try { const d = await getJSON('libros.php', 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros3', { t: Date.now(), d }); } else if (c) libros = c.d; }
     catch { if (c && c.d) libros = c.d; }
-    store.del('c:libros');
+    store.del('c:libros'); store.del('c:libros2');
   }
   if (libros && libros.pend && !cargarLibros.otra) cargarLibros.otra = setTimeout(() => { cargarLibros.otra = 0; cargarLibros(); }, 125e3);
   lbPool.d = null;
