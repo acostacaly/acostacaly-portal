@@ -227,6 +227,7 @@ const feedSocial = (() => {
   };
   // Las secciones grandes salen dentro de los primeros bloques, pero en una posición distinta en cada visita.
   const PRONTO = ['netflix', 'recetas', 'libros', 'podcasts', 'google'];
+  const SECC = { nf: 'netflix', libro: 'libros', podcast: 'podcasts', receta: 'recetas' };
   const PAR = { nf: 'netflix', netflix: 'nf', libro: 'libros', libros: 'libro', podcast: 'podcasts', podcasts: 'podcast', receta: 'recetas', recetas: 'receta' };
   function empezar() {
     hist = []; usados = new Set(); unicos = new Set(); acc = []; cur = {}; terminado = false;
@@ -243,6 +244,7 @@ const feedSocial = (() => {
         const ult = hist.lastIndexOf(t); if (ult >= 0 && n - ult <= sep) continue;
         // una sección y su tarjeta suelta (Netflix, libros, podcasts, recetas) no van pegadas
         if (PAR[t] && prev === PAR[t]) continue;
+        if (SECC[t] && !unicos.has(SECC[t])) continue;   // la tarjeta suelta sale después de su sección (así «Más…» lleva a algo)
         let w = peso * (animo[t] || 1);
         if (pronto[t] != null && !unicos.has(t) && n >= pronto[t]) w = 999;
         cand.push([t, w]);
@@ -292,6 +294,7 @@ const feedSocial = (() => {
       if (!verEntrar && 'IntersectionObserver' in window) verEntrar = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('fd-in'); verEntrar.unobserve(x.target); } }), { root: scroller, rootMargin: '0px 0px -8% 0px' });
       if (obsCola) obsCola.disconnect();
       if ('IntersectionObserver' in window) { obsCola = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) alimentar(); }, { root: scroller, rootMargin: '0px 0px 1400px 0px' }); obsCola.observe(cola); }
+      lista.innerHTML = ''; cola.hidden = false;
       empezar(); (yaPuestos || []).forEach(x => x && x.link && usados.add(x.link)); cargarMas(4); requestAnimationFrame(alimentar);
     },
     clic(e) { const b = e.target.closest('[data-sa]'); if (!b || !raiz || !raiz.contains(b)) return false; const f = acc[+b.dataset.sa]; if (f) f(b, +(b.dataset.i || 0)); return true; },
