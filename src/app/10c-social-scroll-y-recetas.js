@@ -62,7 +62,7 @@ function pintarRecetas() {
   if (rcLista !== 'hoy' && !P.listas.some(l => l.id === rcLista)) rcLista = 'hoy';
   const chips = [{ id: 'hoy', n: 'Para hoy' }].concat(P.listas), ks = rcClaves(P, rcLista);
   const x0 = (el.querySelector('.nf-chips') || {}).scrollLeft || 0;
-  el.innerHTML = `<div class="so-h"><h3>Recetas</h3><span>${plural(Object.keys(P.pool).length, 'receta')}</span></div><p class="so-sub">${rcLista === 'hoy' ? 'una selección distinta cada día' : esc((P.listas.find(l => l.id === rcLista) || {}).n || '')}</p>
+  el.innerHTML = `<div class="so-h"><h3>Recetas</h3></div><p class="so-sub">${rcLista === 'hoy' ? 'una selección distinta cada día' : esc((P.listas.find(l => l.id === rcLista) || {}).n || '')}</p>
     <div class="cats nf-chips rc-chips">${chips.map(c => `<button data-rcl="${esc(c.id)}"${c.id === rcLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>
     <div class="so-car so-rc">${ks.slice(0, RC_MOS).map((k, i) => { const r = P.pool[k]; return `<button class="src" data-rck="${esc(k)}" style="--i:${i}">${rcFoto(r)}${marcaReceta(k)}<b>${esc(r.t)}</b><small>${esc([rcTiempo(r.m), r.r].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-rcsor>Sorpréndeme</button><button class="btn" data-rcotras>Ver otras ↻</button></div>
