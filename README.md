@@ -104,6 +104,15 @@ La sección Deportes tiene un selector arriba (Fútbol, Ciclismo, Tenis, Más de
 
 En la app, "Para hoy" arma cada día una selección nueva con una tarjeta grande arriba y no repite lo de los 4 días anteriores (se guarda en `portal:nfDias`). Los filtros mezclan su lista en cada visita, menos "Lo más visto", que va en orden y numerado. "Ver otras" trae otra tanda y "Sorpréndeme" propone un título al azar, con "Otra sugerencia" dentro de la ficha.
 
+Mi lista (v133): cada tarjeta y la ficha tienen un marcador "Ver más tarde". Lo guardado queda en `portal:misPelis` (hasta 200, con los datos completos del título, así sigue abriendo aunque salga de las listas) y se ve en la hoja Guardados, pestaña "Películas y series", separado en por ver / ya las vi y en películas / series.
+
+## Libros sugeridos (sección Social y scroll del inicio, v133)
+La lista es curada: `lib/libros.json` (105 libros en 9 temas, con reseñas cortas escritas para el portal; nada copiado de editoriales). `libros.php` le suma portada, páginas y enlace de Open Library (gratis, sin clave; si no hay portada, prueba Google Books sin clave) y guarda lo encontrado en `cache/libros-ol.json`. La respuesta completa queda en `cache/libros-v1.json` por 6 horas. Mientras falten portadas, cada visita (una por minuto como máximo, con candado) busca 12 más; lo que no aparece se reintenta a las 2 semanas y si Open Library está caído, a la hora. Para agregar o cambiar libros, editar `lib/libros.json` (el caché se rehace solo porque mira la fecha de ese archivo).
+
+En la app funciona como Netflix: "Para hoy" (distinto cada día, sin repetir lo de los 4 días anteriores, `portal:lbDias`), un filtro por tema, "Ver otros" y "Sorpréndeme". Cada libro se guarda para leer después, para comprar después o como leído (`portal:misLibros`, hasta 200) y aparece en Guardados, pestaña "Libros". La ficha enlaza a Buscalibre y a Google Libros.
+
+Guardados (v133): el botón de la portada abre una sola hoja con tres pestañas: Noticias, Películas y series, y Libros.
+
 ## País en las noticias internacionales
 En las tarjetas (portada, Noticias, titulares y lector) las notas internacionales cuyo título no dice de dónde son muestran el país con su bandera (en Windows, solo el nombre). Lo deduce `paisDe()` en `src/app/04-noticias.js` con el título, el resumen, la sección del enlace (Infobae, El País, El Mundo, Europa Press) y el encabezado de agencia "Ciudad (País), 12 dic (EFE)". Para no equivocarse no pone nada si la nota tiene que ver con Colombia, si el título ya nombra ese país, si dos países pesan parecido o si es de deportes. Los términos están en `PAIS_LISTA`.
 

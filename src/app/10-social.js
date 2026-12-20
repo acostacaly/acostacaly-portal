@@ -8,6 +8,7 @@ async function cargarSocial() {
   try { social = await datos('social', 'social.php', 20); } catch { social = social || null; }
   cargarSocial.hecho = true;
   pintarSocial(); pintarTendStrip();
+  cargarLibros();   // v133: libros sugeridos (tiene su propio tiempo de caché)
 }
 function notasTrend(g) { return (g.n || []).map(n => ({ title: n.t, link: n.u, image: n.img || '', summary: '', date: null, src: n.src, feed: '', cat: '' })); }
 function pintarTendStrip() {
@@ -126,6 +127,7 @@ function pintarSocial() {
     ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
     <div id="sVers">${htmlVersiculo()}</div>
     <div id="sNf" class="nf-b"></div>
+    <div id="sLib" class="nf-b"></div>
     <div id="sPod" class="nf-b"></div>
     ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
     ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
@@ -135,10 +137,11 @@ function pintarSocial() {
     const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_playlist'); const p = (S.playlists || []).find(x => x.id === pl.dataset.pl);
       abrirHoja(p ? p.t : 'Playlist', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
     if (clicNetflix(e, S)) return;
+    if (clicLibros(e)) return;
     if (clicPodcast(e, S)) return;
     const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
   };
-  pintarNetflix(S); pintarPodcasts(S);
+  pintarNetflix(S); pintarPodcasts(S); pintarLibros();
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
 }
 setInterval(cargarSocial, 20 * 60e3);
@@ -199,12 +202,12 @@ function pintarNetflix(S) {
   let hero = '', resto = ks;
   if (nfLista === 'hoy' && ks.length && nf.pool[ks[0]].bg) {
     const h = nf.pool[ks[0]]; resto = ks.slice(1);
-    hero = `<button class="nf-hero" data-nfk="${esc(ks[0])}" style="background-image:${cssUrl(h.bg)}"><span class="nf-ht"><em>Para ver hoy · ${esc(h.tipo)}</em><b>${esc(h.t)}</b><small>${esc([nfMeta(h), nfNota(h)].filter(Boolean).join(' · '))}</small>${h.sin ? `<span>${esc(recorta(h.sin, 120))}</span>` : ''}</span></button>`;
+    hero = `<button class="nf-hero" data-nfk="${esc(ks[0])}" style="background-image:${cssUrl(h.bg)}">${marcaPeli(ks[0])}<span class="nf-ht"><em>Para ver hoy · ${esc(h.tipo)}</em><b>${esc(h.t)}</b><small>${esc([nfMeta(h), nfNota(h)].filter(Boolean).join(' · '))}</small>${h.sin ? `<span>${esc(recorta(h.sin, 120))}</span>` : ''}</span></button>`;
   }
   const x0 = (el.querySelector('.nf-chips') || {}).scrollLeft || 0;
-  el.innerHTML = `<div class="so-h"><h3>Netflix</h3><span>${esc(cap(act.d || act.n))}</span></div>
+  el.innerHTML = `<div class="so-h"><h3>Netflix</h3>${btnMiLista('data-nfmia', 'Mi lista', misPelis.filter(p => !p.visto).length)}</div><p class="so-sub">${esc(cap(act.d || act.n))}</p>
     ${chips.length > 1 ? `<div class="cats nf-chips">${chips.map(c => `<button data-nfl="${esc(c.id)}"${c.id === nfLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>` : ''}
-    ${hero}<div class="so-car so-nf${top ? ' nf-top' : ''}">${resto.slice(0, NF_MOS).map((k, i) => { const n = nf.pool[k]; return `<button class="snf" data-nfk="${esc(k)}" style="--i:${i}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}>${top ? `<span class="nf-r">${i + 1}</span>` : ''}<em>${esc(n.tipo)}</em>${n.n ? `<i>${esc(nfNota(n))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc(nfMeta(n))}</small></button>`; }).join('')}</div>
+    ${hero}<div class="so-car so-nf${top ? ' nf-top' : ''}">${resto.slice(0, NF_MOS).map((k, i) => { const n = nf.pool[k]; return `<button class="snf" data-nfk="${esc(k)}" style="--i:${i}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}>${marcaPeli(k)}${top ? `<span class="nf-r">${i + 1}</span>` : ''}<em>${esc(n.tipo)}</em>${n.n ? `<i>${esc(nfNota(n))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc(nfMeta(n))}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-nfsor>Sorpréndeme</button>${!top && resto.length ? '<button class="btn" data-nfotras>Ver otras ↻</button>' : ''}</div>
     <p class="so-atr">Datos de <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · disponibilidad de JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
@@ -214,8 +217,10 @@ function nfFicha(c, s, n, otra) {
   nfVistos.add(n.k + ':' + n.id);
   const h2 = s && s.querySelector('.hoja-top h2'); if (h2) h2.textContent = n.t;
   c.innerHTML = `${n.bg ? `<div class="nf-fbg" style="background-image:${cssUrl(n.bg)}"></div>` : ''}<div class="nf-f">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<div><span class="cat" style="--c:#e50914">${esc(n.tipo)}</span><h3>${esc(n.t)}</h3><small>${esc([n.y, (n.g || []).join(', ')].filter(Boolean).join(' · '))}${n.n ? ` · ★ ${esc(String(n.n).replace('.', ','))} en TMDB` : ''}</small></div></div>${n.sin ? `<p>${esc(n.sin)}</p>` : ''}
+    <div class="mi-g" data-nfgf></div>
     <div class="pie"><a class="btn pri" href="https://www.netflix.com/search?q=${encodeURIComponent(n.t)}" target="_blank" rel="noopener">Buscar en Netflix ↗</a>${otra ? '<button class="btn" data-nfotra>Otra sugerencia ↻</button>' : ''}<a class="btn" href="https://www.themoviedb.org/${encodeURIComponent(n.k)}/${encodeURIComponent(n.id)}" target="_blank" rel="noopener">Ficha en TMDB</a></div>`;
   const b = c.querySelector('[data-nfotra]'); if (b) b.onclick = () => { metrica('nf_otra'); const m = otra(); if (m) { nfFicha(c, s, m, otra); c.scrollTop = 0; } };
+  fichaPeliGuardar(c.querySelector('[data-nfgf]'), n);
 }
 function nfAlAzar(nf) {   // de la lista elegida (o de todo en "Para hoy"): primero lo no visto y bien calificado
   const l = nf.listas.find(x => x.id === nfLista), base = nfLista !== 'hoy' && l ? l.k : Object.keys(nf.pool);
@@ -225,6 +230,9 @@ function nfAlAzar(nf) {   // de la lista elegida (o de todo en "Para hoy"): prim
 }
 function clicNetflix(e, S) {
   const nf = nfDatos(S); if (!nf || !e.target.closest('#sNf')) return false;
+  if (e.target.closest('[data-nfmia]')) { abrirGuardadas('pelis'); return true; }
+  const g = e.target.closest('[data-nfg]');
+  if (g) { e.preventDefault(); const n = nf.pool[g.dataset.nfg]; if (n) { alternarPeli(n); metrica('nf_guardar'); } return true; }
   const ch = e.target.closest('[data-nfl]');
   if (ch) { if (ch.dataset.nfl !== nfLista) { nfLista = ch.dataset.nfl; metrica('nf_lista:' + nfLista); pintarNetflix(S); const car = $('#sNf .so-car'); if (car) car.scrollLeft = 0; } return true; }
   if (e.target.closest('[data-nfotras]')) { metrica('nf_otras'); nfOtras(nf); pintarNetflix(S); const car = $('#sNf .so-car'); if (car && car.scrollTo) car.scrollTo({ left: 0, behavior: 'smooth' }); return true; }

@@ -132,6 +132,14 @@ const feedPortada = (() => {
     return { html: `${cab('Para ver hoy', btnVer('Más en Social', irSeccion('p-social')), '#e50914')}
       <button class="fd-nf" data-fa="${a}" style="${fondo(n.bg, '#e50914')}"><span><em>Netflix · ${esc(n.tipo)}</em><b>${esc(n.t)}</b><small>${esc([nfMeta(n), nfNota(n)].filter(Boolean).join(' · '))}</small>${n.sin ? `<i>${esc(recorta(n.sin, 130))}</i>` : ''}</span></button>` };
   }
+  function bLibro() {   // v133: un libro sugerido (primero los de la selección del día que aún no salieron)
+    const P = lbPool(); if (!P) return null;
+    const hoy = lbParaHoy(P), ks = hoy.concat(shuffle(Object.keys(P.pool).filter(k => !hoy.includes(k)))).filter(k => !usados.has('lb:' + k) && !libroGuardado(k));
+    const k = ks[0]; if (!k) return null; usados.add('lb:' + k);
+    const b = P.pool[k], a = act(() => { metrica('feed_libro'); abrirLibro(b, () => lbAlAzar(P)); });
+    return { html: `${cab('Un libro para ti', btnVer('Más libros', () => { metrica('feed_ir:libros'); irTab('p-social'); setTimeout(() => { const el = $('#sLib'); if (el && el.offsetParent) scroller.scrollTo({ top: scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6, behavior: quieto ? 'auto' : 'smooth' }); }, 300); }), LB_C)}
+      <button class="fd-lb" data-fa="${a}">${portadaLibro(b, 'lb-fd')}<span><em>${esc(lbCat(P, b))}</em><b>${esc(b.t)}</b><small>${esc(lbMeta(b))}</small>${b.s ? `<i>${esc(recorta(b.s, 150))}</i>` : ''}</span></button>` };
+  }
   function bPodcast() {   // una categoría distinta cada vez: primero lo más escuchado, luego las categorías mezcladas
     const p = podDatos(social); if (!p) return null;
     const ids = p.listas.map(l => l.id);
@@ -269,12 +277,12 @@ const feedPortada = (() => {
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast],
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast], libro: [1.5, 7, bLibro],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
     x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
   };
   // modo ocio: [multiplicador o peso nuevo, separación mínima, ¿puede repetirse?]
-  const OCIO = { netflix: [3, 3, 1], podcast: [2.5, 4, 1], musica: [4, 4, 1], youtube: [4, 4, 1], playlist: [0, 5, 1], virales: [1.5, 5, 1] };
+  const OCIO = { libro: [2, 4, 1], netflix: [3, 3, 1], podcast: [2.5, 4, 1], musica: [4, 4, 1], youtube: [4, 4, 1], playlist: [0, 5, 1], virales: [1.5, 5, 1] };
   function siguiente() {
     const n = hist.length, prev = n ? hist[n - 1].t : '', prev2 = n > 1 ? hist[n - 2].t : '';
     const fuera = new Set();

@@ -4,6 +4,8 @@
 let noti = null;            // { feed: [items] }
 let catActual = 'destacadas';   // la app siempre abre en el inicio
 let vistas = store.get('vistas', {}), guardadas = store.get('guardadas', []);
+// v133: también se guardan películas/series (Mi lista) y libros; las tres listas se ven en la hoja "Guardados".
+let misPelis = store.get('misPelis', []), misLibros = store.get('misLibros', []);
 (() => { const lim = Date.now() - 4 * 864e5; for (const k in vistas) if (vistas[k] < lim) delete vistas[k]; store.set('vistas', vistas); })();
 const catDeFeed = {}; CATS.forEach(c => (c.f || []).forEach(f => { if (!catDeFeed[f]) catDeFeed[f] = c.id; }));
 const nomCat = id => (CATS.find(c => c.id === id) || {}).n || '';
@@ -515,35 +517,48 @@ function elegirCat(id) {
 function armarCola() { mazoIni.cargar(); try { marcarNuevas(); } catch (e) { fallo(e); } }
 function pintarMazo() { mazoIni.pintar(); }
 $('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
-// ---------- Guardadas: por tema y por fecha en que las guardaste ----------
-function pintarBtnGuardadas() { const b = $('#nGuardadas'); if (b) { b.querySelector('b').textContent = guardadas.length || ''; b.hidden = !guardadas.length; } }
-function abrirGuardadas() {
-  metrica('guardadas');
-  abrirHoja('Guardadas', c => {
-    let sel = 'todas';
+// ---------- Guardados (v133): noticias, películas y series, y libros, en una sola hoja con pestañas ----------
+const totalGuardados = () => guardadas.length + misPelis.length + misLibros.length;
+function pintarBtnGuardadas() { const b = $('#nGuardadas'); if (b) { const n = totalGuardados(); b.querySelector('b').textContent = n || ''; b.hidden = !n; } }
+function abrirGuardadas(tab) {
+  if (typeof tab !== 'string') tab = '';
+  metrica('guardadas' + (tab ? ':' + tab : ''));
+  abrirHoja('Guardados', c => {
+    let t = tab || (guardadas.length ? 'noticias' : misPelis.length ? 'pelis' : misLibros.length ? 'libros' : 'noticias');
+    c.innerHTML = '<div class="cats gt-tabs" role="tablist"></div><div class="gt-c"></div>';
+    const tabs = c.querySelector('.gt-tabs'), cont = c.querySelector('.gt-c');
     const pinta = () => {
-      const lst = guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null, cat: g.cat || 'otra' }));
-      const cats = [...lst.reduce((m, x) => m.set(x.cat, (m.get(x.cat) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
-      const ver = lst.filter(x => sel === 'todas' || x.cat === sel);
-      const cuando = x => { const d = Date.now() - (x.g || 0); return !x.g ? 'Antes' : d < 864e5 ? 'Hoy' : d < 7 * 864e5 ? 'Esta semana' : d < 31 * 864e5 ? 'Este mes' : 'Antes'; };
-      let grupo = '', html = '';
-      for (const x of ver) { const gq = cuando(x); if (gq !== grupo) { grupo = gq; html += `<div class="tl-sec"><h4>${gq}</h4></div>`; }
-        html += `<article class="gu" data-l="${esc(x.link)}">${imgNota(x, 'gu-i')}<div class="gu-t"><span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat) || 'Otras')}</span><b>${esc(x.title)}</b><small>${esc(x.src)}${x.date ? ' · ' + esc(hace(x.date)) : ''}</small></div><button class="gu-x" aria-label="Quitar de guardadas">×</button></article>`; }
-      c.innerHTML = !lst.length ? `<div class="tl-vacio">${IC.guardar}<b>Aún no guardas nada</b><span>Toca el marcador en cualquier noticia (o desliza la tarjeta a la derecha) y aparecerá aquí, ordenada por tema.</span></div>`
-        : `<div class="cats gu-cats"><button data-c="todas" class="${sel === 'todas' ? 'on' : ''}">Todas <b>${lst.length}</b></button>${cats.map(([k, n]) => `<button data-c="${k}" class="${sel === k ? 'on' : ''}" style="--c:${COLCAT[k] || 'var(--accent)'}">${esc(nomCat(k) || 'Otras')} <b>${n}</b></button>`).join('')}</div>
-          <div class="gu-l">${html}</div><p class="leyenda-c">Se guardan en este navegador (hasta 150). Las más viejas pueden dejar de abrir si el medio retira la nota.</p>`;
-      c.querySelectorAll('.gu-cats [data-c]').forEach(b => b.onclick = () => { sel = b.dataset.c; pinta(); });
-      c.querySelectorAll('.gu').forEach(a => a.onclick = e => {
-        const x = guardadas.find(g => g.link === a.dataset.l); if (!x) return;
-        if (e.target.closest('.gu-x')) { alternarGuardada(x); if (sel !== 'todas' && !guardadas.some(g => (g.cat || 'otra') === sel)) sel = 'todas'; pinta(); pintarBtnGuardadas(); return; }
-        const lista = ver.map(v => guardadas.find(g => g.link === v.link)).filter(Boolean).map(g => ({ ...g, date: g.date ? new Date(g.date) : null }));
-        abrirLector(lista.find(g => g.link === x.link), lista, lista.findIndex(g => g.link === x.link));
-      });
+      tabs.innerHTML = [['noticias', 'Noticias', guardadas.length], ['pelis', 'Películas y series', misPelis.length], ['libros', 'Libros', misLibros.length]]
+        .map(([id, n, k]) => `<button data-gt="${id}" role="tab" class="${id === t ? 'on' : ''}">${n}${k ? ` <b>${k}</b>` : ''}</button>`).join('');
+      try { (t === 'pelis' ? guPelis : t === 'libros' ? guLibros : guNoticias)(cont, pinta); } catch (e) { fallo(e); }
+      pintarBtnGuardadas();
     };
+    tabs.onclick = e => { const b = e.target.closest('[data-gt]'); if (!b || b.dataset.gt === t) return; t = b.dataset.gt; metrica('gu_tab:' + t); pinta(); c.scrollTop = 0; };
     pinta();
   });
 }
-$('#nGuardadas').onclick = abrirGuardadas; pintarBtnGuardadas();
+let guSel = 'todas';
+function guNoticias(c, repinta) {
+  const lst = guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null, cat: g.cat || 'otra' }));
+  const cats = [...lst.reduce((m, x) => m.set(x.cat, (m.get(x.cat) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
+  if (guSel !== 'todas' && !cats.some(([k]) => k === guSel)) guSel = 'todas';
+  const sel = guSel, ver = lst.filter(x => sel === 'todas' || x.cat === sel);
+  const cuando = x => { const d = Date.now() - (x.g || 0); return !x.g ? 'Antes' : d < 864e5 ? 'Hoy' : d < 7 * 864e5 ? 'Esta semana' : d < 31 * 864e5 ? 'Este mes' : 'Antes'; };
+  let grupo = '', html = '';
+  for (const x of ver) { const gq = cuando(x); if (gq !== grupo) { grupo = gq; html += `<div class="tl-sec"><h4>${gq}</h4></div>`; }
+    html += `<article class="gu" data-l="${esc(x.link)}">${imgNota(x, 'gu-i')}<div class="gu-t"><span class="cat" style="--c:${COLCAT[x.cat] || 'var(--accent)'}">${esc(nomCat(x.cat) || 'Otras')}</span><b>${esc(x.title)}</b><small>${esc(x.src)}${x.date ? ' · ' + esc(hace(x.date)) : ''}</small></div><button class="gu-x" aria-label="Quitar de guardadas">×</button></article>`; }
+  c.innerHTML = !lst.length ? `<div class="tl-vacio">${IC.guardar}<b>Aún no guardas noticias</b><span>Toca el marcador en cualquier noticia (o desliza la tarjeta a la derecha) y aparecerá aquí, ordenada por tema.</span></div>`
+    : `<div class="cats gu-cats"><button data-c="todas" class="${sel === 'todas' ? 'on' : ''}">Todas <b>${lst.length}</b></button>${cats.map(([k, n]) => `<button data-c="${k}" class="${sel === k ? 'on' : ''}" style="--c:${COLCAT[k] || 'var(--accent)'}">${esc(nomCat(k) || 'Otras')} <b>${n}</b></button>`).join('')}</div>
+      <div class="gu-l">${html}</div><p class="leyenda-c">Se guardan en este navegador (hasta 150). Las más viejas pueden dejar de abrir si el medio retira la nota.</p>`;
+  c.querySelectorAll('.gu-cats [data-c]').forEach(b => b.onclick = () => { guSel = b.dataset.c; guNoticias(c, repinta); });
+  c.querySelectorAll('.gu').forEach(a => a.onclick = e => {
+    const x = guardadas.find(g => g.link === a.dataset.l); if (!x) return;
+    if (e.target.closest('.gu-x')) { alternarGuardada(x); repinta(); return; }
+    const lista = ver.map(v => guardadas.find(g => g.link === v.link)).filter(Boolean).map(g => ({ ...g, date: g.date ? new Date(g.date) : null }));
+    abrirLector(lista.find(g => g.link === x.link), lista, lista.findIndex(g => g.link === x.link));
+  });
+}
+$('#nGuardadas').onclick = () => abrirGuardadas(); pintarBtnGuardadas();
 /* ---------- Lector y lista de titulares (v4) ---------- */
 let leidas = store.get('leidas', {});
 (() => { const lim = Date.now() - 10 * 864e5; for (const k in leidas) if (leidas[k] < lim) delete leidas[k]; store.set('leidas', leidas); })();
@@ -552,7 +567,7 @@ const esGuardada = x => guardadas.some(z => z.link === x.link);
 function alternarGuardada(x) {
   const ya = esGuardada(x);
   guardadas = ya ? guardadas.filter(z => z.link !== x.link) : [{ ...x, g: Date.now() }, ...guardadas].slice(0, 150);
-  store.set('guardadas', guardadas); toast(ya ? 'Quitada de guardadas' : 'Guardada · la encuentras en "Guardadas"'); try { pintarBtnGuardadas(); } catch (e) { fallo(e); }
+  store.set('guardadas', guardadas); toast(ya ? 'Quitada de guardadas' : 'Guardada · la encuentras en "Guardados"'); try { pintarBtnGuardadas(); } catch (e) { fallo(e); }
   return !ya;
 }
 const COLCAT = { colombia: '#ff9a5c', mundo: '#5cc8ff', deporte: '#ff4757', farandula: '#ff7eb6', cine: '#b89cff', tecnologia: '#9aa8ff', ia: '#34e0b4', ciencia: '#22d3ee', salud: '#7be495', finanzas: '#2dd4bf', geopolitica: '#a3aec2' };
