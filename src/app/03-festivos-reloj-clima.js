@@ -98,7 +98,7 @@ async function cargarClima() {
   if (!ciudad) {
     let caps = null; try { caps = await climaCapitales(); } catch (e) { fallo(e); }
     if (caps && !ciudad) {
-      const rota = () => { const c = caps[capsI++ % caps.length]; chip.innerHTML = `${ICO[c.ic]}<span>${c.t}° · ${esc(c.n)}</span>`; chip.classList.remove('rota'); void chip.offsetWidth; chip.classList.add('rota'); };
+      const rota = () => { const c = caps[capsI++ % caps.length]; chip.innerHTML = `${ICO[c.ic]}<span>${c.t}° ${esc(c.n)}</span>`; chip.classList.remove('rota'); void chip.offsetWidth; chip.classList.add('rota'); };
       rota(); capsT = setInterval(rota, 4500);
       $('#hClima').innerHTML = `<div class="lbl"><span>Clima en las capitales</span><span class="faint" style="font-size:11.5px">ahora · máx/mín</span></div>
         <div class="caps">${caps.map(c => `<div class="cap" title="${esc(c.d)}">${ICO[c.ic]}<span class="n">${esc(c.n)}</span><b>${c.t}°</b><small>${c.mx}°/${c.mn}°</small></div>`).join('')}</div>
@@ -119,7 +119,7 @@ async function cargarClima() {
     const j = await datos('clima:' + (+ciudad.lat).toFixed(2) + ',' + (+ciudad.lon).toFixed(2), url, 20);
     const c = j.current, [desc, ic0] = WMO(c.weather_code), ic = !c.is_day && ic0 === 'sol' ? 'luna' : ic0;
     climaUlt = { t: Math.round(c.temperature_2m), desc, ic };
-    chip.innerHTML = `${ICO[ic]}<span>${climaUlt.t}° · ${esc(ciudad.nombre)}</span>`;
+    chip.innerHTML = `${ICO[ic]}<span>${climaUlt.t}° ${esc(ciudad.nombre)}</span>`;
     $('#hClima').innerHTML = `<div class="lbl"><span>Clima · ${esc(ciudad.nombre)}</span><button class="link-b" id="clCam" style="margin:0;font-family:var(--sans);letter-spacing:0;text-transform:none">Cambiar</button></div>
       <div class="cl-hoy">${ICO[ic]}<div class="t">${climaUlt.t}°</div><div><div class="d">${desc}</div><div class="s">Máx ${Math.round(j.daily.temperature_2m_max[0])}° · Mín ${Math.round(j.daily.temperature_2m_min[0])}° · Sensación ${Math.round(c.apparent_temperature)}°<br>Humedad ${c.relative_humidity_2m} % · Viento ${Math.round(c.wind_speed_10m)} km/h</div></div></div>
       <div class="dias">${j.daily.time.slice(1, 5).map((t, k) => { const i = k + 1, [d, ico] = WMO(j.daily.weather_code[i]), f = deYmd(t);

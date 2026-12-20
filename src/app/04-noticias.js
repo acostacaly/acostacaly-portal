@@ -522,7 +522,7 @@ const totalGuardados = () => guardadas.length + misPelis.length + misLibros.leng
 // v134: el botón de la portada, el marcador de arriba (en todas las secciones) y la fila de Social siempre a la vista, con el total.
 function pintarBtnGuardadas() {
   const n = totalGuardados(), b = $('#nGuardadas'); if (b) { b.querySelector('b').textContent = n || ''; b.hidden = false; }
-  const t = $('#tGuar'); if (t) { t.querySelector('b').textContent = n ? (n > 99 ? '99+' : n) : ''; t.classList.toggle('hay', !!n); t.setAttribute('aria-label', n ? 'Guardados: ' + n : 'Guardados'); }
+  const t = $('#tGuar'); if (t) { t.classList.toggle('hay', !!n); t.setAttribute('aria-label', n ? 'Guardados: ' + n : 'Guardados'); }
   const cnt = { noticias: guardadas.length, pelis: misPelis.length, libros: misLibros.length };
   $$('[data-gua]').forEach(x => { const k = x.querySelector('b'); if (k) k.textContent = cnt[x.dataset.gua] || ''; });
 }
