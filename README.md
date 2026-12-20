@@ -148,3 +148,9 @@ Al abrir una noticia, la app muestra la entrada del medio (su resumen, si no se 
 - `noticias.php?ext=medio`: v129: hasta 1.500 caracteres y 6 bloques (`EXTRACTO_MAX`; antes ~3.500 y 14) de lo que el medio publica en su propio feed (`content:encoded` o `description`). Los subtítulos van como `## ` y las viñetas como `• `; un bloque sin cortes se parte en párrafos de 3 o 4 líneas (`partir()`).
 - `noticias.php?nota=ENLACE&f=medio`: para medios cuyo feed trae solo dos líneas (El Tiempo, BBC, La República, Portafolio…), el servidor lee una vez la página de la nota y guarda la entrada (hasta ~1.500 caracteres del comienzo) en `cache/notas/` por 7 días (6 horas si no sacó nada). Solo acepta enlaces que están en los feeds del portal, máximo 30 descargas de páginas por minuto en total, y no aplica a las notas que llegan vía Google Noticias. Se borra lo de más de 8 días una vez al día.
 - Siempre con crédito al medio y el botón "Leer completa" a la nota original. `noticias.php?medir=1` incluye `_notas` (cuántas entradas hay guardadas y cuántas con texto).
+
+## Revisión de los juegos (v136)
+- Bloques: la casilla donde cae la pieza sale de la posición del dedo o del cursor (`posTab(x, y)`), y la pieza se mueve con la propiedad CSS `translate`. No usar `transform` para moverla: el brinco de tamaño (`scale`) también escalaba ese desplazamiento y la pieza caía corrida.
+- Conecta 4: `minimax` solo revisa la última ficha (`ganaEn`) y usa las 69 líneas precalculadas (`VENT`); elige las mismas jugadas que antes, unas 14 veces más rápido.
+- Sudoku: `contar` usa máscaras de bits; las mismas semillas dan los mismos tableros.
+- Ajedrez: las respuestas de Stockfish de búsquedas canceladas se descartan (`viejas`) y toda jugada se comprueba antes de ponerla.

@@ -52,7 +52,10 @@ function audio() {
 const st = s => Math.pow(2, s / 12);
 const azar = (a = 1) => 1 + (Math.random() - .5) * .06 * a;   // pequeña variación para que nada suene a disco rayado
 // Voz: oscilador con envolvente, filtro opcional, segunda voz desafinada (más gorda) y envío al eco.
+// v133: las notas agudas de los combos pasaban de 22 kHz y el navegador avisaba en cada una; se limitan al rango audible.
+const jHz = x => Math.max(20, Math.min(18000, x));
 function voz(T, at, f, d, { tipo = 'triangle', v = .08, f2, filtro, filtro2, q = 1, det = 0, eco = .3, ataque = .006, dest } = {}) {
+  f = jHz(f); if (f2) f2 = jHz(f2); if (filtro) filtro = jHz(filtro); if (filtro2) filtro2 = jHz(filtro2);
   const ac = _ac, t0 = T + at, g = ac.createGain(); let sal = g;
   g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + ataque); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
   if (filtro) { const fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = q; fl.frequency.setValueAtTime(filtro, t0); if (filtro2) fl.frequency.exponentialRampToValueAtTime(filtro2, t0 + d); g.connect(fl); sal = fl; }
@@ -62,6 +65,7 @@ function voz(T, at, f, d, { tipo = 'triangle', v = .08, f2, filtro, filtro2, q =
 }
 // Ruido filtrado: golpes, soplidos, platillos, burbujas.
 function ruido(T, at, d, { v = .05, tipo = 'bandpass', f = 1200, f2, q = 1, eco = .2, ataque = .004, dest } = {}) {
+  f = jHz(f); if (f2) f2 = jHz(f2);
   const ac = _ac, t0 = T + at, s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
   s.buffer = _ruido; s.loop = true; fl.type = tipo; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + d);
   g.gain.setValueAtTime(.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + ataque); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
@@ -1017,18 +1021,24 @@ function jBloques() {
   const prev = (r, c, f, ok) => { celdas.forEach(x => x.classList.remove('pv', 'pvno', 'pvl')); if (r == null) return; f.forEach(([y, x]) => { const rr = r + y, cc = c + x; if (rr >= 0 && rr < N && cc >= 0 && cc < N) celdas[rr * N + cc].classList.add(ok ? 'pv' : 'pvno'); });
     if (ok) { const g = S.g.slice(); f.forEach(([y, x]) => { g[(r + y) * N + c + x] = 1; }); for (let i = 0; i < N; i++) { if ([...Array(N).keys()].every(j => g[i * N + j])) for (let j = 0; j < N; j++) celdas[i * N + j].classList.add('pvl'); if ([...Array(N).keys()].every(j => g[j * N + i])) for (let j = 0; j < N; j++) celdas[j * N + i].classList.add('pvl'); } } };
   const medida = () => { const a = celdas[0].getBoundingClientRect(), b = celdas[1].getBoundingClientRect(); return { o: a, p: b.left - a.left, w: a.width }; };
-  const posTab = () => { const m = medida(), g = arr.g.getBoundingClientRect(); return [Math.round((g.top - m.o.top) / m.p), Math.round((g.left - m.o.left) / m.p)]; };
+  // v133: la casilla de destino sale de la posición del dedo (o del cursor), no del recuadro de la pieza en pantalla.
+  // Antes se movía con transform y el brinco de tamaño (scale) también escalaba ese desplazamiento: la pieza se corría
+  // hacia abajo y a la derecha tanto más cuanto más lejos estaba del borde (en el computador, casi una casilla) y caía
+  // en otro lugar o no cabía. Ahora se mueve con la propiedad translate, que no se escala, y la cuenta es exacta.
+  const posTab = (x, y) => { const m = arr.m; return [Math.round((y - m.o.top) / m.p), Math.round((x - m.o.left) / m.p)]; };
+  const calcula = () => { if (!arr) return; const [r, c] = posTab(arr.x, arr.y), p = S.p[arr.k]; if (r === arr.r && c === arr.c) return; arr.r = r; arr.c = c; arr.ok = cabe(p.f, r, c); prev(r, c, p.f, arr.ok); };
   const mover = e => { if (!arr) return; e.preventDefault();
-    arr.g.style.transform = `translate(${e.clientX - arr.dx}px, ${e.clientY - arr.dy}px)`;
-    const [r, c] = posTab(), p = S.p[arr.k]; arr.r = r; arr.c = c; arr.ok = cabe(p.f, r, c); prev(r, c, p.f, arr.ok); };
+    arr.x = e.clientX - arr.dx; arr.y = e.clientY - arr.dy; arr.g.style.translate = `${arr.x}px ${arr.y}px`;
+    // la vista previa en el tablero se pinta una vez por cuadro, aunque el dedo mande muchos eventos
+    if (!arr.raf) arr.raf = requestAnimationFrame(() => { if (arr) { arr.raf = 0; calcula(); } }); };
   const hc = J.closest('.hoja-c');
   const quieta = on => { if (hc) hc.classList.toggle('bq-quieta', on); document.body.classList.toggle('bq-quieta', on); };
-  const soltar = () => { if (!arr) return; const a = arr; arr = null; prev(null); quieta(false);
+  const soltar = () => { if (!arr) return; if (arr.raf) cancelAnimationFrame(arr.raf); arr.r = null; calcula(); const a = arr; arr = null; prev(null); quieta(false);
     document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', soltar); document.removeEventListener('pointercancel', soltar);
     const listo = () => { a.g.remove(); a.src.classList.remove('arr'); };
     if (a.ok) { a.g.remove(); a.src.style.visibility = 'hidden'; colocar(a.k, a.r, a.c); return; }   // la pieza ya no vuelve a la bandeja
     const [sx, sy] = centro(a.src), [gx, gy] = centro(a.g);
-    const vuelve = anima(a.g, [{ translate: '0 0', scale: 1.05, opacity: 1 }, { translate: `${sx - gx}px ${sy - gy}px`, scale: .45, opacity: .5 }], { duration: 230, easing: 'ease-in', fill: 'forwards' });
+    const vuelve = anima(a.g, [{ transform: 'none', scale: 1.05, opacity: 1 }, { transform: `translate(${sx - gx}px, ${sy - gy}px)`, scale: .45, opacity: .5 }], { duration: 230, easing: 'ease-in', fill: 'forwards' });
     if (vuelve) { vuelve.onfinish = listo; setTimeout(listo, 400); } else listo(); };
   band.addEventListener('pointerdown', e => {
     const pz = e.target.closest('.bq-pz[data-k]'); if (!pz || arr || !S.p[+pz.dataset.k]) return; e.preventDefault();
@@ -1036,7 +1046,7 @@ function jBloques() {
     const g = document.createElement('div'); g.className = 'bq-pz bq-fant'; g.style.cssText = `--w:${pz.style.getPropertyValue('--w')};--h:${pz.style.getPropertyValue('--h')};--s:${m.w}px;gap:${m.p - m.w}px`;
     g.innerHTML = pz.innerHTML; document.body.appendChild(g);
     const w = g.offsetWidth, h = g.offsetHeight;
-    arr = { k, g, src: pz, dx: w / 2, dy: h + (e.pointerType === 'mouse' ? -h / 2 : 46), ok: false };
+    arr = { k, g, src: pz, m, dx: w / 2, dy: h + (e.pointerType === 'mouse' ? -h / 2 : 46), ok: false, r: null, c: null, raf: 0 };
     pz.classList.add('arr'); mover(e); anima(g, [{ scale: .55 }, { scale: 1.06 }], { duration: 200, fill: 'forwards' }); sonar('tic');
     document.addEventListener('pointermove', mover, { passive: false }); document.addEventListener('pointerup', soltar); document.addEventListener('pointercancel', soltar);
     quieta(true);
@@ -1048,7 +1058,8 @@ function jBloques() {
   const tocaMueve = e => { if (arr) sinGesto(e); };
   document.addEventListener('touchmove', tocaMueve, { passive: false });
   $('#bqNuevo').onclick = () => { if (S.pts > store.get('rec:bloques', 0)) store.set('rec:bloques', S.pts); const rv = S.lg && S.lg.rv; S = nuevo(); reloj(); if (rv && enReto) S.lg.rv = rv; J.querySelectorAll('.lg-rv').forEach(x => x.remove()); ligaRival(S.lg, J.querySelector('.bq')); guardar(); pinta(); };
-  limpiar = () => { if (arr) { arr.g.remove(); arr = null; } quieta(false); document.removeEventListener('touchmove', tocaMueve); };
+  limpiar = () => { if (arr) { if (arr.raf) cancelAnimationFrame(arr.raf); arr.g.remove(); arr = null; } quieta(false); document.removeEventListener('touchmove', tocaMueve);
+    document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', soltar); document.removeEventListener('pointercancel', soltar); };
   // El tablero toma el tamaño que deja libre la pantalla, para que todo quepa sin desplazar y la bandeja quede lejos del borde inferior.
   const bqEl = J.querySelector('.bq');
   const ajusta = () => { if (!hc || !bqEl.isConnected) return; const cs = getComputedStyle(hc), jc = getComputedStyle(J);
@@ -1072,11 +1083,19 @@ function sudGenerar(rng, pistas) {
   const llenar = i => { if (i === 81) return true; if (g[i]) return llenar(i + 1);
     for (const v of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9], rng)) if (ok(g, i, v)) { g[i] = v; if (llenar(i + 1)) return true; } g[i] = 0; return false; };
   llenar(0); const sol = g.slice();
-  const contar = (p, lim) => { let n = 0; const rec = () => { let i = p.indexOf(0); if (i < 0) { n++; return; }
-      // celda con menos opciones primero
-      let mejor = -1, ops = null; for (let j = 0; j < 81; j++) if (!p[j]) { const o = []; for (let v = 1; v <= 9; v++) if (ok(p, j, v)) o.push(v); if (!ops || o.length < ops.length) { ops = o; mejor = j; if (o.length < 2) break; } }
-      for (const v of ops) { p[mejor] = v; rec(); if (n >= lim) break; } p[mejor] = 0; };
-    rec(); return n; };
+  // v133: cuántas soluciones tiene (hasta lim), con máscaras de bits por fila, columna y caja. Da lo mismo que la búsqueda
+  // de antes (las mismas semillas sacan los mismos tableros), pero es varias veces más rápida: el Difícil ya no congela el teléfono.
+  const BITS = []; for (let m = 0; m < 512; m++) { let c = 0; for (let x = m; x; x &= x - 1) c++; BITS[m] = c; }
+  const contar = (p, lim) => { let n = 0; const fr = new Int16Array(9), co = new Int16Array(9), ca = new Int16Array(9), vac = [];
+    for (let i = 0; i < 81; i++) { const v = p[i], r = Math.floor(i / 9), c = i % 9, b = Math.floor(r / 3) * 3 + Math.floor(c / 3); if (v) { const bit = 1 << (v - 1); fr[r] |= bit; co[c] |= bit; ca[b] |= bit; } else vac.push(i); }
+    const R = vac.map(i => Math.floor(i / 9)), Cc = vac.map(i => i % 9), B = vac.map((i, k) => Math.floor(R[k] / 3) * 3 + Math.floor(Cc[k] / 3)), usada = new Uint8Array(vac.length);
+    const rec = falta => { if (!falta) { n++; return; }
+      let mejor = -1, libres = 0, cuantos = 10;   // la casilla con menos opciones primero
+      for (let k = 0; k < vac.length; k++) { if (usada[k]) continue; const l = ~(fr[R[k]] | co[Cc[k]] | ca[B[k]]) & 511, q = BITS[l]; if (q < cuantos) { cuantos = q; mejor = k; libres = l; if (q < 2) break; } }
+      if (!cuantos) return; usada[mejor] = 1; const r = R[mejor], c = Cc[mejor], b = B[mejor];
+      for (let l = libres; l && n < lim; l &= l - 1) { const bit = l & -l; fr[r] |= bit; co[c] |= bit; ca[b] |= bit; rec(falta - 1); fr[r] &= ~bit; co[c] &= ~bit; ca[b] &= ~bit; }
+      usada[mejor] = 0; };
+    rec(vac.length); return n; };
   const puz = sol.slice(); let quedan = 81;
   for (const i of shuffle([...Array(81).keys()], rng)) {
     if (quedan <= pistas) break;
@@ -1131,7 +1150,7 @@ function jSudoku(diaria, nivel = 'medio') {
     if (diaria) { if (!hist[f]) { hist[f] = { ok: true, t: S.t, err: S.err }; store.set('sudHist', hist); } } else store.set('sudLibres', store.get('sudLibres', 0) + 1);
     if (nuevo) { evento(diaria ? 'sudoku_dia' : 'sudoku_libre', { err: S.err + S.pistas, niv: S.niv }); }
     const xp = nuevo ? sumarXP({ facil: 20, medio: 35, dificil: 50 }[S.niv] + (medalla === 'oro' ? 20 : 0)) : 0;
-    metrica('juego_fin:sudoku');
+    if (nuevo) metrica('juego_fin:sudoku');
     const kr = 'sudRec:' + (S.niv || 'medio'), rec = store.get(kr, 0), record = !!rec && S.t < rec; if (!rec || S.t < rec) store.set(kr, S.t);
     const racha = diaria ? rachaDe('sudHist') : 0;
     finJuego({ id: 'sudoku', titulo: diaria ? `Sudoku del día #${nJuego()}` : rival ? `Reto de ${esc(rival.apodo)}` : 'Sudoku ' + SUD_NIV[S.niv][0], valor: fmtT(S.t), medalla, xp, record,
@@ -1167,6 +1186,7 @@ function jSudoku(diaria, nivel = 'medio') {
     if (notas) { const a = S.notas[sel] || []; S.notas[sel] = a.includes(n) ? a.filter(x => x !== n) : [...a, n].sort(); S.val[sel] = 0; sonar('tic'); }
     else {
       if (S.val[sel] === S.sol[sel]) return;
+      if (S.val[sel] === n) { sacudir(celda(sel), 4); sonar('mal'); return; }   // v133: repetir el mismo número equivocado ya no quita otra vida
       S.val[sel] = n; delete S.notas[sel];
       if (n !== S.sol[sel]) { S.err++; sonar('mal'); if (!S.sinLimite && S.err === 2) tensoJ.fijar(.95); guardar(); pinta(); sacudir(celda(sel), 5); if (!S.sinLimite) anima($$('#sdV .vida')[3 - S.err], [{ scale: 1.9 }, { scale: 1 }], 420);
         if (S.err >= 3 && !S.sinLimite) setTimeout(sinVidas, 450); return; }
@@ -1571,11 +1591,21 @@ function jC4(niv) {
       const w = []; for (let k = 0; k < 4; k++) { const y = r + dr * k, x = c + dc * k; if (y < 0 || y >= F || x < 0 || x >= C) break; w.push(g[y * C + x]); } if (w.length === 4) s += evalV(w, p); }
     return s; };
   const ORD = [3, 2, 4, 1, 5, 0, 6];
-  const minimax = (g, d, a, b, max) => {
-    if (gana(g, 2)) return [null, 1e6 + d]; if (gana(g, 1)) return [null, -1e6 - d];
-    const vals = ORD.filter(c => fila(g, c) >= 0); if (!vals.length) return [null, 0]; if (!d) return [null, puntaje(g, 2) - puntaje(g, 1)];
+  // v133: la máquina piensa igual que antes (mismas jugadas), pero mucho más rápido: solo revisa si la última ficha hizo
+  // cuatro en línea, y las 69 líneas posibles del tablero se calculan una vez. En Difícil un teléfono tardaba segundos.
+  const VENT = []; for (let r = 0; r < F; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const w = []; for (let k = 0; k < 4; k++) { const y = r + dr * k, x = c + dc * k; if (y < 0 || y >= F || x < 0 || x >= C) break; w.push(y * C + x); } if (w.length === 4) VENT.push(w); }
+  const POR = Array.from({ length: C * F }, (_, i) => VENT.filter(w => w.includes(i)));
+  const ganaEn = (g, i) => { const p = g[i]; return POR[i].some(w => g[w[0]] === p && g[w[1]] === p && g[w[2]] === p && g[w[3]] === p); };
+  const valV = (m, o, e) => m === 4 ? 1000 : m === 3 && e === 1 ? 6 : m === 2 && e === 2 ? 2 : o === 3 && e === 1 ? -5 : 0;
+  const neto = g => { let s = 0; for (let r = 0; r < F; r++) { const v = g[r * C + 3]; if (v === 2) s += 3; else if (v === 1) s -= 3; }
+    for (const w of VENT) { let a = 0, b = 0; for (const i of w) { const v = g[i]; if (v === 2) a++; else if (v === 1) b++; } const e = 4 - a - b; s += valV(a, b, e) - valV(b, a, e); }
+    return s; };
+  const minimax = (g, d, a, b, max, u = -1) => {
+    if (u >= 0 && ganaEn(g, u)) return [null, g[u] === 2 ? 1e6 + d : -1e6 - d];
+    const vals = ORD.filter(c => fila(g, c) >= 0); if (!vals.length) return [null, 0]; if (!d) return [null, neto(g)];
     let mejor = vals[0], v = max ? -Infinity : Infinity;
-    for (const c of vals) { const r = fila(g, c); g[r * C + c] = max ? 2 : 1; const s = minimax(g, d - 1, a, b, !max)[1]; g[r * C + c] = 0;
+    for (const c of vals) { const i = fila(g, c) * C + c; g[i] = max ? 2 : 1; const s = minimax(g, d - 1, a, b, !max, i)[1]; g[i] = 0;
       if (max ? s > v : s < v) { v = s; mejor = c; } if (max) a = Math.max(a, v); else b = Math.min(b, v); if (a >= b) break; }
     return [mejor, v]; };
   const st0 = store.get('c4Stats', { g: 0, p: 0, e: 0, j: 0 });
@@ -1605,7 +1635,7 @@ function jC4(niv) {
     if (!jugar(+b.dataset.c, 1)) return;
     let L = gana(g, 1); if (L) return terminar('g', L); if (!g.includes(0)) return terminar('e');
     turno = 2; $('#c4M').textContent = 'Piensa la máquina…'; $('#c4M').classList.add('piensa'); setTimeout(() => !fin && sonar('piensa'), 380);
-    setTimeout(() => { if (!$('#c4T')) return; const [c] = minimax(g.slice(), prof, -Infinity, Infinity, true); jugar(c, 2); turno = 1; $('#c4M').textContent = 'Tu turno'; $('#c4M').classList.remove('piensa');
+    setTimeout(() => { if (!celdas[0].isConnected || fin) return; const [c] = minimax(g.slice(), prof, -Infinity, Infinity, true); jugar(c, 2); turno = 1; $('#c4M').textContent = 'Tu turno'; $('#c4M').classList.remove('piensa');
       L = gana(g, 2); if (L) return terminar('p', L); if (!g.includes(0)) terminar('e'); }, 650);
   };
   // Al pasar el dedo o el mouse por una columna, se ilumina donde caería la ficha.
@@ -1760,7 +1790,7 @@ function jPalabra(diaria, nivelPedido) {
   const NV = RV_NIV[nv], hist = store.get(NV.h, {}), cuenta = diaria && nv === 'medio';   // solo el Medio del día entra al ranking
   const sem = diaria ? semD : op ? op.semilla : semAzar(), P = rvPalabras(sem, nv), N = P.length;
   const hoyH = diaria && hist[f] && hist[f].v === 2 ? hist[f] : null;   // una partida de la Palabra vieja no cuenta como jugada
-  const prog = store.get(NV.p, null), enProg = diaria && !hoyH && prog && prog.v === 2 && prog.fecha === f && prog.s === sem;
+  const prog = store.get(NV.p, null), enProg = diaria && !hoyH && prog && prog.v === 2 && prog.fecha === f && prog.s === sem && prog.i < N;
   let lg = hoyH ? hoyH.lg || null : enProg ? prog.lg || null : null;
   if (!lg && !hoyH) { lg = ligaNueva('palabra', cuenta ? 'dia' : 'libre', sem, nv === 'medio' ? '' : nv, op); if (enProg && (prog.i || prog.t)) lg.x = 1; }
   else if (lg && op && op.reto && !lg.r && !hoyH) { lg.r = op.reto; lg.rv = op.rival; }
@@ -1869,13 +1899,22 @@ function jPalabra(diaria, nivelPedido) {
     entrada(J.querySelector('.rv-res')); cascada([...J.querySelectorAll('.rv-cuad i')], 9, 70);
     const s = J.querySelector('.rv-sig'); if (s) setTimeout(() => s.isConnected && brinco(s, 1.04, 420), 700);
   };
-  const terminar = () => {
-    if (fin) return;
-    tFin = Math.max(1, Math.round(reloj())); fin = true; clearInterval(iv); limpiar();
-    const t = tFin, pistas = totalPistas(), antes = store.get(NV.m, 0);
+  // v133: lo que queda guardado al terminar va aparte, para guardarlo también si la persona sale justo después de la
+  // última palabra (antes se perdía el resultado y, al volver, el Enredo del día quedaba trabado en la palabra 6 de 5).
+  let antesFin = 0;
+  const guardarFin = () => {
+    if (fin) return false;
+    tFin = Math.max(1, Math.round(reloj())); fin = true; clearInterval(iv);
+    const t = tFin, pistas = totalPistas(); antesFin = store.get(NV.m, 0);
     metrica('juego:palabra' + (diaria ? '_dia' : '') + (nv === 'medio' ? '' : '_' + nv));
     if (lg) { lg.ti = { t, pal: N, pistas, ok: 1 }; lg.reloj = () => t; }
-    if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set(NV.h, hist); store.set(NV.p, null); evento('palabra_dia', { ok: true, p: pistas, nivel: nv }); if (!antes || t < antes) store.set(NV.m, t); }
+    if (diaria) { hist[f] = { v: 2, ok: true, t, p: pistas, w: pw.slice(), lg }; store.set(NV.h, hist); store.set(NV.p, null); evento('palabra_dia', { ok: true, p: pistas, nivel: nv }); if (!antesFin || t < antesFin) store.set(NV.m, t); }
+    if (lg && lg.tk && cuenta) ligaEnviar(lg, lg.ti).catch(() => {});
+    return true;
+  };
+  const terminar = () => {
+    if (!guardarFin()) return; limpiar();
+    const t = tFin, pistas = totalPistas(), antes = antesFin;
     pintaFin();
     const medalla = !pistas ? 'oro' : pistas <= 2 ? 'plata' : 'bronce', xp = sumarXP((diaria ? 30 : 10) + Math.max(0, 5 - pistas) * 4 + (nv === 'dificil' ? 10 : 0)), rp = diaria ? rvRacha() : 0;
     const sig = rival ? null : rvSiguiente(nv, diaria), SG = sig && RV_NIV[sig];
@@ -1914,5 +1953,5 @@ function jPalabra(diaria, nivelPedido) {
   };
   document.addEventListener('keydown', fisica);
   const iv = setInterval(() => { if (!J || !J.querySelector('.rv-t b')) return; pintaHud(); if (corre && ++tick % 5 === 0) guardar(); }, 1000);
-  limpiar = () => { document.removeEventListener('keydown', fisica); clearInterval(iv); guardar(); };
+  limpiar = () => { document.removeEventListener('keydown', fisica); clearInterval(iv); if (i >= N) guardarFin(); else guardar(); };
 }

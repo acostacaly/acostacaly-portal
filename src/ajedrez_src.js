@@ -121,7 +121,9 @@ function ajTablero(cont, { alMover, puedeMover, ayudas = () => true, alAviso = (
 
 /* ---------- La máquina: Stockfish 10 en un Worker. Si no carga (sin señal la primera vez), juega un rival sencillo. ---------- */
 const ajMotor = (() => {
-  let w = null, listo = null, esperando = null, roto = false;
+  // v133: viejas = respuestas de búsquedas que ya se cancelaron. Si llegaban tarde, se tomaban como la jugada de la
+  // búsqueda nueva (una jugada de otra posición) y la partida se quedaba en «Piensa la máquina».
+  let w = null, listo = null, esperando = null, roto = false, viejas = 0;
   const enviar = t => w && w.postMessage(t);
   function iniciar() {
     if (listo) return listo;
@@ -131,7 +133,7 @@ const ajMotor = (() => {
         const t = setTimeout(() => { roto = true; ok(false); }, 15000);
         w.onmessage = e => { const l = String(e.data || '');
           if (l === 'uciok') enviar('isready'); else if (l === 'readyok' && !w._ok) { w._ok = 1; clearTimeout(t); ok(true); }
-          else if (l.startsWith('bestmove') && esperando) { const f = esperando; esperando = null; f(l.split(' ')[1]); } };
+          else if (l.startsWith('bestmove')) { if (viejas > 0) { viejas--; return; } if (esperando) { const f = esperando; esperando = null; f(l.split(' ')[1]); } } };
         w.onerror = () => { roto = true; clearTimeout(t); ok(false); if (esperando) { const f = esperando; esperando = null; f(null); } };
         enviar('uci');
       } catch { roto = true; ok(false); }
@@ -149,12 +151,13 @@ const ajMotor = (() => {
     iniciar, roto: () => roto,
     async jugada(fen, { skill = 20, depth, movetime }) {
       if (!(await iniciar())) return sencillo(fen);
-      if (esperando) { enviar('stop'); await new Promise(r => setTimeout(r, 30)); }
+      if (esperando) { const f = esperando; esperando = null; viejas++; enviar('stop'); f(null); }
       return new Promise(ok => {
         esperando = ok; enviar('ucinewgame'); enviar(`setoption name Skill Level value ${skill}`); enviar(`position fen ${fen}`);
         enviar('go' + (depth ? ` depth ${depth}` : '') + (movetime ? ` movetime ${movetime}` : ''));
         setTimeout(() => { if (esperando === ok) enviar('stop'); }, (movetime || 3000) + 4000);
-      }).then(m => m && m !== '(none)' ? m : sencillo(fen));
+      }).then(m => { if (!m || m === '(none)') return sencillo(fen);
+        try { const c = new AJ_CHESS(fen); return c.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] }) ? m : sencillo(fen); } catch { return sencillo(fen); } });
     },
     parar() { if (esperando) enviar('stop'); },
   };
@@ -274,6 +277,8 @@ function jAjedrez(nivel, color, previa) {
     if (f.azar && Math.random() < f.azar) { const ms = ch.moves({ verbose: true }); const m = ms[Math.floor(Math.random() * ms.length)]; u = m.from + m.to + (m.promotion || ''); }
     await new Promise(ok => setTimeout(ok, Math.max(0, 550 - (Date.now() - t0))));
     if (!vivo || r !== ronda || fin) return;
+    if (!u || !(() => { try { const c = new AJ_CHESS(ch.fen()); return !!c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch { return false; } })()) {
+      const ms = ch.moves({ verbose: true }); if (!ms.length) { piensa = false; revisar(); return; } const m = ms[Math.floor(Math.random() * ms.length)]; u = m.from + m.to + (m.promotion || ''); }
     piensa = false; jugadas.push(u); const mv = T.poner(jugadas); ajSonido(mv, T.ch()); pintarExtras(); guardar();
     if (!revisar()) estado();
   }
