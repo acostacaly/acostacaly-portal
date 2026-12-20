@@ -8,6 +8,9 @@
  * El resultado completo queda en cache/libros-v1.json por 6 horas, así que casi todas las visitas solo leen ese archivo.
  * v134: la primera visita sin caché busca todos los que falten de una vez (en tandas de 12, hasta ~25 s), con un
  * tercer respaldo: la foto de la portada en Wikipedia (español y luego inglés), solo si la página es de un libro.
+ * v153: lista "En tendencia" que se renueva sola: los libros con más movimiento en Open Library en las últimas horas
+ * (búsqueda con sort=trending, gratis y sin clave), solo los que tienen edición en español y con su título en español.
+ * Se pide como mucho cada 12 horas para todos los usuarios (cache/libros-tend.json); si falla, se usa la anterior.
  */
 @set_time_limit(90);
 header('Content-Type: application/json; charset=utf-8');
@@ -16,7 +19,7 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/libros.json';
-$CF = "$DIR/libros-v3.json"; $EF = "$DIR/libros-ol2.json"; $LK = "$DIR/libros.lock";
+$CF = "$DIR/libros-v4.json"; $EF = "$DIR/libros-ol2.json"; $LK = "$DIR/libros.lock";
 $fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 21600;
 if ($fresco) { header('Cache-Control: public, max-age=1800'); readfile($CF); exit; }
 
@@ -124,6 +127,39 @@ if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
   @unlink($LK);
 }
 
+// v153: libros en tendencia (Open Library), renovados cada 12 horas
+$TF = "$DIR/libros-tend.json";
+$tend = is_file($TF) ? (json_decode((string) @file_get_contents($TF), true) ?: []) : [];
+if (!$tend || $ahora - ($tend['t'] ?? 0) > 43200 && $ahora - ($tend['f'] ?? 0) > 3600) {
+    $campos = 'key,title,author_name,cover_i,first_publish_year,number_of_pages_median,editions,editions.title,editions.language,editions.cover_i';
+    $q = fn($qq, $sort) => 'https://openlibrary.org/search.json?' . http_build_query(['q' => $qq, 'sort' => $sort, 'lang' => 'es', 'limit' => 60, 'fields' => $campos]);
+    $r = traerLb(['mundo' => $q('trending_score_hourly_sum:[1 TO *]', 'trending'), 'esp' => $q('language:spa', 'trending')]);
+    $ya = []; foreach ($base['libros'] as $b) $ya[mb_strtolower($b['t'])] = 1;
+    $nuevos = []; $vistos = [];
+    foreach (['mundo', 'esp'] as $k) {
+        foreach ((json_decode($r[$k] ?? '', true)['docs'] ?? []) as $d) {
+            $ed = $d['editions']['docs'][0] ?? null;
+            if (!$ed || !in_array('spa', (array) ($ed['language'] ?? []), true)) continue;   // solo con edición en español
+            $t = trim(preg_replace('/\s+/u', ' ', (string) ($ed['title'] ?? '')));
+            $a = trim((string) (($d['author_name'] ?? [])[0] ?? ''));
+            $cv = (int) ($ed['cover_i'] ?? 0) ?: (int) ($d['cover_i'] ?? 0);
+            $w = (string) ($d['key'] ?? '');
+            if (!$t || !$a || !$cv || !preg_match('#^/works/(OL\w+)$#', $w, $m)) continue;
+            if (mb_strlen($t) > 90 || preg_match('/\b(sex|sexo|er[oó]tic|porn|xxx|kama|desnud|hentai)/iu', $t)) continue;
+            $nt = mb_strtolower($t);
+            if (isset($vistos[$m[1]]) || isset($vistos[$nt]) || isset($ya[$nt])) continue;
+            $vistos[$m[1]] = $vistos[$nt] = 1;
+            $nuevos[] = ['id' => 'ot' . $m[1], 't' => $t, 'a' => $a, 'y' => (int) ($d['first_publish_year'] ?? 0), 'c' => ['tend'],
+                's' => 'Está entre los libros con más movimiento en Open Library en estos días.', 'img' => '/portada.php?id=' . $cv,
+                'ol' => $w] + (!empty($d['number_of_pages_median']) && $d['number_of_pages_median'] > 40 && $d['number_of_pages_median'] < 3000 ? ['p' => (int) $d['number_of_pages_median']] : []);
+            if (count($nuevos) >= 30) break 2;
+        }
+    }
+    if (count($nuevos) >= 6) $tend = ['t' => $ahora, 'l' => $nuevos];
+    else $tend = ['f' => $ahora] + $tend;   // falló o trajo muy poco: se reintenta en una hora y se sigue usando la anterior
+    @file_put_contents($TF, json_encode($tend, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+}
+
 $out = [];
 foreach ($base['libros'] as $b) {
     $e = $enr[$b['id']] ?? [];
@@ -134,7 +170,9 @@ foreach ($base['libros'] as $b) {
     if (!empty($e['ol']) && preg_match('#^/works/OL\w+$#', $e['ol'])) $b['ol'] = $e['ol'];
     $out[] = $b;
 }
-$js = json_encode(['v' => 1, 'act' => date('c'), 'pend' => count($pend), 'listas' => $base['listas'], 'libros' => $out], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$listas = $base['listas'];
+if (!empty($tend['l'])) { $out = array_merge($tend['l'], $out); array_unshift($listas, ['id' => 'tend', 'n' => 'En tendencia', 'k' => array_column($tend['l'], 'id')]); }
+$js = json_encode(['v' => 1, 'act' => date('c'), 'pend' => count($pend), 'listas' => $listas, 'libros' => $out], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 @file_put_contents($CF, $js, LOCK_EX);
 // Mientras falten portadas por buscar, el caché vence en un minuto para que la siguiente visita siga completando.
 if ($pend) @touch($CF, time() - 21600 + 60);

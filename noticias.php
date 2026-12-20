@@ -80,6 +80,10 @@ $FEEDS = [
     'pubentre'      => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/entretenimiento/?outputType=xml',
     'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
     'colombtend'    => 'https://www.elcolombiano.com/rss/tendencias.xml',
+    // v153: más fuentes para Virales y redes (las de antes publicaban muy poco y el carrusel parecía quieto)
+    'infotend'      => 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml',
+    'heraldotend'   => 'https://www.elheraldo.co/arc/outboundfeeds/rss/category/tendencias/?outputType=xml',
+    'minuentre'     => 'https://www.minuto30.com/entretenimiento/feed/',
     // v104: más medios (Colombia, Latinoamérica, deporte y tenis) para que el inicio no repita siempre los mismos
     'vanguardia'    => 'https://www.vanguardia.com/arc/outboundfeeds/rss/?outputType=xml',
     'pubnoti'       => 'https://www.publimetro.co/arc/outboundfeeds/rss/category/noticias/?outputType=xml',

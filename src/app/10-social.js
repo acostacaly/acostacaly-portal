@@ -120,16 +120,21 @@ function pintarPorQue() {
 }
 const PESADO = /muri[óo]|muert|fallec|asesin|homicid|c[aá]ncer|tragedia|accidente|violaci|abus[oa]|robo|herid|crimen|ataque|disparo|balacera|secuestr|suicid|captur|c[aá]rcel|guerra|cad[aá]ver|droga|sexual|v[ií]ctima|polic[ií]a|fiscal[ií]a|denunci|golpi|maltrat|enferm|hospital|urgencia|quir[óo]fano/i;
 const RUIDO_V = /loter[ií]a|chontico|baloto|chance|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|sinuano|super ?astro|astro ?luz|hor[oó]scopo|resultados? del sorteo|sorteo realizado/i;
+// v153: la política y la guerra no son "virales" aunque salgan en Entretenimiento (Publimetro las mete ahí).
+const POLIT_V = /\b(petro|uribe|de la espriella|ministr[oa]|congres[oa]|senador|representante a la c[aá]mara|gobierno|presidente|elecci[oó]n|campa[ñn]a presidencial|reforma|invasi[oó]n|d[ií]az-canel|trump|maduro|militar|ej[eé]rcito|disidencias|eln)\b/i;
 function virales(max = 14) {
-  // v99: solo lo reciente (3 días; si hay muy poco, hasta 7) y alternando medios, para que uno solo no llene el carrusel.
+  // v153: antes era un turno fijo por medio (uno de cada uno). Como dos de las fuentes publican muy poco (una nota cada
+  // uno o varios días), sus notas viejas quedaban fijas en los primeros puestos y el carrusel parecía congelado.
+  // Ahora manda lo más nuevo: cada nota pesa sus horas de antigüedad y cada nota extra del mismo medio pesa 5 horas más,
+  // así se mezclan medios sin que uno lento ocupe siempre un puesto. Solo lo de 2 días (si hay poco, hasta 4).
   const v = new Set(), ahora = Date.now();
-  const ok = itemsCat('social').filter(x => x.image && !PESADO.test(x.title + ' ' + x.summary) && !RUIDO_V.test(x.title) && !v.has(x.title) && v.add(x.title));
-  let L = ok.filter(x => x.date && ahora - x.date < 3 * 864e5);
-  if (L.length < 6) L = ok.filter(x => x.date && ahora - x.date < 7 * 864e5);
-  const porSrc = new Map(); L.forEach(x => { const k = x.feed || x.src; if (!porSrc.has(k)) porSrc.set(k, []); porSrc.get(k).push(x); });
-  const colas = [...porSrc.values()], out = [];
-  while (out.length < max && colas.some(c => c.length)) colas.forEach(c => { if (c.length && out.length < max) out.push(c.shift()); });
-  return out;
+  const ok = itemsCat('social').filter(x => x.image && !PESADO.test(x.title + ' ' + x.summary) && !RUIDO_V.test(x.title) && !POLIT_V.test(x.title) && !v.has(x.title) && v.add(x.title));
+  let L = ok.filter(x => x.date && ahora - x.date < 2 * 864e5);
+  if (L.length < 10) L = ok.filter(x => x.date && ahora - x.date < 4 * 864e5);
+  const porSrc = {};
+  return L.slice().sort((a, b) => (b.date || 0) - (a.date || 0))
+    .map(x => { const k = x.feed || x.src, n = porSrc[k] = (porSrc[k] || 0) + 1; return { x, p: (ahora - x.date) / 36e5 + (n - 1) * 5 }; })
+    .sort((a, b) => a.p - b.p).slice(0, max).map(o => o.x);
 }
 function pintarSocial() {
   const el = $('#sCont'); if (!el) return;

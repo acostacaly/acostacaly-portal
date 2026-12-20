@@ -145,11 +145,11 @@ function pintarLibros() {
   if (lbLista !== 'hoy' && !P.listas.some(l => l.id === lbLista)) lbLista = 'hoy';
   const chips = [{ id: 'hoy', n: 'Para hoy' }].concat(P.listas), ks = lbClaves(P, lbLista);
   const x0 = (el.querySelector('.nf-chips') || {}).scrollLeft || 0;
-  el.innerHTML = `<div class="so-h"><h3>Libros</h3>${btnMiLista('data-lbmia', 'Mis libros', misLibros.length)}</div><p class="so-sub">${lbLista === 'hoy' ? 'una selección distinta cada día' : esc((P.listas.find(l => l.id === lbLista) || {}).n || '')}</p>
+  el.innerHTML = `<div class="so-h"><h3>Libros</h3>${btnMiLista('data-lbmia', 'Mis libros', misLibros.length)}</div><p class="so-sub">${lbLista === 'hoy' ? 'una selección distinta cada día' : lbLista === 'tend' ? 'lo que más se está leyendo estos días, se renueva solo' : esc((P.listas.find(l => l.id === lbLista) || {}).n || '')}</p>
     <div class="cats nf-chips lb-chips">${chips.map(c => `<button data-lbl="${esc(c.id)}"${c.id === lbLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>
     <div class="so-car so-lb">${ks.slice(0, LB_MOS).map((k, i) => { const b = P.pool[k]; return `<button class="slb" data-lbk="${esc(k)}" style="--i:${i}">${portadaLibro(b)}${marcaLibro(k)}<b>${esc(b.t)}</b><small>${esc(b.a || '')}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-lbsor>Sorpréndeme</button><button class="btn" data-lbotros>Ver otros ↻</button></div>
-    ${temaIr('libros', `Todos los libros (${Object.keys(P.pool).length}), por tema y con buscador`)}
+    ${temaIr('libros', 'Todos los libros, por tema y con buscador')}
     <p class="so-atr">Portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Reseñas cortas del portal Hoy.</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) { car._desl = 0; marcarDesliza(car); }

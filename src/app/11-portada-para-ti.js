@@ -160,6 +160,13 @@ const feedPortada = (() => {
     return { html: `${cab('Un libro para ti', btnVer('Todos los libros', () => { metrica('feed_ir:libros'); abrirTema('libros'); }), LB_C)}
       <button class="fd-lb" data-fa="${a}">${portadaLibro(b, 'lb-fd')}<span><em>${esc(lbCat(P, b))}</em><b>${esc(b.t)}</b><small>${esc(lbMeta(b))}</small>${b.s ? `<i>${esc(recorta(b.s, 150))}</i>` : ''}</span></button>` };
   }
+  function bLibTend() {   // v153: libros en tendencia (Open Library, se renuevan solos)
+    const P = lbPool(), l = P && P.listas.find(x => x.id === 'tend'); if (!l) return null;
+    const ks = shuffle(l.k.filter(k => !usados.has('lb:' + k) && !libroGuardado(k))).slice(0, 8); if (ks.length < 4) return null;
+    ks.forEach(k => usados.add('lb:' + k));
+    const a = act((b, i) => { metrica('feed_lbtend'); abrirLibro(P.pool[ks[i]], () => lbAlAzar(P)); });
+    return { html: `${cab('Libros en tendencia', btnVer('Ver todos', () => { metrica('feed_ir:libros'); tmLib = 'tend'; abrirTema('libros'); }), LB_C)}<div class="so-car so-lb">${ks.map((k, i) => { const b = P.pool[k]; return `<button class="slb" data-fa="${a}" data-i="${i}" style="--i:${i}">${portadaLibro(b)}<b>${esc(b.t)}</b><small>${esc(b.a || '')}</small></button>`; }).join('')}</div>` };
+  }
   function bPodcast() {   // una categoría distinta cada vez: primero lo más escuchado, luego las categorías mezcladas
     const p = podDatos(social); if (!p) return null;
     const ids = p.listas.map(l => l.id);
@@ -306,7 +313,7 @@ const feedPortada = (() => {
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], cines: [1.8, 99, bCines, 1], podcast: [1.5, 6, bPodcast], libro: [1.5, 7, bLibro], guardados: [1.5, 99, bGuardados, 1],
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], cines: [1.8, 99, bCines, 1], podcast: [1.5, 6, bPodcast], libro: [1.5, 7, bLibro], libtend: [1.2, 99, bLibTend, 1], guardados: [1.5, 99, bGuardados, 1],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
     x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 6, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1], receta: [1.5, 6, bReceta],
   };

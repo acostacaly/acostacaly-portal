@@ -221,7 +221,7 @@ function pintaMusica(c) {
 let tmLib = 'todos';
 function pintaLibros(c) {
   const P = lbPool(); if (!P) { temaEspera(c, 'Trayendo los libros…'); cargarLibros(); return; }
-  const chips = [{ id: 'todos', n: 'Todos', b: Object.keys(P.pool).length }].concat(P.listas.map(l => ({ id: l.id, n: l.n, b: l.k.length }))).concat(misLibros.length ? [{ id: 'mios', n: 'Mis libros', b: misLibros.length }] : []);
+  const chips = [{ id: 'todos', n: 'Todos' }].concat(P.listas.map(l => ({ id: l.id, n: l.n }))).concat(misLibros.length ? [{ id: 'mios', n: 'Mis libros', b: misLibros.length }] : []);
   if (!chips.some(x => x.id === tmLib)) tmLib = 'todos';
   const pinta = () => {
     const v = c.querySelector('.tm-v');
@@ -245,7 +245,7 @@ function pintaLibros(c) {
 let tmRec = 'todas';
 function pintaRecetas(c) {
   const P = rcPool(); if (!P) { temaEspera(c, 'Trayendo las recetas…'); cargarRecetas(); return; }
-  const chips = [{ id: 'todas', n: 'Todas', b: Object.keys(P.pool).length }].concat(P.listas.map(l => ({ id: l.id, n: l.n, b: l.k.length }))).concat(misRecetas.length ? [{ id: 'mias', n: 'Mis recetas', b: misRecetas.length }] : []);
+  const chips = [{ id: 'todas', n: 'Todas' }].concat(P.listas.map(l => ({ id: l.id, n: l.n }))).concat(misRecetas.length ? [{ id: 'mias', n: 'Mis recetas', b: misRecetas.length }] : []);
   if (!chips.some(x => x.id === tmRec)) tmRec = 'todas';
   const pinta = () => {
     const v = c.querySelector('.tm-v');

@@ -66,7 +66,7 @@ function pintarRecetas() {
     <div class="cats nf-chips rc-chips">${chips.map(c => `<button data-rcl="${esc(c.id)}"${c.id === rcLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>
     <div class="so-car so-rc">${ks.slice(0, RC_MOS).map((k, i) => { const r = P.pool[k]; return `<button class="src" data-rck="${esc(k)}" style="--i:${i}">${rcFoto(r)}${marcaReceta(k)}<b>${esc(r.t)}</b><small>${esc([rcTiempo(r.m), r.r].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-rcsor>Sorpréndeme</button><button class="btn" data-rcotras>Ver otras ↻</button></div>
-    ${temaIr('recetas', `Todas las recetas (${Object.keys(P.pool).length}), con buscador por ingrediente`)}
+    ${temaIr('recetas', 'Todas las recetas, con buscador por ingrediente')}
     <p class="so-atr">Recetas del portal Hoy. Fotos de los platos: <a href="https://es.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (Wikimedia Commons).</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) { car._desl = 0; marcarDesliza(car); }
@@ -194,6 +194,13 @@ const feedSocial = (() => {
     const b = P.pool[k], a = act(() => { metrica('social_lb_tarjeta'); abrirLibro(b, () => lbAlAzar(P)); });
     return { html: `${cab('Un libro para ti', btnVer('Todos los libros', tema('libros')), LB_C)}<button class="fd-lb" data-sa="${a}">${portadaLibro(b, 'lb-fd')}<span><em>${esc(lbCat(P, b))}</em><b>${esc(b.t)}</b><small>${esc(lbMeta(b))}</small>${b.s ? `<i>${esc(recorta(b.s, 150))}</i>` : ''}</span></button>` };
   }
+  function bLibTend() {   // v153: libros en tendencia (Open Library, se renuevan solos)
+    const P = lbPool(), l = P && P.listas.find(x => x.id === 'tend'); if (!l) return null;
+    const ks = shuffle(l.k.filter(k => !usados.has('lb:' + k) && !libroGuardado(k))).slice(0, 8); if (ks.length < 4) return null;
+    ks.forEach(k => usados.add('lb:' + k));
+    const a = act((b, i) => { metrica('social_lbtend'); abrirLibro(P.pool[ks[i]], () => lbAlAzar(P)); });
+    return { html: `${cab('Libros en tendencia', btnVer('Ver todos', () => { tmLib = 'tend'; abrirTema('libros'); }), LB_C)}<div class="so-car so-lb">${ks.map((k, i) => { const b = P.pool[k]; return `<button class="slb" data-sa="${a}" data-i="${i}" style="--i:${i}">${portadaLibro(b)}<b>${esc(b.t)}</b><small>${esc(b.a || '')}</small></button>`; }).join('')}</div>` };
+  }
   function bPodcast() {
     const p = podDatos(S()); if (!p) return null;
     const orden = cur.podL || (cur.podL = shuffle(p.listas.map(l => l.id).filter(id => id !== podLista)));
@@ -231,7 +238,7 @@ const feedSocial = (() => {
   const TIPOS = {
     netflix: [3, 99, sNetflix, 1], cines: [2.5, 99, sCines, 1], recetas: [3, 99, sRecetas, 1], libros: [2.5, 99, sLibros, 1], podcasts: [2.5, 99, sPodcasts, 1],
     google: [2, 99, sGoogle, 1], porque: [1.5, 99, sPorQue, 1], x: [1, 99, sX, 1], playlists: [1.2, 99, sPlaylists, 1], versiculo: [1, 99, sVers, 1], foto: [1, 99, sFoto, 1],
-    virales: [1.5, 4, bVirales], musica: [1.5, 6, bMusica], youtube: [1.5, 5, bYoutube], nf: [1.5, 5, bNetflix], libro: [1.2, 6, bLibro], podcast: [1.2, 6, bPodcast],
+    virales: [1.5, 4, bVirales], musica: [1.5, 6, bMusica], youtube: [1.5, 5, bYoutube], nf: [1.5, 5, bNetflix], libro: [1.2, 6, bLibro], libtend: [1.2, 99, bLibTend], podcast: [1.2, 6, bPodcast],
     receta: [2, 4, bReceta], dato: [1.5, 4, bDato], efe: [1.2, 5, bEfe],
   };
   // Las secciones grandes salen dentro de los primeros bloques, pero en una posición distinta en cada visita.
