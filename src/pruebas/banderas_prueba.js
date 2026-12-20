@@ -42,16 +42,18 @@ caso('dos países parejos', null, 'dw', 'Reunión entre Francia y Alemania sobre
 console.log(`✓ banderas: ${n} casos`);
 
 if (process.argv[2]) {
-  const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), por = {}, sin = []; let t = 0, si = 0;
+  const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), por = {}, sin = [], con = []; let t = 0, si = 0;
   for (const k in d.feeds) { if (!H.FEEDS[k]) continue;
     for (const r of d.feeds[k]) {
       const x = { title: r.title, summary: r.summary || '', link: r.link, feed: k, src: H.FEEDS[k].n }, c = H.clasificar(k, x);
       if (!c.length || c.includes('deporte') || c.includes('social') || (c.includes('colombia') && H.MEDIOS_COL.has(k))) continue;
-      const p = H.paisDe(x, k), f = por[k] || (por[k] = [0, 0]); t++; f[0]++; if (p) { si++; f[1]++; } else sin.push(x);
+      const p = H.paisDe(x, k), f = por[k] || (por[k] = [0, 0]); t++; f[0]++; if (p) { si++; f[1]++; con.push([p, x]); } else sin.push(x);
       if (p === 'CO') console.log('¿CO?', k, x.title.slice(0, 90));
     }
   }
   console.log(`no colombianas: ${t} · con bandera: ${si} (${Math.round(si / t * 100)} %)`);
   console.log(Object.entries(por).sort((a, b) => (b[1][0] - b[1][1]) - (a[1][0] - a[1][1])).slice(0, 25).map(([k, v]) => `${k} ${v[1]}/${v[0]}`).join(' · '));
-  const m = +(process.argv[3] || 0); for (const x of sin.sort(() => Math.random() - .5).slice(0, m)) console.log(' -', x.feed, '|', x.title.slice(0, 100));
+  const m = +(process.argv[3] || 0);
+  for (const [p, x] of con.sort(() => Math.random() - .5).slice(0, +(process.argv[4] || 0))) console.log(' +', p, x.feed, '|', x.title.slice(0, 100));
+  for (const x of sin.sort(() => Math.random() - .5).slice(0, m)) console.log(' -', x.feed, '|', x.title.slice(0, 100));
 }

@@ -322,6 +322,19 @@ const PAIS_LISTA = [
 const PAIS_URL = [
   [/\/\/(www\.)?infobae\.com\/(america\/)?colombia\//, 'CO'], [/\/\/(www\.)?infobae\.com\/(america\/)?mexico\//, 'MX'], [/\/\/(www\.)?infobae\.com\/(america\/)?peru\//, 'PE'],
   [/\/\/(www\.)?infobae\.com\/(america\/)?venezuela\//, 'VE'], [/\/\/(www\.)?infobae\.com\/estados-unidos\//, 'US'], [/\/\/(www\.)?infobae\.com\/espana\//, 'ES'],
+  // v145: más secciones con país (Infobae Centroamérica y Caribe, medios nacionales de Argentina, Chile, México, Ecuador, El Tiempo y France 24)
+  [/\/\/(www\.)?infobae\.com\/(america\/)?(el-salvador)\//, 'SV'], [/\/\/(www\.)?infobae\.com\/(america\/)?cuba\//, 'CU'], [/\/\/(www\.)?infobae\.com\/(america\/)?honduras\//, 'HN'],
+  [/\/\/(www\.)?infobae\.com\/(america\/)?nicaragua\//, 'NI'], [/\/\/(www\.)?infobae\.com\/(america\/)?guatemala\//, 'GT'], [/\/\/(www\.)?infobae\.com\/(america\/)?republica-dominicana\//, 'DO'],
+  [/\/\/(www\.)?infobae\.com\/(america\/)?(costa-rica)\//, 'CR'], [/\/\/(www\.)?infobae\.com\/(america\/)?panama\//, 'PA'], [/\/\/(www\.)?infobae\.com\/(america\/)?(chile)\//, 'CL'],
+  [/\/\/(www\.)?infobae\.com\/(america\/)?(argentina)\//, 'AR'], [/\/\/(www\.)?infobae\.com\/(america\/)?(ecuador)\//, 'EC'], [/\/\/(www\.)?infobae\.com\/(america\/)?(bolivia)\//, 'BO'],
+  [/\/\/(www\.)?infobae\.com\/(america\/)?(uruguay)\//, 'UY'], [/\/\/(www\.)?infobae\.com\/(america\/)?(paraguay)\//, 'PY'],
+  [/\/\/(www\.)?clarin\.com\/estados-unidos\//, 'US'], [/\/\/(www\.)?clarin\.com\/(politica|economia|sociedad|policiales|ciudades|buenos-aires|rural|fama)\//, 'AR'],
+  [/\/\/(www\.)?lanacion\.com\.ar\/(politica|economia|sociedad|seguridad|buenos-aires|campo|espectaculos)\//, 'AR'],
+  [/\/\/(www\.)?latercera\.com\/(nacional|politica|pulso|la-tercera-pm|que-pasa)\//, 'CL'],
+  [/\/\/(www\.)?eluniversal\.com\.mx\/(nacion|metropoli|estados|cartera|politica|seguridad)\//, 'MX'],
+  [/\/\/(www\.)?eluniverso\.com\/(comunidad|guayaquil|politica|noticias\/(politica|ecuador|economia|seguridad|informes))\//, 'EC'],
+  [/\/\/(www\.)?eltiempo\.com\/mundo\/venezuela\//, 'VE'], [/\/\/(www\.)?eltiempo\.com\/mundo\/mexico\//, 'MX'],
+  [/\/\/(www\.)?france24\.com\/es\/francia\//, 'FR'],
   [/\/\/(www\.)?infobae\.com\/(politica|sociedad|economia|teleshow)\//, 'AR'],
   [/\/\/elpais\.com\/espana\//, 'ES'], [/\/\/elpais\.com\/mexico\//, 'MX'], [/\/\/elpais\.com\/argentina\//, 'AR'], [/\/\/elpais\.com\/chile\//, 'CL'], [/\/\/elpais\.com\/(america-)?colombia\//, 'CO'],
   [/\/\/(www\.)?elmundo\.es\/(espana|madrid|cataluna|andalucia|comunidad-valenciana|baleares|castilla-leon|pais-vasco|galicia)\//, 'ES'],
@@ -342,18 +355,23 @@ const PAIS_AGENCIA = /\(([a-z .-]{3,30})\),? \d{1,2} (ene|feb|mar|abr|may|jun|ju
 // Banderas con emoji; Windows no las dibuja (salen dos letras), allá va solo el nombre
 const PAIS_BANDERA = !/Windows/.test(navigator.userAgent);
 const banderaDe = c => String.fromCodePoint(...[...c].map(l => 0x1F1E6 + l.charCodeAt(0) - 65));
+// v145: medios de un solo país. Su nota local casi nunca dice el país ("sube el colectivo", "el Gobierno anunció"):
+// si habla de gobierno, justicia, economía o vida de ciudad y no nombra otro país, va la bandera del medio (pesa como
+// un país nombrado en el resumen, así que cualquier país dicho en el texto le gana o lo empata y entonces no sale nada).
+const PAIS_MEDIO = { lanacion: 'AR', clarin: 'AR', latercera: 'CL', universalmx: 'MX', eluniverso: 'EC', elmundo: 'ES', europapress: 'ES' };
+const PAIS_LOCAL = /(^|[^a-z])(gobierno|ministr[oa]s?|ministerio|alcald|intendent|gobernador|provincia|municipi|policia|fiscal|jue(z|za|ces)|tribunal|senado|senador|diputad|congreso|camara de|elecciones|tarifa|inflacion|salario|presidente|presidenta|oposicion|reforma|corte suprema|hospital|colectivo|subte|metro de|bono|jubilad|pension|impuesto|aguinaldo|sindicato|paro|huelga|carabineros|gendarmeria|boletin oficial)/;
 function paisDe(x) {
   const t = _norm(x.title), s = _norm(x.summary), sc = {};
   const suma = (c, w) => { sc[c] = (sc[c] || 0) + w; };
-  const enTitulo = new Set();   // países que el título ya nombra (por nombre o gentilicio)
-  for (const m of t.matchAll(PAIS_RE)) { const [c, w, nombra] = PAIS_TERM[m[2]]; suma(c, w * 2); if (nombra) enTitulo.add(c); }
+  for (const m of t.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w * 2); }
   for (const m of s.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w); }
   const ag = PAIS_AGENCIA.exec(s); if (ag) { const e = PAIS_TERM[ag[1].trim()]; if (e && e[2]) suma(e[0], 4); }
   for (const [re, c] of PAIS_URL) if (re.test(x.link || '')) { suma(c, 3); break; }
+  const pm = PAIS_MEDIO[x.feed]; if (pm && PAIS_LOCAL.test(t + ' ' + s)) suma(pm, 2);
   if ((sc.CO || 0) >= 2) return null;   // tiene que ver con Colombia: no hace falta
   const orden = Object.entries(sc).sort((a, b) => b[1] - a[1]);
   if (!orden.length || orden[0][1] < 2 || (orden[1] && orden[1][1] * 2 > orden[0][1])) return null;
-  return enTitulo.has(orden[0][0]) ? null : orden[0][0];   // si el título ya lo dice, no se repite
+  return orden[0][0];   // v145: la bandera sale aunque el título nombre el país (antes se omitía y muchas notas quedaban sin bandera)
 }
 const paisHtml = (x, sep) => {
   const c = x.pais; if (!c || !PAIS_INFO[c]) return '';
