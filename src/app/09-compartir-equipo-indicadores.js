@@ -144,8 +144,10 @@ function equiposDisponibles() {
   if (!depDatos) return [];
   const m = new Map();
   for (const l of COMPS) for (const p of (depDatos.ligas[l.id] || [])) for (const t of [p.loc, p.vis]) if (!m.has(t.full)) m.set(t.full, { n: t.full, c: t.n, logo: t.logo, g: l.g, liga: l.n });
-  const ord = { Colombia: 0, 'Sudamérica': 1, Europa: 2 };
-  return [...m.values()].sort((a, b) => ord[a.g] - ord[b.g] || a.n.localeCompare(b.n, 'es'));
+  // v141: todas las regiones tienen orden (antes Norteamérica, Mundo y Selección daban NaN y la lista salía revuelta,
+  // con el mismo título de región repetido varias veces)
+  const ord = { Colombia: 0, 'Selección Colombia': 1, 'Sudamérica': 2, 'Norteamérica': 3, Europa: 4, Mundo: 5 }, o = g => ord[g] ?? 9;
+  return [...m.values()].sort((a, b) => o(a.g) - o(b.g) || a.n.localeCompare(b.n, 'es'));
 }
 const infoEquipo = () => {
   if (!miEq) return null;

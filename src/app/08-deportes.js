@@ -22,6 +22,7 @@ const COMPS = [
 const SEL_COMPS = { 606: 'Mundial', 787: 'Eliminatorias', 780: 'Copa América', 3922: 'Amistoso', 5694: 'Mundial Sub-20', 5697: 'Mundial Sub-17', 3924: 'Juegos Olímpicos',
   795: 'Mundial Femenino', 3923: 'Amistoso femenino', 20865: 'Mundial Femenino Sub-17', 3925: 'Olímpicos femenino' };
 const SEL_SLUGS = { 'fifa.world': 606, 'fifa.worldq.conmebol': 787, 'conmebol.america': 780, 'fifa.friendly': 3922, 'fifa.world.u20': 5694, 'fifa.world.u17': 5697, 'fifa.friendly.w': 3923 };
+const SEL_SLUG_DE = Object.fromEntries(Object.entries(SEL_SLUGS).map(([s, n]) => [n, s]));
 const LIGAS_DEP = [{ id: 'hoy', n: 'Todas' }, { id: 'vivo', n: 'En vivo', sinTabla: true }, ...COMPS.filter(c => c.chip).map(c => c.id === 'seleccion' ? { ...c, sinTabla: true } : c)];
 const GRUPOS_DEP = [['Colombia', 'col'], ['Selección Colombia', 'sel'], ['Sudamérica', 'sud'], ['Norteamérica', 'nor'], ['Europa', 'eur'], ['Mundo', 'mun']];
 const POR_ESPN = Object.fromEntries(COMPS.filter(c => c.espn).map(c => [c.espn, c.id]));
@@ -47,14 +48,26 @@ const pais = n => { let suf = ''; const m = /\s+(?:U-?|Sub-?)(\d{2})$/i.exec(n |
 // Compacta un partido de ESPN
 function compactaPartido(e) {
   const c = (e.competitions || [])[0] || {}; let loc = null, vis = null;
-  const eq = k => ({ n: k.team.shortDisplayName || k.team.displayName, full: k.team.displayName, ab: k.team.abbreviation, logo: k.team.logo || '', g: k.score === undefined || k.score === '' ? null : k.score, win: !!k.winner,
+  // v141: el calendario de un equipo trae el marcador como objeto ({ displayValue }) y el logo en una lista
+  const gol = s => s === undefined || s === null || s === '' ? null : typeof s === 'object' ? (s.displayValue ?? (s.value ?? null)) : s;
+  const eq = k => ({ n: k.team.shortDisplayName || k.team.displayName, full: k.team.displayName, ab: k.team.abbreviation, tid: k.team.id || k.id || '', logo: k.team.logo || ((k.team.logos || [])[0] || {}).href || '', g: gol(k.score), win: !!k.winner,
     pe: k.shootoutScore === undefined || k.shootoutScore === null || k.shootoutScore === '' ? null : +k.shootoutScore });
   (c.competitors || []).forEach(k => { if (k.homeAway === 'home') loc = eq(k); else vis = eq(k); });
   if (!loc || !vis) return null;
-  const ty = (e.status || {}).type || {};
+  const est = e.status || c.status || {}, ty = est.type || {};
   // def: cómo se definió el partido (pen = penales, aet = tiempo extra), según el estado de ESPN
   const def = /PEN|SHOOTOUT/i.test(ty.name || '') ? 'pen' : /AET|EXTRA/i.test(ty.name || '') ? 'aet' : '';
-  return { id: e.id, f: e.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: (e.status || {}).displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '', def };
+  // v141: goles y expulsiones del partido (vienen en el marcador del día: no cuesta otra consulta)
+  const ev = [];
+  for (const d of c.details || []) {
+    if (d.shootout || !(d.scoringPlay || d.redCard)) continue;
+    const a = (d.athletesInvolved || [])[0] || {}, lado = String((d.team || {}).id) === String(loc.tid) ? 'l' : String((d.team || {}).id) === String(vis.tid) ? 'v' : '';
+    if (!lado) continue;
+    ev.push({ k: d.scoringPlay ? 'g' : 'r', m: ((d.clock || {}).displayValue || '').replace(/'/g, '′'), j: a.shortName || a.displayName || '', l: lado, x: d.ownGoal ? 'ag' : d.penaltyKick ? 'pen' : '' });
+  }
+  const p = { id: e.id, f: e.date || c.date, st: ty.state || 'pre', det: ty.shortDetail || ty.detail || '', min: est.displayClock || '', loc, vis, sede: (c.venue || {}).fullName || '', nota: ((c.notes || [])[0] || {}).headline || '', def };
+  if (ev.length) p.ev = ev.slice(0, 16);
+  return p;
 }
 // Partidos definidos por penales, tiempo extra o global (v38).
 // ESPN escribe las notas en inglés ("River Plate win 4-2 on penalties"); aquí se pasan a español.
@@ -98,8 +111,9 @@ function reparte(eventos, ligaFija) {
   for (const e of eventos || []) {
     const lid = +((/~l:(\d+)/.exec(e.uid || '') || [])[1] || 0), p = compactaPartido(e); if (!p) continue;
     const sel = SEL_COMPS[lid] || (ligaFija && SEL_COMPS[SEL_SLUGS[ligaFija]]);
-    if (sel) { if (!/colombia/i.test(p.loc.full + p.vis.full)) continue; for (const k of ['loc', 'vis']) p[k] = { ...p[k], n: pais(p[k].n), full: pais(p[k].full) }; (out.seleccion = out.seleccion || []).push({ ...p, comp: sel }); continue; }
+    if (sel) { if (!/colombia/i.test(p.loc.full + p.vis.full)) continue; for (const k of ['loc', 'vis']) p[k] = { ...p[k], n: pais(p[k].n), full: pais(p[k].full) }; (out.seleccion = out.seleccion || []).push({ ...p, comp: sel, lg: SEL_SLUG_DE[lid] || (ligaFija && ligaFija !== 'seleccion' ? ligaFija : '') }); continue; }
     const id = POR_ESPN[lid] || ligaFija; if (!id) continue;
+    p.lg = id;   // v141: liga de ESPN, para abrir la ficha del partido
     (out[id] = out[id] || []).push(p);
   }
   return out;
@@ -261,13 +275,17 @@ function filaPartido(p, conLiga) {
   // En el pie va lo que no quedó en la línea destacada
   const nota = (defin ? partesNota(p.nota).filter(x => !RE_DEFINE.test(x)) : partesNota(p.nota)).map(notaUna).join(' · ');
   const pie = [conLiga ? nomLiga(conLiga) : '', p.comp || '', nota].filter(Boolean).join(' · ');
-  return `<div class="pt${p.st === 'in' ? ' en-vivo' : ''}${d.pen && p.st !== 'pre' ? ' def-pen' : ''}"><div class="pt-est">${estado}</div><div class="pt-eqs">${eq(p.loc, p.vis, 'loc')}${eq(p.vis, p.loc, 'vis')}</div>
+  // v141: los goles van debajo del marcador (quién y en qué minuto); tocar el partido abre su ficha
+  const goles = p.st !== 'pre' && p.ev ? p.ev.filter(x => x.k === 'g') : [];
+  const lineaG = lado => goles.filter(x => x.l === lado).map(x => `${esc(x.j)} ${esc(x.m)}${x.x === 'pen' ? ' (p)' : x.x === 'ag' ? ' (ag)' : ''}`).join(', ');
+  const gl = goles.length ? `<div class="pt-gol">${['loc', 'vis'].map(k => { const t = lineaG(k === 'loc' ? 'l' : 'v'); return t ? `<span><i aria-hidden="true">⚽</i>${esc(p[k].n)}: ${t}</span>` : ''; }).join('')}</div>` : '';
+  return `<div class="pt${p.st === 'in' ? ' en-vivo' : ''}${d.pen && p.st !== 'pre' ? ' def-pen' : ''}${p.lg ? ' tap' : ''}"${p.lg ? ` data-pt="${esc(p.id)}" role="button" tabindex="0" aria-label="Ver ficha: ${esc(p.loc.n)} contra ${esc(p.vis.n)}"` : ''}><div class="pt-est">${estado}</div><div class="pt-eqs">${eq(p.loc, p.vis, 'loc')}${eq(p.vis, p.loc, 'vis')}</div>
     ${defin ? `<div class="pt-def"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 12v4M8 20h8M9.5 16h5l.5 4h-6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg><span>${defin}</span></div>` : ''}
-    ${pie ? `<div class="pt-nota">${esc(pie)}</div>` : ''}</div>`;
+    ${gl}${pie ? `<div class="pt-nota">${esc(pie)}</div>` : ''}</div>`;
 }
 function grupoPorDia(lista, conLiga) {
   let html = '', dia = '';
-  lista.forEach(({ p, l }) => { const k = etiquetaDia(p.f); if (k !== dia) { dia = k; html += `<div class="pt-dia">${k}</div>`; } html += filaPartido(p, conLiga ? l : null); });
+  lista.forEach(({ p, l }) => { const k = p.st === 'in' ? 'Ahora' : etiquetaDia(p.f); if (k !== dia) { dia = k; html += `<div class="pt-dia">${k}</div>`; } html += filaPartido(p, conLiga ? l : null); });
   return html;
 }
 function partidosDe(l) { return ((depDatos && depDatos.ligas[l]) || []).map(p => ({ p, l })); }
@@ -316,14 +334,17 @@ async function pintarDeportes() {
     if (bloques) { box.innerHTML = bloques + `<p class="dep-act">Se actualiza solo cada minuto · ${esc(horaCorta(depDatos.act || Date.now()))}</p>`; return; }
     const prox = COMPS.flatMap(l => partidosDe(l.id)).filter(x => x.p.st === 'pre' && new Date(x.p.f) > ahora - 3 * 3600e3 && new Date(x.p.f) - ahora < 36 * 3600e3)
       .sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 5);
-    box.innerHTML = `<p class="vacio">No hay partidos en vivo en este momento.</p>` + (prox.length ? `<div class="pt-dia">Lo próximo</div>${prox.map(x => filaPartido(x.p, x.l)).join('')}` : '');
+    // v141: el menú puede decir "8 en vivo" por baloncesto o hockey; aquí se explica y se lleva a ese deporte
+    let otrosV = ''; try { const vt = vivosDe('tenis'), vm = vivosDe('mas'); if (vt + vm) otrosV = `<div class="dep-otrov">${vm ? `<button data-ird="mas"><i class="pv"></i>${plural(vm, 'partido', 'partidos')} en vivo en Más deportes ›</button>` : ''}${vt ? `<button data-ird="tenis"><i class="pv"></i>${plural(vt, 'partido', 'partidos')} de tenis en vivo ›</button>` : ''}</div>`; } catch (e) { fallo(e); }
+    box.innerHTML = `<p class="vacio">No hay fútbol en vivo en este momento.</p>` + otrosV + (prox.length ? `<div class="pt-dia">Lo próximo</div>${prox.map(x => filaPartido(x.p, x.l)).join('')}` : '');
     return;
   }
   if (liga.id === 'hoy') {
     // Todas: primero Colombia, luego Sudamérica y Europa
     const filtra = (todos, lejos) => depVista === 'res'   // la Selección juega poco: se muestra lo de más días atrás y adelante
       ? todos.filter(x => x.p.st === 'in' || (x.p.st === 'post' && ahora - new Date(x.p.f) < (lejos ? 10 : 4) * 864e5)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 10)
-      : todos.filter(x => x.p.st === 'pre' && new Date(x.p.f) - ahora < (lejos ? 45 : 8) * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3).sort((a, b) => a.p.f.localeCompare(b.p.f)).slice(0, 10);
+      // v141: lo que se está jugando también sale en Próximos (es la vista que abre por defecto) y va primero
+      : todos.filter(x => x.p.st === 'in' || (x.p.st === 'pre' && new Date(x.p.f) - ahora < (lejos ? 45 : 8) * 864e5 && new Date(x.p.f) > ahora - 3 * 3600e3)).sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || a.p.f.localeCompare(b.p.f)).slice(0, 10);
     const bloques = GRUPOS_DEP.map(([g, rc]) => {
       const ligas = COMPS.filter(l => l.g === g).map(l => ({ l, ps: filtra(partidosDe(l.id), l.id === 'seleccion') })).filter(x => x.ps.length);
       if (!ligas.length) return '';
@@ -339,7 +360,7 @@ async function pintarDeportes() {
     lista = ps.filter(x => x.p.st !== 'pre').sort((a, b) => (a.p.st === 'in' ? 0 : 1) - (b.p.st === 'in' ? 0 : 1) || new Date(b.p.f) - new Date(a.p.f)).slice(0, 24);
     box.innerHTML = lista.length ? grupoPorDia(lista) : '<p class="vacio">Sin resultados recientes en esta competición.</p>';
   } else {
-    lista = ps.filter(x => x.p.st === 'pre').slice(0, 24);
+    lista = [...ps.filter(x => x.p.st === 'in'), ...ps.filter(x => x.p.st === 'pre')].slice(0, 24);   // v141: el partido en vivo, arriba
     box.innerHTML = lista.length ? grupoPorDia(lista) : '<p class="vacio">No hay partidos programados por ahora.</p>';
   }
 }
@@ -350,6 +371,7 @@ $('#dLigas').addEventListener('click', e => {
   pintarDeportes(); if (COMPS.some(c => c.id === depLiga) && (!depCapas.mes[depLiga] || Date.now() - depCapas.mes[depLiga].t > 30 * 60e3)) cargarDeportes();
 });
 $('#dVista').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; depVista = b.dataset.v; pintarDeportes(); });
+$('#dPartidos').addEventListener('click', e => { const b = e.target.closest('[data-ird]'); if (b) irDeporte(b.dataset.ird); });
 
 // Noticias deportivas en tarjetas (mismo gesto que el inicio)
 const FEEDS_NAC = new Set(['ascol', 'heraldodep', 'vanguardiadep', 'pubdep', 'eltiempodep', 'eltdepfut', 'semanadep', 'eltiempo', 'semana', 'espectador', 'caracoltv', 'rcn', 'blu', 'nuevosiglo', 'caracolradio', 'colombiano', 'heraldo', 'elpaiscali', 'infobaecol']);
@@ -627,7 +649,7 @@ function bloqueEquipos(titulo, ps, vista, max = 12) {
   if (!ps.length) return '';
   if (vista === 'res') {
     const res = ps.filter(p => p.st === 'post').sort((a, b) => b.f.localeCompare(a.f)).slice(0, max);
-    return res.length ? `<div class="lg-h">${esc(titulo)}</div>${res.map(p => filaPartido(p)).join('')}` : '';
+    return res.length ? `<div class="lg-h">${esc(titulo)}</div>${grupoPorDia(res.map(p => ({ p })))}` : '';   // v141: con el día (antes no decía cuándo fue)
   }
   const vivo = ps.filter(p => p.st === 'in'), prox = ps.filter(p => p.st === 'pre').sort((a, b) => a.f.localeCompare(b.f)).slice(0, max);
   const lista = [...vivo, ...prox].slice(0, max < 9 ? 3 : 99);   // v71: en Todos, 3 filas aunque haya más en vivo
