@@ -1760,7 +1760,7 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 .fd-sep span{font-family:var(--serif);font-size:25px;letter-spacing:-.015em}
 .fd-sep small{font-size:12px;color:var(--faint)}
 .fd-lista{display:flex;flex-direction:column;gap:22px;min-width:0}
-.fd-b{display:flex;flex-direction:column;gap:10px;min-width:0;opacity:0;transform:translateY(22px);transition:opacity .5s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.fd-b{display:flex;flex-direction:column;gap:10px;min-width:0;opacity:0;transform:translateY(12px);transition:opacity .28s ease,transform .38s cubic-bezier(.2,.8,.2,1)}
 .fd-b.fd-in{opacity:1;transform:none}
 .fd-fin{height:60px;display:flex;align-items:center}
 .fd-fin .skel{width:100%;height:46px;border-radius:16px}
@@ -2206,6 +2206,9 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
 .tm-gvir{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}.tm-gvir .sv{width:auto}.tm-gvir .sv-t b{font-size:15px}
 .rc-img.rc-mini,.fd-gu .gf .rc-img.rc-mini{width:64px;aspect-ratio:1;border-radius:10px;display:grid;flex:none}.rc-mini em{font-size:26px}
 .gu.mr{grid-template-columns:64px 1fr auto}
+/* v147: revisión de UX. Los partidos de Deportes ya no tienen su propia caja con desplazamiento dentro de la página
+   (en celular el dedo quedaba atrapado en la lista y costaba llegar a las noticias): la lista crece y se baja con la página. */
+.dep-cont{max-height:none;overflow:visible;margin:0;padding:0}
 </style>
 </head>
 <body>
@@ -2243,8 +2246,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
         <button class="circ peq" id="nAbrir" aria-label="Abrir noticia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg></button>
         <button class="circ" id="nNext" aria-label="Siguiente noticia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
-      <div class="n-acc"><button class="btn-lg" id="nGuardadas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 4h11a1 1 0 0 1 1 1v15.2l-6.5-4.4-6.5 4.4V5a1 1 0 0 1 1-1z"/></svg>Guardados <b></b></button>
-      <button class="btn-lg" id="nTodos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Titulares</button></div>
+      <div class="n-acc"><button class="btn-lg" id="nTodos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Titulares</button></div>
       <div class="tend-z"><div class="tz" id="nTend" hidden></div>
       <div class="pq-w" id="nPorQue" hidden></div></div>
       <div class="fd" id="nFeed"><div class="fd-sep"><span>Para ti</span><small>se mezcla distinto cada vez que entras</small></div><div class="fd-lista"></div><div class="fd-fin" aria-hidden="true"><span class="skel"></span></div></div>
@@ -2393,7 +2395,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=146" defer onerror="__reparar()"></script>
+<script src="app.js?v=147" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

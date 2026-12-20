@@ -16,7 +16,7 @@ function pintarCinta() {
       it.push(`Dólar TRM <b>$${nf(a.v)}</b>${b ? ` <span class="${p > 0 ? 'up' : 'dn'}">${p > 0 ? '▲' : '▼'} ${nf(Math.abs(p))} %</span>` : ''}`);
       const eu = eurusd ? eurusd[eurusd.length - 1].v : null; if (eu) it.push(`Euro <b>$${nf(a.v * eu)}</b>`);
     }
-    { const o = oroHoy(); if (o) it.push(`Oro <b>US$${nf(o.usd)}</b> la onza${o.p != null ? ` <span class="${o.p > 0 ? 'up' : 'dn'}">${o.p > 0 ? '▲' : '▼'} ${nf(Math.abs(o.p))} %</span>` : ''}`); }
+    { const o = oroHoy(); if (o) it.push(`Oro <b>US$${nf(o.usd)}</b> la onza${o.p != null ? ` <span class="${o.p > 0 ? 'pos' : 'neg'}">${o.p > 0 ? '▲' : '▼'} ${nf(Math.abs(o.p))} %</span>` : ''}`); }
     if (climaUlt && ciudad) it.push(`${esc(ciudad.nombre)} <b>${climaUlt.t}°</b> ${climaUlt.desc.toLowerCase()}`);
     const hoy = hoy0(), f = proximosFestivos(hoy, 1)[0], fa = diaN(f.d) - diaN(hoy);
     it.push(`Próximo festivo: <b>${esc(f.n)}</b> · ${fCorta(f.d)} (${enDias(fa)})`);

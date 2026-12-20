@@ -341,7 +341,7 @@ const feedPortada = (() => {
     }
     return null;
   }
-  const verEntrar = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('fd-in'); verEntrar.unobserve(x.target); } }), { root: scroller, rootMargin: '0px 0px -8% 0px' });
+  const verEntrar = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('fd-in'); verEntrar.unobserve(x.target); } }), { root: scroller, rootMargin: '0px 0px 12% 0px' });   // v147: aparece un poco antes de entrar, así al bajar rápido no se ve vacío
   function cargarMas(k) {
     if (terminado || !noti) return;
     for (let i = 0; i < k; i++) {

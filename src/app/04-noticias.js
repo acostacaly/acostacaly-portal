@@ -564,7 +564,7 @@ function guNoticias(c, repinta) {
     abrirLector(lista.find(g => g.link === x.link), lista, lista.findIndex(g => g.link === x.link));
   });
 }
-$('#nGuardadas').onclick = () => abrirGuardadas();
+{ const b = $('#nGuardadas'); if (b) b.onclick = () => abrirGuardadas(); }   // v147: el botón junto a Titulares se quitó (Guardados está en el encabezado)
 $('#tGuar').onclick = () => { metrica('guar_arriba'); abrirGuardadas(); };
 pintarBtnGuardadas();
 /* ---------- Lector y lista de titulares (v4) ---------- */
