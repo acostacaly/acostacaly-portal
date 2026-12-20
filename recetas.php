@@ -3,7 +3,7 @@
  * Recetas (v137).
  * La lista es propia y vive en lib/recetas.json (ingredientes, pasos y un consejo escritos para el portal).
  * Este archivo le suma a cada receta una foto del plato tomada del resumen de su artículo en Wikipedia en español
- * (campo "w": uno o varios títulos, se prueba en orden). Lo encontrado queda en cache/recetas-fotos.json y no se
+ * (campo "w": uno o varios títulos, se prueba en orden; "en:" delante = Wikipedia en inglés). Lo encontrado queda en cache/recetas-fotos.json y no se
  * vuelve a buscar (lo que no aparece se reintenta a las dos semanas).
  * El resultado completo queda en cache/recetas-v1.json por 24 horas, así que casi todas las visitas solo leen ese archivo.
  */
@@ -14,7 +14,7 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/recetas.json';
-$CF = "$DIR/recetas-v3.json"; $FF = "$DIR/recetas-fotos3.json"; $LK = "$DIR/recetas.lock";
+$CF = "$DIR/recetas-v4.json"; $FF = "$DIR/recetas-fotos4.json"; $LK = "$DIR/recetas.lock";
 $fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 86400;
 if ($fresco) { header('Cache-Control: public, max-age=3600'); readfile($CF); exit; }
 
@@ -49,8 +49,8 @@ function fotoRc($json) {
     if ((int) ($j['originalimage']['width'] ?? 0) > 500) $u = preg_replace('#/\d+px-([^/]+)$#', '/500px-$1', $u);
     return ['img' => $u, 'u' => (string) ($j['content_urls']['mobile']['page'] ?? ($j['content_urls']['desktop']['page'] ?? ''))];
 }
-// Títulos a probar, en orden: los de la receta en Wikipedia en español y luego el primero en inglés (más fotos).
-function titulosRc($r) { $w = (array) ($r['w'] ?? []); $o = []; foreach ($w as $t) $o[] = ['es', $t]; if ($w) $o[] = ['en', $w[0]]; return $o; }
+// Títulos a probar, en orden: en Wikipedia en español, o en inglés si el título empieza por "en:".
+function titulosRc($r) { $o = []; foreach ((array) ($r['w'] ?? []) as $t) $o[] = strncmp($t, 'en:', 3) === 0 ? ['en', substr($t, 3)] : ['es', $t]; return $o; }
 
 // Recetas sin foto buscada, no encontrada hace más de dos semanas o con la consulta fallida hace más de 20 minutos.
 $pend = [];
