@@ -375,14 +375,18 @@ function paisDe(x) {
   const pm = PAIS_MEDIO[x.feed] || (MEDIOS_COL.has(x.feed) ? 'CO' : ''); if (pm && PAIS_LOCAL.test(t + ' ' + s)) { suma(pm, pm === 'CO' ? 3 : 2); apoyo[pm] = 1; }
   const orden = Object.entries(sc).sort((a, b) => b[1] - a[1]);
   if (orden.length && orden[0][0] === 'CO') return null;
-  if (!orden.length || orden[0][1] < 2 || (orden[1] && orden[1][1] * 2 > orden[0][1])) return null;
   // v145: un país nombrado una sola vez y solo en el resumen no basta (p. ej. "estados de EE. UU." con México de pasada)
-  const c = orden[0][0]; if (!apoyo[c] && (enRes[c] || 0) < 3) return null;
-  return c;   // v145: la bandera sale aunque el título nombre el país (antes se omitía y muchas notas quedaban sin bandera)
+  const firme = ([c, v]) => v >= 2 && (apoyo[c] || (enRes[c] || 0) >= 3);
+  if (!orden.length || !firme(orden[0])) return null;
+  // v145: la bandera sale aunque el título nombre el país (antes se omitía y muchas notas quedaban sin bandera)
+  if (!orden[1] || orden[1][1] * 2 <= orden[0][1]) return orden[0][0];
+  // Dos países que pesan parecido (EE. UU. y Cuba, Israel y Gaza): las dos banderas, si no hay un tercero cerca
+  if (orden[1][0] !== 'CO' && firme(orden[1]) && !(orden[2] && orden[2][1] * 2 > orden[1][1])) return orden[0][0] + '|' + orden[1][0];
+  return null;
 }
 const paisHtml = (x, sep) => {
-  const c = x.pais; if (!c || !PAIS_INFO[c]) return '';
-  return `<span class="pais" title="País de la noticia">${PAIS_BANDERA ? `<i aria-hidden="true">${banderaDe(c)}</i>` : ''}${esc(PAIS_INFO[c])}</span>${sep || ''}`;
+  const cs = String(x.pais || '').split('|').filter(c => PAIS_INFO[c]); if (!cs.length) return '';   // v145: puede traer dos países
+  return `<span class="pais" title="${cs.length > 1 ? 'Países' : 'País'} de la noticia">${PAIS_BANDERA ? `<i aria-hidden="true">${cs.map(banderaDe).join('')}</i>` : ''}${esc(cs.map(c => PAIS_INFO[c]).join(' y '))}</span>${sep || ''}`;
 };
 
 /* ---------- Mazo de tarjetas reutilizable (inicio y deportes) ----------

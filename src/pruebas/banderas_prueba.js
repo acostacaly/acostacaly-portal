@@ -38,7 +38,9 @@ caso('medio colombiano en Colombia', null, 'semana', 'Cámara aprueba la ley de 
 // Sin señal y medio sin país (BBC, DW, France 24): mejor nada que una bandera inventada
 caso('nota sin país en medio internacional', null, 'bbc', 'Por qué dormimos peor cuando hace calor', 'Los científicos explican qué pasa en el cerebro.');
 // Dos países que pesan parecido: nada
-caso('dos países parejos', null, 'dw', 'Reunión entre Francia y Alemania sobre defensa', 'París y Berlín discuten el gasto.');
+caso('dos países parejos: las dos banderas', 'FR|DE', 'dw', 'Reunión entre Francia y Alemania sobre defensa', 'París y Berlín discuten el gasto.');
+caso('tres países parejos: nada', null, 'elpais', 'México, Brasil y Canadá, un nuevo eje frente a Trump', '');
+caso('Colombia y otro país: nada', null, 'eltlatam', 'Turista colombiano herido en un funicular de Valparaíso, Chile', '');
 // Un país dicho una sola vez y solo en el resumen no basta
 caso('país de pasada en el resumen', null, 'wwwhatia', 'Cuatro estados demandan a nueve empresas de IA', 'La demanda pide frenar modelos que, según los fiscales, ya se usan incluso en México.');
 // La sección del enlace dice el país
