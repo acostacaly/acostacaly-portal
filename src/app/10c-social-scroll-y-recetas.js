@@ -10,10 +10,11 @@
 let recetas = null, rcLista = 'hoy';
 const rcOrden = {}, rcVistas = new Set(), RC_MOS = 12, RC_C = '#ff8a3d';
 async function cargarRecetas() {
-  const c = store.get('c:recetas2', null);
-  if (c && c.d && Date.now() - c.t < (c.d.sinFoto ? 2 : 24 * 60) * 60e3) recetas = c.d;
+  // v162: recetas nuevas cada día (recetas.php las trae de la fuente); la copia guardada solo sirve el mismo día.
+  const c = store.get('c:recetas3', null), hoy = ymd(new Date());
+  if (c && c.d && c.d.dia === hoy && Date.now() - c.t < (c.d.sinFoto ? 2 : 3 * 60) * 60e3) recetas = c.d;
   else {
-    try { const d = await getJSON('recetas.php?v=2', 40000); if (d && Array.isArray(d.recetas) && d.recetas.length) { d.sinFoto = d.recetas.filter(r => !r.img).length > d.recetas.length / 3; recetas = d; store.set('c:recetas2', { t: Date.now(), d }); } else if (c) recetas = c.d; }
+    try { const d = await getJSON('recetas.php?v=3&d=' + hoy, 40000); if (d && Array.isArray(d.recetas) && d.recetas.length) { d.sinFoto = d.recetas.filter(r => !r.img).length > d.recetas.length / 3; recetas = d; store.set('c:recetas3', { t: Date.now(), d }); } else if (c) recetas = c.d; }
     catch { if (c && c.d) recetas = c.d; }
   }
   rcPool.d = null;
@@ -22,20 +23,24 @@ async function cargarRecetas() {
 function rcPool() {   // { pool: {id: receta}, listas } con Navidad solo en su temporada
   if (!recetas || !Array.isArray(recetas.recetas) || !Array.isArray(recetas.listas)) return null;
   if (rcPool.d && rcPool.src === recetas) return rcPool.d;
-  const pool = {}; recetas.recetas.forEach(r => { if (r && r.id && r.t && Array.isArray(r.i) && Array.isArray(r.s)) pool[r.id] = r; });
+  const pool = {}; recetas.recetas.forEach(r => { if (r && r.id && r.t && Array.isArray(r.i) && Array.isArray(r.s) && (r.s.length || rcFuente(r))) pool[r.id] = r; });
   const mes = hoyCO().getMonth() + 1;
   const listas = recetas.listas.filter(l => !l.meses || l.meses.includes(mes)).map(l => ({ id: l.id, n: l.n, k: (l.k || []).filter(k => pool[k]) })).filter(l => l.k.length);
   rcPool.src = recetas;
   return (rcPool.d = Object.keys(pool).length ? { pool, listas } : null);
 }
+// v162: receta de otra fuente: solo se muestra con enlace válido a la receta original (allí está la preparación).
+const rcFuente = r => r && typeof r.fu === 'string' && /^https:\/\/www\.directoalpaladar\.com\//.test(r.fu) ? r.fu : '';
 const rcCat = (P, r) => { const l = P && P.listas.find(x => (r.c || []).includes(x.id)); return l ? l.n : 'Receta'; };
 const rcTiempo = m => !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
 const rcMeta = r => [rcTiempo(r.m), r.p ? r.p + (r.p === 1 ? ' porción' : ' porciones') : '', r.f].filter(Boolean).join(' · ');
 // Foto del plato con respaldo: si no hay o no carga, queda el emoji sobre un degradado del color de la receta.
 const rcFoto = (r, cls) => `<span class="rc-img${cls ? ' ' + cls : ''}" style="--h:${semilla(r.id) % 360}"><em aria-hidden="true">${esc(r.e || '🍽️')}</em>${r.img ? `<img src="${esc(r.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</span>`;
 // Selección del día: la misma durante el día, distinta cada día; en diciembre la primera es navideña.
-function rcParaHoy(P) {
-  const hoy = ymd(hoyCO()), todos = shuffle(Object.keys(P.pool), mulberry32(semilla('rc' + hoy)));
+function rcParaHoy(P) {   // v162: primero las recién publicadas (de la más nueva a la más vieja de la semana)
+  const hoy = ymd(hoyCO()), sem = Date.now() / 1000 - 7 * 86400;
+  const nuevas = Object.keys(P.pool).filter(k => P.pool[k].n > sem).sort((a, b) => P.pool[b].n - P.pool[a].n).slice(0, 6);
+  const todos = nuevas.concat(shuffle(Object.keys(P.pool).filter(k => !nuevas.includes(k)), mulberry32(semilla('rc' + hoy))));
   const nav = P.listas.find(l => l.id === 'navidad');
   if (nav) { const i = todos.findIndex(k => nav.k.includes(k)); if (i > 0) todos.unshift(todos.splice(i, 1)[0]); }
   return todos.slice(0, 16);
@@ -67,12 +72,13 @@ function pintarRecetas() {
     <div class="so-car so-rc">${ks.slice(0, RC_MOS).map((k, i) => { const r = P.pool[k]; return `<button class="src" data-rck="${esc(k)}" style="--i:${i}">${rcFoto(r)}${marcaReceta(k)}<b>${esc(r.t)}</b><small>${esc([rcTiempo(r.m), r.r].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-rcsor>Sorpréndeme</button><button class="btn" data-rcotras>Ver otras ↻</button></div>
     ${temaIr('recetas', 'Todas las recetas, con buscador por ingrediente')}
-    <p class="so-atr">Recetas del portal Hoy. Fotos de los platos: <a href="https://es.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (Wikimedia Commons).</p>`;
+    ${RC_ATR}`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) { car._desl = 0; marcarDesliza(car); }
 }
+const RC_ATR = `<p class="so-atr">Recetas nuevas cada día de <a href="https://www.directoalpaladar.com" target="_blank" rel="noopener">Directo al Paladar</a>, más las del portal Hoy (fotos de <a href="https://es.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>).</p>`;
 function rcTexto(r) {   // la receta en texto plano, para compartirla por WhatsApp o copiarla
-  return `${r.t}\n${rcMeta(r)}\n\nIngredientes:\n${r.i.map(x => '• ' + x).join('\n')}\n\nPreparación:\n${r.s.map((x, i) => `${i + 1}. ${x}`).join('\n')}${r.tip ? `\n\nConsejo: ${r.tip}` : ''}\n\nReceta de Hoy. · acostacaly.com`;
+  return `${r.t}\n${rcMeta(r)}\n\nIngredientes:\n${r.i.map(x => '• ' + x).join('\n')}${r.s.length ? `\n\nPreparación:\n${r.s.map((x, i) => `${i + 1}. ${x}`).join('\n')}` : rcFuente(r) ? `\n\nPreparación paso a paso: ${rcFuente(r)}` : ''}${r.tip ? `\n\nConsejo: ${r.tip}` : ''}\n\n${rcFuente(r) ? 'Receta de ' + (r.fn || 'la fuente') + ' · vista en Hoy. · acostacaly.com' : 'Receta de Hoy. · acostacaly.com'}`;
 }
 function rcFicha(c, s, r, otra) {
   rcVistas.add(r.id);
@@ -82,7 +88,7 @@ function rcFicha(c, s, r, otra) {
     <h4 class="rc-h">Ingredientes <small>toca para tachar lo que ya tienes</small></h4>
     <ul class="rc-ing">${r.i.map((x, i) => `<li><button data-rci="${i}"><i></i><span>${esc(x)}</span></button></li>`).join('')}</ul>
     <h4 class="rc-h">Preparación</h4>
-    <ol class="rc-pas">${r.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    ${r.s.length ? `<ol class="rc-pas">${r.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : `<p class="rc-fu">El paso a paso está en la receta original de ${esc(r.fn || 'la fuente')}.</p><a class="btn pri rc-fub" href="${esc(rcFuente(r))}" target="_blank" rel="noopener">Ver la preparación ↗</a>`}
     ${r.tip ? `<div class="rc-tip"><b>Consejo</b><span>${esc(r.tip)}</span></div>` : ''}
     <div class="mi-g" data-rcgf></div>
     <div class="pie"><button class="btn pri" data-rccomp>Compartir receta</button>${otra ? '<button class="btn" data-rcotra>Otra receta ↻</button>' : ''}${r.wu && /^https:\/\/(es|en)\.(m\.)?wikipedia\.org\//.test(r.wu) ? `<a class="btn" href="${esc(r.wu)}" target="_blank" rel="noopener">El plato en Wikipedia ↗</a>` : ''}</div>`;

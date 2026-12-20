@@ -255,7 +255,7 @@ function pintaRecetas(c) {
     tmFiltra(c, '.tm-grc .src');
     const inp = c.querySelector('.tm-bus input'); if (inp && inp.value) inp.oninput();
   };
-  c.innerHTML = `${tmBuscar('Busca por plato o ingrediente')}${tmChips(chips, tmRec, 'data-rt')}<div class="tm-v"></div><p class="so-atr">Recetas del portal Hoy. Fotos de los platos: <a href="https://es.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (Wikimedia Commons).</p>`;
+  c.innerHTML = `${tmBuscar('Busca por plato o ingrediente')}${tmChips(chips, tmRec, 'data-rt')}<div class="tm-v"></div>${RC_ATR}`;
   pinta();
   c.onclick = e => {
     const t = e.target.closest('[data-rt]'); if (t) { tmRec = t.dataset.rt; c.querySelectorAll('[data-rt]').forEach(b => b.classList.toggle('on', b === t)); metrica('tema_recetas:' + tmRec); pinta(); return; }

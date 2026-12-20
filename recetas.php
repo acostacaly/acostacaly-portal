@@ -1,6 +1,6 @@
 <?php
 /**
- * Recetas (v137).
+ * Recetas (v137; v162 suma recetas nuevas cada día, ver abajo).
  * La lista es propia y vive en lib/recetas.json (ingredientes, pasos y un consejo escritos para el portal).
  * Este archivo le suma a cada receta una foto del plato tomada del resumen de su artículo en Wikipedia en español
  * (campo "w": uno o varios títulos, se prueba en orden; "en:" delante = Wikipedia en inglés). Lo encontrado queda en cache/recetas-fotos.json y no se
@@ -14,9 +14,10 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/recetas.json';
-$CF = "$DIR/recetas-v4.json"; $FF = "$DIR/recetas-fotos4.json"; $LK = "$DIR/recetas.lock";
-$fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 86400;
-if ($fresco) { header('Cache-Control: public, max-age=3600'); readfile($CF); exit; }
+$CF = "$DIR/recetas-v5.json"; $FF = "$DIR/recetas-fotos4.json"; $LK = "$DIR/recetas.lock"; $NF = "$DIR/recetas-nuevas.json";
+// v162: la copia armada dura 3 horas; las recetas nuevas se buscan cada 6 horas (abajo).
+$fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 3 * 3600 && date('Y-m-d', filemtime($CF)) === date('Y-m-d');
+if ($fresco) { header('Cache-Control: public, max-age=1800'); readfile($CF); exit; }
 
 $base = json_decode((string) @file_get_contents($BASE), true);
 if (!$base || empty($base['recetas'])) { http_response_code(503); echo '{"error":"sin lista"}'; exit; }
@@ -84,17 +85,116 @@ if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
     @unlink($LK);
 }
 
-$out = ['v' => $base['v'] ?? 1, 'listas' => $base['listas'], 'recetas' => []];
+/* ---------- v162: recetas nuevas cada día ----------
+ * Directo al Paladar publica recetas a diario. Del RSS se toman las entradas nuevas, se abre cada página y se lee su
+ * ficha de receta (datos estructurados schema.org Recipe): nombre, foto, ingredientes, tiempo, porciones y la entradilla.
+ * La preparación NO se copia: la ficha enlaza a la receta original. Lo que no es receta queda marcado para no abrirlo otra vez.
+ * Se guardan las de los últimos 90 días (máx. 150) en cache/recetas-nuevas.json; las 47 propias quedan de respaldo.
+ */
+$FUENTES_RC = [
+    'dp' => ['n' => 'Directo al Paladar', 'rss' => 'https://www.directoalpaladar.com/index.xml', 'host' => '#^https://www\.directoalpaladar\.com/#'],
+];
+$nuevas = is_file($NF) ? (json_decode((string) @file_get_contents($NF), true) ?: []) : [];
+$nuevas += ['r' => [], 'no' => [], 't' => 0, 'diag' => []];
+function limpiaRc($t) { return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $t), ENT_QUOTES | ENT_HTML5, 'UTF-8'))); }
+function minutosRc($d) {   // ISO 8601 (PT1H20M) a minutos
+    if (!is_string($d) || !preg_match('/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/i', $d, $m)) return 0;
+    return (int) ($m[1] ?? 0) * 1440 + (int) ($m[2] ?? 0) * 60 + (int) ($m[3] ?? 0);
+}
+function buscaRecipe($j) {   // el nodo @type Recipe dentro de un JSON-LD (suelto, en lista o en @graph)
+    if (!is_array($j)) return null;
+    $t = $j['@type'] ?? null;
+    if ($t === 'Recipe' || (is_array($t) && in_array('Recipe', $t, true))) return $j;
+    foreach ((isset($j['@graph']) ? (array) $j['@graph'] : (array_keys($j) === range(0, count($j) - 1) ? $j : [])) as $x) { $r = buscaRecipe($x); if ($r) return $r; }
+    return null;
+}
+function catRc($url, $txt) {   // a qué lista del portal va
+    $u = strtolower($url . ' ' . $txt); $c = [];
+    if (preg_match('/navide|navidad|nochebuena|roscon|turr[oó]n|polvor[oó]n|mantecad/u', $u)) $c[] = 'navidad';
+    if (preg_match('#/postres|/reposteria|tarta|bizcocho|galleta|helado|flan|pastel|dulce#u', $u)) $c[] = 'postre';
+    elseif (preg_match('#/bebidas|/cocteles|c[oó]ctel|batido|smoothie|zumo|limonada#u', $u)) $c[] = 'bebida';
+    elseif (preg_match('#/desayun|tostada|tortitas|huevos revueltos#u', $u)) $c[] = 'desayuno';
+    elseif (preg_match('#/sopas|/cremas|sopa|crema de|caldo|guiso|potaje|estofado#u', $u)) $c[] = 'sopa';
+    elseif (preg_match('#/aperitivos|/entrantes|/tapas|aperitivo|entrante|croqueta|empanad|dip|canap#u', $u)) $c[] = 'antojo';
+    else $c[] = 'almuerzo';
+    return $c;
+}
+$EMO_RC = ['postre' => '🍰', 'bebida' => '🥤', 'desayuno' => '🍳', 'sopa' => '🍲', 'antojo' => '🥟', 'almuerzo' => '🍽️', 'navidad' => '🎄'];
+if ($ahora - (int) $nuevas['t'] > 6 * 3600 && !(is_file("$LK.n") && $ahora - filemtime("$LK.n") < 90)) {
+    @touch("$LK.n"); $diag = [];
+    foreach ($FUENTES_RC as $fk => $F) {
+        $rs = traerRc(['rss' => $F['rss']])['rss']; $diag[$fk . '_rss'] = $rs[0];
+        if ($rs[0] !== 200) continue;
+        $x = @simplexml_load_string($rs[1], 'SimpleXMLElement', LIBXML_NOCDATA); if (!$x) { $diag[$fk . '_rss'] = 'xml'; continue; }
+        $links = [];
+        foreach ($x->channel->item as $it) {
+            $l = trim((string) $it->link); if (!preg_match($F['host'], $l)) continue;
+            $id = $fk . '-' . substr(preg_replace('/[^a-z0-9-]/', '', basename(parse_url($l, PHP_URL_PATH))), 0, 60);
+            if (isset($nuevas['r'][$id]) || isset($nuevas['no'][$id])) continue;
+            $links[$id] = [$l, strtotime((string) $it->pubDate) ?: $ahora];
+        }
+        $links = array_slice($links, 0, 16, true); $diag[$fk . '_nuevos'] = count($links); $ok = 0;
+        foreach (array_chunk($links, 6, true) as $lote) {
+            $res = traerRc(array_map(fn($v) => $v[0], $lote));
+            foreach ($lote as $id => [$l, $fecha]) {
+                [$co, $html] = $res[$id];
+                if ($co !== 200) continue;                          // falló: se reintenta en la próxima vuelta
+                $rec = null;
+                if (preg_match_all('#<script[^>]+application/ld\+json[^>]*>(.*?)</script>#si', $html, $mm))
+                    foreach ($mm[1] as $js) { $rec = buscaRecipe(json_decode(trim($js), true)); if ($rec) break; }
+                $ing = $rec ? array_values(array_filter(array_map('limpiaRc', (array) ($rec['recipeIngredient'] ?? [])))) : [];
+                if (!$rec || count($ing) < 2) { $nuevas['no'][$id] = $ahora; continue; }
+                $img = $rec['image'] ?? '';
+                if (is_array($img)) $img = isset($img['url']) ? $img['url'] : (is_array($img[0] ?? null) ? ($img[0]['url'] ?? '') : ($img[0] ?? ''));
+                $img = preg_match('#^https://[^\s"<>]+$#', (string) $img) ? (string) $img : '';
+                $t = limpiaRc($rec['name'] ?? '');
+                if ($t === '') { $nuevas['no'][$id] = $ahora; continue; }
+                $d = limpiaRc($rec['description'] ?? '');
+                if (mb_strlen($d) > 220) $d = rtrim(mb_substr($d, 0, 217), " ,.;:") . '…';
+                $yl = $rec['recipeYield'] ?? ''; if (is_array($yl)) $yl = $yl[0] ?? ''; $p = (int) preg_replace('/\D.*$/', '', ltrim((string) $yl));
+                $m = minutosRc($rec['totalTime'] ?? '') ?: (minutosRc($rec['prepTime'] ?? '') + minutosRc($rec['cookTime'] ?? ''));
+                $c = catRc($l, $t . ' ' . (is_array($rec['recipeCategory'] ?? null) ? implode(' ', $rec['recipeCategory']) : ($rec['recipeCategory'] ?? '')));
+                $r = ['id' => $id, 't' => $t, 'c' => $c, 'e' => $EMO_RC[$c[count($c) - 1]] ?? '🍽️', 'r' => $F['n'], 'i' => array_slice($ing, 0, 30), 's' => [],
+                    'fu' => $l, 'fn' => $F['n'], 'n' => $fecha];
+                if ($m > 0 && $m < 2000) $r['m'] = $m;
+                if ($p > 0 && $p < 40) $r['p'] = $p;
+                if ($d !== '') $r['d'] = $d;
+                if ($img) $r['img'] = $img;
+                $nuevas['r'][$id] = $r; $ok++;
+            }
+        }
+        $diag[$fk . '_recetas'] = $ok;
+    }
+    // solo los últimos 90 días, máximo 150; las marcas de "no es receta" duran 30 días
+    $nuevas['r'] = array_filter($nuevas['r'], fn($r) => $ahora - $r['n'] < 90 * 86400);
+    uasort($nuevas['r'], fn($a, $b) => $b['n'] <=> $a['n']);
+    $nuevas['r'] = array_slice($nuevas['r'], 0, 150, true);
+    $nuevas['no'] = array_filter($nuevas['no'], fn($t) => $ahora - $t < 30 * 86400);
+    $nuevas['t'] = $ahora; $nuevas['diag'] = $diag;
+    @file_put_contents($NF, json_encode($nuevas, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
+    @unlink("$LK.n");
+}
+
+// Listas: "Nuevas" primero; en cada lista van primero las recetas nuevas y las propias solo rellenan hasta 12.
+$rn = array_values($nuevas['r']);
+$listas = [];
+if (count($rn) >= 3) $listas[] = ['id' => 'nuevas', 'n' => 'Recién publicadas', 'k' => array_map(fn($r) => $r['id'], array_slice($rn, 0, 20))];
+foreach ($base['listas'] as $l) {
+    $k = []; foreach ($rn as $r) if (in_array($l['id'], $r['c'], true)) $k[] = $r['id'];
+    $falta = max(0, 12 - count($k));
+    $l['k'] = array_merge($k, array_slice($l['k'], 0, $falta ?: (count($k) < 6 ? 6 : 0)));
+    if ($l['k']) $listas[] = $l;
+}
+$out = ['v' => $base['v'] ?? 1, 'dia' => date('Y-m-d'), 'act' => date('c', (int) $nuevas['t']), 'fuentes' => $nuevas['diag'], 'listas' => $listas, 'recetas' => $rn];
 foreach ($base['recetas'] as $r) {
     unset($r['w']);
     $f = $fotos[$r['id']] ?? [];
     if (!empty($f['img'])) { $r['img'] = $f['img']; if (!empty($f['u'])) $r['wu'] = $f['u']; }
     $out['recetas'][] = $r;
 }
-$conFoto = count(array_filter($out['recetas'], fn($r) => !empty($r['img'])));
 $txt = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-// Mientras falten fotos por consultas fallidas no se guarda la copia de 24 h y la respuesta dura poco en la CDN.
+// Mientras falten fotos por consultas fallidas no se guarda la copia y la respuesta dura poco en la CDN.
 $faltan = count(array_filter($fotos, fn($f) => !empty($f['f']))) + $sinMirar;
 if (!$faltan) @file_put_contents($CF, $txt, LOCK_EX);
-header('Cache-Control: public, max-age=' . ($faltan ? 120 : 3600));
+header('Cache-Control: public, max-age=' . ($faltan ? 120 : 1800));
 echo $txt;
