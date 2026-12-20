@@ -29,6 +29,23 @@ $('#menu').addEventListener('click', e => {
   if (b.dataset.ir === tabActual) { reiniciarSeccion(tabActual); return; }   // tocar de nuevo el ícono activo = volver al inicio de esa sección
   irTab(b.dataset.ir);
 });
+/* La barra de abajo siempre a la vista: la app ocupa la pantalla fija (position:fixed) y nada
+   debe correr la página ni el contenedor. Si algo los corre (el teclado, un scrollIntoView,
+   volver de segundo plano o la barra del navegador que aparece), se devuelven a cero. */
+{ const app = $('#app');
+  const escribiendo = () => { const a = document.activeElement; return !!a && (a.matches('input,textarea,select') || a.isContentEditable); };
+  const fijarVista = () => {
+    const se = document.scrollingElement || document.documentElement;
+    if ((se.scrollTop || se.scrollLeft) && !escribiendo()) se.scrollTo(0, 0);
+    if (document.body.scrollTop && !escribiendo()) document.body.scrollTop = 0;
+    if (app.scrollTop || app.scrollLeft) { app.scrollTop = 0; app.scrollLeft = 0; }
+  };
+  const luego = () => requestAnimationFrame(fijarVista);
+  addEventListener('scroll', e => { const t = e.target; if (t === document || t === document.body || t === app) fijarVista(); }, { capture: true, passive: true });
+  ['resize', 'pageshow', 'focusout', 'orientationchange'].forEach(ev => addEventListener(ev, luego));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) luego(); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', luego);
+  }
 { const h = location.hash.slice(1), r = location.pathname.split('/')[1] || '';   // /finanzas/ o un enlace viejo (#juegos) abren su sección
   const id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h) || (TAB_HASH[window.HOY_TAB] && window.HOY_TAB) || Object.keys(TAB_HASH).find(k => TAB_HASH[k] === r);
   if (h) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { fallo(e); }

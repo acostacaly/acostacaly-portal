@@ -96,9 +96,9 @@ svg{flex:none}
 /* ============ FONDO DE ESCRITORIO + CONTENEDOR DE APP ============ */
 .fondo{position:fixed;inset:0;background:center/cover no-repeat;filter:blur(46px) saturate(1.25) brightness(.42);transform:scale(1.2);opacity:0;transition:opacity 1.2s}
 .fondo.on{opacity:1}
-.app{position:relative;z-index:1;height:100vh;height:100dvh;width:100%;max-width:780px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;isolation:isolate}
+.app{position:fixed;inset:0;z-index:1;width:100%;max-width:780px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;overflow:clip;isolation:isolate}
 @media (min-width:820px) and (min-height:620px){
-  .app{height:calc(100vh - 36px);height:calc(100dvh - 36px);margin:18px auto;border-radius:30px;border:1px solid rgba(255,255,255,.07);box-shadow:0 40px 100px rgba(0,0,0,.55)}
+  .app{inset:18px 0;margin:0 auto;border-radius:30px;border:1px solid rgba(255,255,255,.07);box-shadow:0 40px 100px rgba(0,0,0,.55)}
   [data-theme=light] .app{border-color:rgba(0,0,0,.06);box-shadow:0 30px 80px rgba(0,0,0,.18)}
 }
 
@@ -2303,7 +2303,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=142" defer onerror="__reparar()"></script>
+<script src="app.js?v=143" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {
