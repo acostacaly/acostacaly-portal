@@ -39,6 +39,12 @@ caso('medio colombiano en Colombia', null, 'semana', 'Cámara aprueba la ley de 
 caso('nota sin país en medio internacional', null, 'bbc', 'Por qué dormimos peor cuando hace calor', 'Los científicos explican qué pasa en el cerebro.');
 // Dos países que pesan parecido: nada
 caso('dos países parejos', null, 'dw', 'Reunión entre Francia y Alemania sobre defensa', 'París y Berlín discuten el gasto.');
+// Un país dicho una sola vez y solo en el resumen no basta
+caso('país de pasada en el resumen', null, 'wwwhatia', 'Cuatro estados demandan a nueve empresas de IA', 'La demanda pide frenar modelos que, según los fiscales, ya se usan incluso en México.');
+// La sección del enlace dice el país
+caso('sección de Infobae', 'SV', 'infobaelat', 'Gobierno anuncia nuevo plan de becas universitarias', '', 'https://www.infobae.com/el-salvador/2026/12/19/plan-becas/');
+caso('sección nacional de un medio chileno', 'CL', 'latercera', 'Corte rechaza recurso de la empresa sanitaria', '', 'https://www.latercera.com/nacional/noticia/corte-rechaza/');
+caso('persona en el título', 'US', 'cnn', 'Vance enfrenta abucheos en un encuentro de jóvenes conservadores', '');
 console.log(`✓ banderas: ${n} casos`);
 
 if (process.argv[2]) {

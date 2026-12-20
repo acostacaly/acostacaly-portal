@@ -246,7 +246,7 @@ const PAIS_LISTA = [
   ['UY', 'Uruguay', ['uruguay'], ['uruguay*'], ['montevideo'], []],
   ['PY', 'Paraguay', ['paraguay'], ['paraguay*'], [], []],
   ['MX', 'México', ['mexico'], ['mexican*'], ['cdmx', 'ciudad de mexico', 'valle de mexico', 'monterrey', 'tijuana', 'cancun', 'acapulco', 'jalisco', 'sinaloa', 'nuevo leon', 'oaxaca', 'chiapas', 'michoacan', 'tamaulipas', 'veracruz', 'baja california', 'quintana roo', 'culiacan'], ['sheinbaum', 'lopez obrador', 'amlo', 'pemex']],
-  ['US', 'Estados Unidos', ['estados unidos', 'ee. uu.', 'ee.uu.', 'eeuu', 'ee uu'], ['estadounidense', 'estadounidenses', 'norteamerican*'], ['washington', 'nueva york', 'new york', 'miami', 'los angeles', 'california', 'texas', 'florida', 'chicago', 'las vegas', 'nueva jersey', 'boston', 'filadelfia', 'atlanta', 'houston', 'arizona', 'luisiana', 'ohio', 'michigan', 'wall street', 'silicon valley'], ['trump', 'casa blanca', 'pentagono', 'fbi']],
+  ['US', 'Estados Unidos', ['estados unidos', 'ee. uu.', 'ee.uu.', 'eeuu', 'ee uu'], ['estadounidense', 'estadounidenses', 'norteamerican*'], ['washington', 'nueva york', 'new york', 'miami', 'los angeles', 'california', 'texas', 'florida', 'chicago', 'las vegas', 'nueva jersey', 'boston', 'filadelfia', 'atlanta', 'houston', 'arizona', 'luisiana', 'ohio', 'michigan', 'wall street', 'silicon valley'], ['trump', 'casa blanca', 'pentagono', 'fbi', 'jd vance', 'vance', 'marco rubio', 'hegseth', 'epstein', 'patrulla fronteriza']],
   ['CA', 'Canadá', ['canada'], ['canadiense', 'canadienses'], ['toronto', 'ottawa', 'montreal', 'vancouver', 'quebec'], []],
   ['CU', 'Cuba', ['cuba'], ['cuban*'], ['la habana'], []],
   ['DO', 'República Dominicana', ['republica dominicana'], ['dominican*'], ['santo domingo', 'punta cana'], []],
@@ -258,7 +258,7 @@ const PAIS_LISTA = [
   ['HN', 'Honduras', ['honduras'], ['honduren*'], ['tegucigalpa', 'san pedro sula'], []],
   ['GT', 'Guatemala', ['guatemala'], ['guatemaltec*'], [], []],
   ['HT', 'Haití', ['haiti'], ['haitian*'], ['puerto principe'], []],
-  ['ES', 'España', ['espana'], ['espanola', 'espanolas', 'espanoles'], ['madrid', 'barcelona', 'sevilla', 'malaga', 'bilbao', 'zaragoza', 'alicante', 'valladolid', 'cadiz', 'murcia', 'cataluna', 'catalunya', 'andalucia', 'galicia', 'pais vasco', 'euskadi', 'extremadura', 'asturias', 'cantabria', 'navarra', 'aragon', 'canarias', 'tenerife', 'gran canaria', 'baleares', 'mallorca', 'ibiza', 'castilla y leon', 'castilla-la mancha', 'comunidad valenciana', 'comunitat valenciana', 'ceuta', 'melilla'], ['catalana', 'catalanes', 'catalanas', 'puigdemont', 'feijoo', 'pedro sanchez', 'psoe', 'pp', 'vox', 'abascal', 'ayuso', 'moncloa', 'generalitat', 'parlament', 'govern', 'congreso de los diputados', 'junta electoral central', 'guardia civil', 'mossos', 'felipe vi']],
+  ['ES', 'España', ['espana'], ['espanola', 'espanolas', 'espanoles'], ['madrid', 'barcelona', 'sevilla', 'malaga', 'bilbao', 'zaragoza', 'alicante', 'valladolid', 'cadiz', 'murcia', 'cataluna', 'catalunya', 'andalucia', 'galicia', 'pais vasco', 'euskadi', 'extremadura', 'asturias', 'cantabria', 'navarra', 'aragon', 'canarias', 'tenerife', 'gran canaria', 'baleares', 'mallorca', 'ibiza', 'castilla y leon', 'castilla-la mancha', 'comunidad valenciana', 'comunitat valenciana', 'ceuta', 'melilla'], ['catalana', 'catalanes', 'catalanas', 'puigdemont', 'feijoo', 'pedro sanchez', 'psoe', 'pp', 'vox', 'abascal', 'ayuso', 'moncloa', 'generalitat', 'parlament', 'govern', 'congreso de los diputados', 'junta electoral central', 'guardia civil', 'guardias civiles', 'mossos', 'felipe vi']],
   ['PT', 'Portugal', ['portugal'], ['portuguesa', 'portuguesas', 'portugueses'], ['lisboa', 'oporto'], []],
   ['FR', 'Francia', ['francia'], ['francesa', 'francesas', 'franceses'], ['paris', 'marsella', 'lyon', 'niza', 'burdeos', 'toulouse'], ['macron']],
   ['DE', 'Alemania', ['alemania'], ['alemana', 'alemanas', 'alemanes'], ['berlin', 'munich', 'hamburgo', 'frankfurt', 'francfort'], ['merz', 'bundestag']],
@@ -315,6 +315,7 @@ const PAIS_LISTA = [
   ['DZ', 'Argelia', ['argelia'], ['argelin*'], ['argel'], []],
   ['ET', 'Etiopía', ['etiopia'], ['etiope', 'etiopes'], ['adis abeba'], []],
   ['SS', 'Sudán del Sur', ['sudan del sur'], [], ['juba'], []],
+  ['CD', 'RD Congo', ['republica democratica del congo', 'rdc'], ['congoles', 'congolena', 'congolenos', 'congolenas'], ['kinshasa', 'goma'], []],
   ['SD', 'Sudán', ['sudan'], [], ['jartum'], []],
   ['VA', 'Vaticano', ['vaticano', 'ciudad del vaticano'], [], [], ['papa leon', 'santa sede']],
 ];
@@ -361,17 +362,19 @@ const banderaDe = c => String.fromCodePoint(...[...c].map(l => 0x1F1E6 + l.charC
 const PAIS_MEDIO = { lanacion: 'AR', clarin: 'AR', latercera: 'CL', universalmx: 'MX', eluniverso: 'EC', elmundo: 'ES', europapress: 'ES' };
 const PAIS_LOCAL = /(^|[^a-z])(gobierno|ministr[oa]s?|ministerio|alcald|intendent|gobernador|provincia|municipi|policia|fiscal|jue(z|za|ces)|tribunal|senado|senador|diputad|congreso|camara de|elecciones|tarifa|inflacion|salario|presidente|presidenta|oposicion|reforma|corte suprema|hospital|colectivo|subte|metro de|bono|jubilad|pension|impuesto|aguinaldo|sindicato|paro|huelga|carabineros|gendarmeria|boletin oficial)/;
 function paisDe(x) {
-  const t = _norm(x.title), s = _norm(x.summary), sc = {};
+  const t = _norm(x.title), s = _norm(x.summary), sc = {}, enRes = {}, apoyo = {};
   const suma = (c, w) => { sc[c] = (sc[c] || 0) + w; };
-  for (const m of t.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w * 2); }
-  for (const m of s.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w); }
-  const ag = PAIS_AGENCIA.exec(s); if (ag) { const e = PAIS_TERM[ag[1].trim()]; if (e && e[2]) suma(e[0], 4); }
-  for (const [re, c] of PAIS_URL) if (re.test(x.link || '')) { suma(c, 3); break; }
-  const pm = PAIS_MEDIO[x.feed]; if (pm && PAIS_LOCAL.test(t + ' ' + s)) suma(pm, 2);
+  for (const m of t.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w * 2); apoyo[c] = 1; }
+  for (const m of s.matchAll(PAIS_RE)) { const [c, w] = PAIS_TERM[m[2]]; suma(c, w); enRes[c] = (enRes[c] || 0) + w; }
+  const ag = PAIS_AGENCIA.exec(s); if (ag) { const e = PAIS_TERM[ag[1].trim()]; if (e && e[2]) { suma(e[0], 4); apoyo[e[0]] = 1; } }
+  for (const [re, c] of PAIS_URL) if (re.test(x.link || '')) { suma(c, 3); apoyo[c] = 1; break; }
+  const pm = PAIS_MEDIO[x.feed]; if (pm && PAIS_LOCAL.test(t + ' ' + s)) { suma(pm, 2); apoyo[pm] = 1; }
   if ((sc.CO || 0) >= 2) return null;   // tiene que ver con Colombia: no hace falta
   const orden = Object.entries(sc).sort((a, b) => b[1] - a[1]);
   if (!orden.length || orden[0][1] < 2 || (orden[1] && orden[1][1] * 2 > orden[0][1])) return null;
-  return orden[0][0];   // v145: la bandera sale aunque el título nombre el país (antes se omitía y muchas notas quedaban sin bandera)
+  // v145: un país nombrado una sola vez y solo en el resumen no basta (p. ej. "estados de EE. UU." con México de pasada)
+  const c = orden[0][0]; if (!apoyo[c] && (enRes[c] || 0) < 3) return null;
+  return c;   // v145: la bandera sale aunque el título nombre el país (antes se omitía y muchas notas quedaban sin bandera)
 }
 const paisHtml = (x, sep) => {
   const c = x.pais; if (!c || !PAIS_INFO[c]) return '';
