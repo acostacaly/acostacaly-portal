@@ -140,9 +140,11 @@ const feedSocial = (() => {
     return h ? { html: `${cab('En cines esta semana', btnVer('Cartelera', tema('peliculas')), '#e50914')}${h}` } : null; };
   const sVers = () => htmlVersiculo() ? { html: `<div id="sVers">${htmlVersiculo()}</div>` } : null;
   function sGoogle() {
-    const G = S().google || []; if (G.length < 4) return null;
+    // v149: sin repetir lo que ya sale en «Por qué es tendencia» (las primeras con foto); el puesto es el de Google.
+    const T = S().google || [], ya = new Set(porQueItems().filter(t => !pqMala.has(t.img)).slice(0, 6).map(t => t.g));
+    const G = (ya.size >= 3 ? T.filter(g => !ya.has(g)) : T).slice(0, 8); if (G.length < 4) return null;
     const a = act((b, i) => { const l = notasTrend(G[i]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); });
-    return { html: `${cab('Lo más buscado en Google', btnVer('Tendencias', tema('tendencias')), '#4cc3ff')}<div class="so-gg">${G.slice(0, 8).map((g, i) => `<button class="sg" data-sa="${a}" data-i="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` };
+    return { html: `${cab(ya.size >= 3 ? 'Más búsquedas en Google' : 'Lo más buscado en Google', btnVer('Tendencias', tema('tendencias')), '#4cc3ff')}<div class="so-gg">${G.map((g, i) => `<button class="sg" data-sa="${a}" data-i="${i}"><span class="sg-n">${T.indexOf(g) + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` };
   }
   function sPorQue() {
     const L = porQueItems().filter(t => !pqMala.has(t.img)).slice(0, 6); if (L.length < 3) return null;
@@ -298,7 +300,7 @@ const feedSocial = (() => {
     armar(yaPuestos) {
       raiz = $('#sFeed'); if (!raiz) return;
       lista = raiz.querySelector('.fd-lista'); cola = raiz.querySelector('.fd-fin');
-      if (!verEntrar && 'IntersectionObserver' in window) verEntrar = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('fd-in'); verEntrar.unobserve(x.target); } }), { root: scroller, rootMargin: '0px 0px -8% 0px' });
+      if (!verEntrar && 'IntersectionObserver' in window) verEntrar = new IntersectionObserver(es => es.forEach(x => { if (x.isIntersecting) { x.target.classList.add('fd-in'); verEntrar.unobserve(x.target); } }), { root: scroller, rootMargin: '0px 0px 12% 0px' });   // v149: entran un poco antes de verse (al bajar rápido no quedan vacíos)
       if (obsCola) obsCola.disconnect();
       if ('IntersectionObserver' in window) { obsCola = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) alimentar(); }, { root: scroller, rootMargin: '0px 0px 1400px 0px' }); obsCola.observe(cola); }
       lista.innerHTML = ''; cola.hidden = false;
