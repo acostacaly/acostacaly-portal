@@ -2210,6 +2210,15 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
 /* v147: revisión de UX. Los partidos de Deportes ya no tienen su propia caja con desplazamiento dentro de la página
    (en celular el dedo quedaba atrapado en la lista y costaba llegar a las noticias): la lista crece y se baja con la página. */
 .dep-cont{max-height:none;overflow:visible;margin:0;padding:0}
+/* v152: tendencias del inicio una sola vez (título con enlace cuando abajo están las tarjetas) y "Mi equipo" como
+   botón pequeño mientras no hay club elegido. */
+.tz-sub{flex:1 1 auto;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tz-ver{flex:none;font-size:13px;font-weight:600;color:var(--a3);padding:6px 2px}
+#dMiEq.me-sin{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+#dMiEq.me-sin::before,#dMiEq.me-sin::after{display:none}
+.me-chip{align-self:flex-start;display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:8px 15px 8px 12px;border-radius:99px;font-size:13.5px;font-weight:600;color:var(--text);background:var(--card);border:1px dashed color-mix(in srgb,var(--a1) 55%,var(--line))}
+.me-chip svg{width:17px;height:17px;color:var(--a1)}
+.me-chip:hover{border-style:solid}
 </style>
 </head>
 <body>
@@ -2396,7 +2405,7 @@ button.tasa.oro .oro-c:first-child .k::after{content:" ›";color:#e0a526}
   setTimeout(function () { if (!window.__appOk) __reparar(); }, 15000);
 })();
 </script>
-<script src="app.js?v=151" defer onerror="__reparar()"></script>
+<script src="app.js?v=152" defer onerror="__reparar()"></script>
 <script>
 /* v5: colores de categorías y barra del navegador según la paleta Aurora */
 addEventListener('DOMContentLoaded', function () {

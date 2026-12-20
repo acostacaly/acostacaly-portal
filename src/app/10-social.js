@@ -17,8 +17,17 @@ function notasTrend(g) { return (g.n || []).map(n => ({ title: n.t, link: n.u, i
 function pintarTendStrip() {
   const el = $('#nTend'); if (!el) return;
   const G = social && social.google || [];
-  if (!G.length) { el.hidden = true; pintarPorQue(); return; }
+  if (!G.length) { el.hidden = true; delete el.dataset.modo; pintarPorQue(); return; }
   el.hidden = false;
+  // v152: si abajo están las tarjetas de "por qué es tendencia", la fila de chips repetía lo mismo: queda solo el título
+  // con el enlace a la sección de Tendencias. Los chips salen solo cuando no hay tarjetas.
+  tendSync.en = 1; try { pintarPorQue(); } finally { tendSync.en = 0; }
+  el.dataset.modo = $('#nPorQue').hidden ? 'chips' : 'tit';
+  if (el.dataset.modo === 'tit') {
+    el.innerHTML = `<button class="tz-l" data-s="1"><i></i>Tendencias</button><span class="tz-sub">lo más buscado hoy y por qué</span><button class="tz-ver" data-s="1">Ver todo ›</button>`;
+    el.onclick = e => { if (!e.target.closest('button')) return; metrica('tend_strip'); try { abrirTema('tendencias'); } catch (er) { fallo(er); irTab('p-social'); } };
+    return;
+  }
   // Cada chip lleva su puesto y una foto pequeña; si la búsqueda tiene tarjeta abajo, el chip la trae a la vista.
   const foto = g => g.img || ((g.n || []).find(y => y.img) || {}).img || '';
   const x0 = (el.querySelector('.tz-c') || {}).scrollLeft || 0;
@@ -31,7 +40,6 @@ function pintarTendStrip() {
     if (card && !$('#nPorQue').hidden) { tendVer(card); return; }
     const g = G[+b.dataset.g], l = notasTrend(g); if (l.length) abrirLector(l[0], l, 0); };
   marcarDesliza(tc);
-  pintarPorQue();
 }
 // Lleva el carrusel a la tarjeta de esa búsqueda (sin mover la página) y la hace destellar.
 function tendVer(card) {
@@ -84,11 +92,17 @@ function porQueItems() {
   return out;
 }
 const pqMala = new Set();
+// v152: la fila de arriba muestra chips o solo el título según haya tarjetas; si las tarjetas aparecen o se van después, se rehace.
+function tendSync() {
+  if (tendSync.en) return;
+  const st = $('#nTend'), pq = $('#nPorQue'); if (!st || !pq || !st.dataset.modo) return;
+  if (st.dataset.modo !== (pq.hidden ? 'chips' : 'tit')) pintarTendStrip();
+}
 function pintarPorQue() {
   const el = $('#nPorQue'); if (!el) return;
   const L = porQueItems().filter(t => !pqMala.has(t.img));
-  if (L.length < 3) { el.hidden = true; return; }
-  el.hidden = false;
+  if (L.length < 3) { el.hidden = true; tendSync(); return; }
+  el.hidden = false; tendSync();
   const car = el.querySelector('.so-car'), x0 = car ? car.scrollLeft : 0;
   const G = social && social.google || [];
   el.innerHTML = `<div class="so-car pq-car" id="pqCar">${L.map((t, i) => { const gi = G.indexOf(t.g); return `<button class="pq" data-i="${i}" data-g="${gi}" style="background-image:${cssUrl(t.img)}">

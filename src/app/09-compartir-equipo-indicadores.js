@@ -198,7 +198,9 @@ async function ponerPosicion(cont, t) {
 }
 function pintarMiEq() {
   const el = $('#dMiEq'); if (!el) return;
-  if (!miEq) { el.innerHTML = `<div class="me-vacio"><div><b>Mi equipo</b><small>Elige tu club y ve siempre su próximo partido, su posición y cómo le ha ido.</small></div><button class="btn pri" id="meElegir">Elegir equipo</button></div>`; $('#meElegir').onclick = elegirEquipo; return; }
+  // v152: sin equipo elegido, en vez de una tarjeta grande arriba de todo queda un botón pequeño
+  el.classList.toggle('me-sin', !miEq);
+  if (!miEq) { el.innerHTML = `<button class="me-chip" id="meElegir" type="button" aria-label="Elegir mi equipo: ve siempre su próximo partido y su posición"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>Elegir mi equipo</button>`; $('#meElegir').onclick = elegirEquipo; return; }
   const d = datosEquipo(miEq.n);
   if (d.liga && miEq.l !== d.liga) { miEq.l = d.liga; store.set('miEq', miEq); }
   el.innerHTML = htmlEquipo(miEq, d, true) + `<div class="me-acc">${d.prox ? `<button class="me-wa" id="meWa">${IC.compartir}Compartir el partido</button>` : ''}<button class="link-b" id="meCam">Cambiar equipo</button></div>`;
