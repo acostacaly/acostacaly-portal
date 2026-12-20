@@ -14,7 +14,7 @@ async function cargarRecetas() {
   const c = store.get('c:recetas3', null), hoy = ymd(new Date());
   if (c && c.d && c.d.dia === hoy && Date.now() - c.t < (c.d.sinFoto ? 2 : 3 * 60) * 60e3) recetas = c.d;
   else {
-    try { const d = await getJSON('recetas.php?v=3&d=' + hoy, 40000); if (d && Array.isArray(d.recetas) && d.recetas.length) { d.sinFoto = d.recetas.filter(r => !r.img).length > d.recetas.length / 3; recetas = d; store.set('c:recetas3', { t: Date.now(), d }); } else if (c) recetas = c.d; }
+    try { const d = await getJSON('recetas.php?v=4&d=' + hoy, 40000); if (d && Array.isArray(d.recetas) && d.recetas.length) { d.sinFoto = d.recetas.filter(r => !r.img).length > d.recetas.length / 3; recetas = d; store.set('c:recetas3', { t: Date.now(), d }); } else if (c) recetas = c.d; }
     catch { if (c && c.d) recetas = c.d; }
   }
   rcPool.d = null;

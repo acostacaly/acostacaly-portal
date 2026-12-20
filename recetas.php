@@ -119,6 +119,20 @@ function catRc($url, $txt) {   // a qué lista del portal va
     else $c[] = 'almuerzo';
     return $c;
 }
+// Títulos cortos ("Rollitos de mistela: receta de las más…" → "Rollitos de mistela") y unidades en español.
+function tituloRc($t) {
+    if (mb_strlen($t) > 42 && preg_match('/^(.{8,60}?)(?::\s|,\s(?:un|una|el|la|los|las|receta|perfect|ideal|fácil)\b|\s\(|\s-\s)/u', $t, $m)) $t = $m[1];
+    return trim($t);
+}
+function ingRc($x) {
+    $U = ['tablespoons?' => 'cucharadas', 'teaspoons?' => 'cucharaditas', 'cups?' => 'tazas', 'pinch' => 'pizca', 'cloves?' => 'dientes', 'units?' => '', 'pieces?' => ''];
+    $x = preg_replace('/^(\d+(?:[.,\/]\d+)?)(?=[^\d\s.,\/])/u', '$1 ', $x);           // "275g" → "275 g"
+    foreach ($U as $en => $es) $x = preg_replace('/^(\S+\s)' . $en . '\b\s*/iu', '$1' . ($es ? $es . ' de ' : ''), $x);
+    $x = preg_replace('/^(\S+\s(?:g|kg|ml|l|cl)\s)(?!de\s)/u', '$1de ', $x);              // "275 g Harina" → "275 g de Harina"
+    $x = preg_replace_callback('/^(\S+\s(?:\S+\sde\s)?)(\p{Lu})(?=\p{Ll})/u', fn($m) => $m[1] . mb_strtolower($m[2]), $x);
+    $x = preg_replace_callback('/^((?:1|1\/2|½|1\/4|¼)\s)(cucharadas|cucharaditas|tazas|dientes)\b/u', fn($m) => $m[1] . substr($m[2], 0, -1), $x);   // "1 cucharadas" → "1 cucharada"
+    return preg_replace('/\s+/u', ' ', trim($x));
+}
 $EMO_RC = ['postre' => '🍰', 'bebida' => '🥤', 'desayuno' => '🍳', 'sopa' => '🍲', 'antojo' => '🥟', 'almuerzo' => '🍽️', 'navidad' => '🎄'];
 if ($ahora - (int) $nuevas['t'] > 6 * 3600 && !(is_file("$LK.n") && $ahora - filemtime("$LK.n") < 90)) {
     @touch("$LK.n"); $diag = [];
@@ -176,7 +190,7 @@ if ($ahora - (int) $nuevas['t'] > 6 * 3600 && !(is_file("$LK.n") && $ahora - fil
 }
 
 // Listas: "Nuevas" primero; en cada lista van primero las recetas nuevas y las propias solo rellenan hasta 12.
-$rn = array_values($nuevas['r']);
+$rn = array_values(array_map(function ($r) { $r['t'] = tituloRc($r['t']); $r['i'] = array_map('ingRc', $r['i']); return $r; }, $nuevas['r']));
 $listas = [];
 if (count($rn) >= 3) $listas[] = ['id' => 'nuevas', 'n' => 'Recién publicadas', 'k' => array_map(fn($r) => $r['id'], array_slice($rn, 0, 20))];
 foreach ($base['listas'] as $l) {
