@@ -66,8 +66,6 @@ const FEEDS = {
   infovir:       { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml' },
   colombtend:    { n: 'El Colombiano',    u: 'https://www.elcolombiano.com/rss/tendencias.xml' },
   infotend:      { n: 'Infobae',          u: 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml' },
-  heraldotend:   { n: 'El Heraldo',       u: 'https://www.elheraldo.co/arc/outboundfeeds/rss/category/tendencias/?outputType=xml' },
-  minuentre:     { n: 'Minuto30',         u: 'https://www.minuto30.com/entretenimiento/feed/' },
   vanguardia:    { n: 'Vanguardia',       u: 'https://www.vanguardia.com/arc/outboundfeeds/rss/?outputType=xml' },
   pubnoti:       { n: 'Publimetro',       u: 'https://www.publimetro.co/arc/outboundfeeds/rss/category/noticias/?outputType=xml' },
   minutotreinta: { n: 'Minuto30',         u: 'https://www.minuto30.com/feed/' },
@@ -103,7 +101,7 @@ const CATS = [
   { id: 'salud',       n: 'Salud',       f: ['eltiemposalud', 'bbcsalud', 'elpaissalud'] },
   { id: 'finanzas',    n: 'Finanzas',    f: ['larepublica', 'portafolio', 'valora', 'semanaeco', 'elpaiseco', 'colombneg'] },
   { id: 'geopolitica', n: 'Geopolítica', f: ['eom'] },
-  { id: 'social',      n: 'Redes',       f: ['colombtend', 'infovir', 'pubentre', 'xatakaredes', 'infotend', 'heraldotend', 'minuentre'], oculta: true },
+  { id: 'social',      n: 'Redes',       f: ['colombtend', 'infovir', 'pubentre', 'xatakaredes', 'infotend'], oculta: true },
 ];
 const MONEDAS = ['usd','eur','cop','mxn','brl','ars','clp','pen','uyu','pyg','bob','crc','gtq','dop','pab','cad','gbp','chf','jpy','cny','krw','inr','aud','nzd','sek','nok','dkk','pln','try','zar','aed','sar','ils','hkd','sgd','thb'];
 /*@@CIUDADES@@*/

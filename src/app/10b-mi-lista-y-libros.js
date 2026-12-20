@@ -69,10 +69,12 @@ const lbOrden = {}, lbVistos = new Set();
 // v134: copia nueva (c:libros2) para que nadie se quede con la de v133, que tenía pocas portadas. Mientras el servidor
 // avise que faltan portadas (pend), la app vuelve a pedir a los 2 minutos.
 async function cargarLibros() {
-  const c = store.get('c:libros3', null), min = c && c.d && c.d.pend ? 2 : 360;
-  if (c && c.d && Date.now() - c.t < min * 60e3) libros = c.d;
+  // v154: los libros se renuevan cada día; la copia guardada sirve solo el mismo día (y la dirección cambia con el día
+  // para que la CDN no entregue la de ayer).
+  const c = store.get('c:libros3', null), min = c && c.d && c.d.pend ? 2 : 360, hoy = ymd(new Date());
+  if (c && c.d && Date.now() - c.t < min * 60e3 && (!c.d.dia || c.d.dia === hoy)) libros = c.d;
   else {
-    try { const d = await getJSON('libros.php', 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros3', { t: Date.now(), d }); } else if (c) libros = c.d; }
+    try { const d = await getJSON('libros.php?d=' + hoy, 30000); if (d && Array.isArray(d.libros) && d.libros.length) { libros = d; store.set('c:libros3', { t: Date.now(), d }); } else if (c) libros = c.d; }
     catch { if (c && c.d) libros = c.d; }
     store.del('c:libros'); store.del('c:libros2');
   }
@@ -150,7 +152,7 @@ function pintarLibros() {
     <div class="so-car so-lb">${ks.slice(0, LB_MOS).map((k, i) => { const b = P.pool[k]; return `<button class="slb" data-lbk="${esc(k)}" style="--i:${i}">${portadaLibro(b)}${marcaLibro(k)}<b>${esc(b.t)}</b><small>${esc(b.a || '')}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-lbsor>Sorpréndeme</button><button class="btn" data-lbotros>Ver otros ↻</button></div>
     ${temaIr('libros', 'Todos los libros, por tema y con buscador')}
-    <p class="so-atr">Portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Reseñas cortas del portal Hoy.</p>`;
+    <p class="so-atr">Se renuevan cada día con <a href="https://books.google.com" target="_blank" rel="noopener">Google Books</a> y <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) { car._desl = 0; marcarDesliza(car); }
 }

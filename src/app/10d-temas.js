@@ -231,7 +231,7 @@ function pintaLibros(c) {
     tmFiltra(c, '.tm-glb .slb');
     const inp = c.querySelector('.tm-bus input'); if (inp && inp.value) inp.oninput();
   };
-  c.innerHTML = `${tmBuscar('Busca por título o autor')}${tmChips(chips, tmLib, 'data-lt')}<div class="tm-v"></div><p class="so-atr">Reseñas cortas del portal Hoy. Portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.</p>`;
+  c.innerHTML = `${tmBuscar('Busca por título o autor')}${tmChips(chips, tmLib, 'data-lt')}<div class="tm-v"></div><p class="so-atr">Se renuevan cada día con <a href="https://books.google.com" target="_blank" rel="noopener">Google Books</a> y <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>.</p>`;
   pinta();
   c.onclick = e => {
     const t = e.target.closest('[data-lt]'); if (t) { tmLib = t.dataset.lt; c.querySelectorAll('[data-lt]').forEach(b => b.classList.toggle('on', b === t)); metrica('tema_libros:' + tmLib); pinta(); return; }
