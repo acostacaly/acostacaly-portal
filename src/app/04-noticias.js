@@ -5,7 +5,7 @@ let noti = null;            // { feed: [items] }
 let catActual = 'destacadas';   // la app siempre abre en el inicio
 let vistas = store.get('vistas', {}), guardadas = store.get('guardadas', []);
 // v133: también se guardan películas/series (Mi lista) y libros; las tres listas se ven en la hoja "Guardados".
-let misPelis = store.get('misPelis', []), misLibros = store.get('misLibros', []);
+let misPelis = store.get('misPelis', []), misLibros = store.get('misLibros', []), misRecetas = store.get('misRecetas', []);   // v146: también recetas
 (() => { const lim = Date.now() - 4 * 864e5; for (const k in vistas) if (vistas[k] < lim) delete vistas[k]; store.set('vistas', vistas); })();
 const catDeFeed = {}; CATS.forEach(c => (c.f || []).forEach(f => { if (!catDeFeed[f]) catDeFeed[f] = c.id; }));
 const nomCat = id => (CATS.find(c => c.id === id) || {}).n || '';
@@ -518,25 +518,25 @@ function armarCola() { mazoIni.cargar(); try { marcarNuevas(); } catch (e) { fal
 function pintarMazo() { mazoIni.pintar(); }
 $('#nTodos').onclick = () => abrirTitulares(catActual === 'destacadas' ? 'todas' : catActual);
 // ---------- Guardados (v133): noticias, películas y series, y libros, en una sola hoja con pestañas ----------
-const totalGuardados = () => guardadas.length + misPelis.length + misLibros.length;
+const totalGuardados = () => guardadas.length + misPelis.length + misLibros.length + misRecetas.length;
 // v134: el botón de la portada, el marcador de arriba (en todas las secciones) y la fila de Social siempre a la vista, con el total.
 function pintarBtnGuardadas() {
   const n = totalGuardados(), b = $('#nGuardadas'); if (b) { b.querySelector('b').textContent = n || ''; b.hidden = false; }
   const t = $('#tGuar'); if (t) { t.classList.toggle('hay', !!n); t.setAttribute('aria-label', n ? 'Guardados: ' + n : 'Guardados'); }
-  const cnt = { noticias: guardadas.length, pelis: misPelis.length, libros: misLibros.length };
+  const cnt = { noticias: guardadas.length, pelis: misPelis.length, libros: misLibros.length, recetas: misRecetas.length };
   $$('[data-gua]').forEach(x => { const k = x.querySelector('b'); if (k) k.textContent = cnt[x.dataset.gua] || ''; });
 }
 function abrirGuardadas(tab) {
   if (typeof tab !== 'string') tab = '';
   metrica('guardadas' + (tab ? ':' + tab : ''));
   abrirHoja('Guardados', c => {
-    let t = tab || (guardadas.length ? 'noticias' : misPelis.length ? 'pelis' : misLibros.length ? 'libros' : 'noticias');
+    let t = tab || (guardadas.length ? 'noticias' : misPelis.length ? 'pelis' : misLibros.length ? 'libros' : misRecetas.length ? 'recetas' : 'noticias');
     c.innerHTML = '<div class="cats gt-tabs" role="tablist"></div><div class="gt-c"></div>';
     const tabs = c.querySelector('.gt-tabs'), cont = c.querySelector('.gt-c');
     const pinta = () => {
-      tabs.innerHTML = [['noticias', 'Noticias', guardadas.length], ['pelis', 'Películas y series', misPelis.length], ['libros', 'Libros', misLibros.length]]
+      tabs.innerHTML = [['noticias', 'Noticias', guardadas.length], ['pelis', 'Películas y series', misPelis.length], ['libros', 'Libros', misLibros.length], ['recetas', 'Recetas', misRecetas.length]]
         .map(([id, n, k]) => `<button data-gt="${id}" role="tab" class="${id === t ? 'on' : ''}">${n}${k ? ` <b>${k}</b>` : ''}</button>`).join('');
-      try { (t === 'pelis' ? guPelis : t === 'libros' ? guLibros : guNoticias)(cont, pinta); } catch (e) { fallo(e); }
+      try { (t === 'pelis' ? guPelis : t === 'libros' ? guLibros : t === 'recetas' ? guRecetas : guNoticias)(cont, pinta); } catch (e) { fallo(e); }
       pintarBtnGuardadas();
     };
     tabs.onclick = e => { const b = e.target.closest('[data-gt]'); if (!b || b.dataset.gt === t) return; t = b.dataset.gt; metrica('gu_tab:' + t); pinta(); c.scrollTop = 0; };

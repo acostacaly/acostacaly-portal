@@ -132,31 +132,32 @@ const feedPortada = (() => {
     const ks = hoy.concat(resto).filter(k => nf.pool[k] && nf.pool[k].bg && !usados.has('nf:' + k));
     const k = ks[0]; if (!k) return null; usados.add('nf:' + k);
     const n = nf.pool[k], a = act(() => { metrica('feed_netflix'); abrirHoja(n.t, (c, s) => nfFicha(c, s, n, () => nfAlAzar(nf))); });
-    return { html: `${cab('Para ver hoy', btnVer('Más en Social', irSeccion('p-social')), '#e50914')}
+    return { html: `${cab('Para ver hoy', btnVer('Películas y series', () => { metrica('feed_ir:peliculas'); abrirTema('peliculas'); }), '#e50914')}
       <button class="fd-nf" data-fa="${a}" style="${fondo(n.bg, '#e50914')}"><span><em>Netflix · ${esc(n.tipo)}</em><b>${esc(n.t)}</b><small>${esc([nfMeta(n), nfNota(n)].filter(Boolean).join(' · '))}</small>${n.sin ? `<i>${esc(recorta(n.sin, 130))}</i>` : ''}</span></button>` };
   }
   function bGuardados() {   // v134: lo último que guardaste (noticias, películas y series, libros), con acceso a cada lista
     if (!totalGuardados()) return null;
-    const L = [...guardadas.map(x => ({ k: 'n', t: x.g || 0, x })), ...misPelis.filter(p => !p.visto).map(x => ({ k: 'p', t: x.at || 0, x })), ...misLibros.filter(b => !b.le).map(x => ({ k: 'l', t: x.at || 0, x }))]
+    const L = [...guardadas.map(x => ({ k: 'n', t: x.g || 0, x })), ...misPelis.filter(p => !p.visto).map(x => ({ k: 'p', t: x.at || 0, x })), ...misLibros.filter(b => !b.le).map(x => ({ k: 'l', t: x.at || 0, x })), ...misRecetas.map(x => ({ k: 'r', t: x.at || 0, x }))]
       .sort((a, b) => b.t - a.t).slice(0, 3);
     const abrir = e => () => { metrica('feed_guardado:' + e.k);
       if (e.k === 'n') { const l = guardadas.map(g => ({ ...g, date: g.date ? new Date(g.date) : null })), i = Math.max(0, l.findIndex(g => g.link === e.x.link)); abrirLector(l[i], l, i); }
       else if (e.k === 'p') abrirHoja(e.x.t, (c, s) => nfFicha(c, s, e.x));
+      else if (e.k === 'r') { const P = rcPool(), r = P && P.pool[e.x.id]; if (r) abrirReceta(r, null, 'feed_guardado_receta'); else abrirGuardadas('recetas'); }
       else { const P = lbPool(), f = P && P.pool[e.x.id]; abrirLibro(f ? { ...e.x, ...f } : e.x); } };
     const fila = e => { const x = e.x, a = act(abrir(e));
-      const img = e.k === 'l' ? portadaLibro(x) : `<i${(e.k === 'p' ? x.img : x.image) ? ` style="background-image:${cssUrl(e.k === 'p' ? x.img : x.image)}"` : ''}></i>`;
-      const sub = e.k === 'n' ? 'Noticia · ' + (x.src || '') : e.k === 'p' ? (x.tipo || 'Película') + ' · por ver' : [x.l ? 'Para leer' : '', x.co ? 'Para comprar' : ''].filter(Boolean).join(' · ') || 'Libro';
+      const img = e.k === 'l' ? portadaLibro(x) : e.k === 'r' ? rcFoto(x, 'rc-mini') : `<i${(e.k === 'p' ? x.img : x.image) ? ` style="background-image:${cssUrl(e.k === 'p' ? x.img : x.image)}"` : ''}></i>`;
+      const sub = e.k === 'n' ? 'Noticia · ' + (x.src || '') : e.k === 'p' ? (x.tipo || 'Película') + ' · por ver' : e.k === 'r' ? 'Receta guardada' : [x.l ? 'Para leer' : '', x.co ? 'Para comprar' : ''].filter(Boolean).join(' · ') || 'Libro';
       return `<button class="gf" data-fa="${a}">${img}<span><b>${esc(recorta(String(x.title || x.t || ''), 100))}</b><small>${esc(sub)}</small></span></button>`; };
     const tab = (k, t, n) => `<button data-fa="${act(() => { metrica('feed_guar_tab:' + k); abrirGuardadas(k); })}">${t} <b>${n || ''}</b></button>`;
     return { html: `${cab('Tus guardados', btnVer('Ver todo', () => { metrica('feed_guar_todo'); abrirGuardadas(); }), '#ffd166')}
-      <div class="fd-gu">${L.map(fila).join('')}<div class="cats">${tab('noticias', 'Noticias', guardadas.length)}${tab('pelis', 'Películas y series', misPelis.length)}${tab('libros', 'Libros', misLibros.length)}</div></div>` };
+      <div class="fd-gu">${L.map(fila).join('')}<div class="cats">${tab('noticias', 'Noticias', guardadas.length)}${tab('pelis', 'Películas y series', misPelis.length)}${tab('libros', 'Libros', misLibros.length)}${misRecetas.length ? tab('recetas', 'Recetas', misRecetas.length) : ''}</div></div>` };
   }
   function bLibro() {   // v133: un libro sugerido (primero los de la selección del día que aún no salieron)
     const P = lbPool(); if (!P) return null;
     const hoy = lbParaHoy(P), ks = hoy.concat(shuffle(Object.keys(P.pool).filter(k => !hoy.includes(k)))).filter(k => !usados.has('lb:' + k) && !libroGuardado(k));
     const k = ks[0]; if (!k) return null; usados.add('lb:' + k);
     const b = P.pool[k], a = act(() => { metrica('feed_libro'); abrirLibro(b, () => lbAlAzar(P)); });
-    return { html: `${cab('Un libro para ti', btnVer('Más libros', () => { metrica('feed_ir:libros'); irTab('p-social'); setTimeout(() => { const el = $('#sLib'); if (el && el.offsetParent) scroller.scrollTo({ top: scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6, behavior: quieto ? 'auto' : 'smooth' }); }, 300); }), LB_C)}
+    return { html: `${cab('Un libro para ti', btnVer('Todos los libros', () => { metrica('feed_ir:libros'); abrirTema('libros'); }), LB_C)}
       <button class="fd-lb" data-fa="${a}">${portadaLibro(b, 'lb-fd')}<span><em>${esc(lbCat(P, b))}</em><b>${esc(b.t)}</b><small>${esc(lbMeta(b))}</small>${b.s ? `<i>${esc(recorta(b.s, 150))}</i>` : ''}</span></button>` };
   }
   function bPodcast() {   // una categoría distinta cada vez: primero lo más escuchado, luego las categorías mezcladas
@@ -169,8 +170,7 @@ const feedPortada = (() => {
       if (ks.length < 4) continue;
       ks.forEach(k => usados.add('pod:' + k));
       const a = act((b, i) => abrirPodcast(p, ks[i], 'feed_podcast'));
-      const ver = btnVer('Más podcasts', () => { metrica('feed_ir:podcasts'); irTab('p-social'); podLista = id;
-        setTimeout(() => { pintarPodcasts(social); const e = $('#sPod'); if (e) e.scrollIntoView({ block: 'start', behavior: quieto ? 'auto' : 'smooth' }); }, 150); });
+      const ver = btnVer('Todos los podcasts', () => { metrica('feed_ir:podcasts'); tmPod = id; abrirTema('podcasts'); });
       const tit = id === 'top' ? 'Podcasts más escuchados' : id === 'tend' ? 'Podcasts en tendencia' : 'Podcasts · ' + esc(l.n);
       return { html: `${cab(tit, ver, POD_C)}<div class="so-car fd-car">${ks.map((k, i) => `<button class="spod fd-pod" data-fa="${a}" data-i="${i}">${podTarjeta(p, k, l.k.indexOf(k), podRank(id))}</button>`).join('')}</div>` };
     }
@@ -250,7 +250,12 @@ const feedPortada = (() => {
   function bReceta() {   // v137: una receta del portal (primero la selección del día)
     const x = rcSiguiente(usados); if (!x) return null;
     const a = act(() => abrirReceta(x.r, () => rcAlAzar(x.P), 'feed_receta'));
-    return { html: `${cab('Para cocinar hoy', btnVer('Más recetas', () => { metrica('feed_ir:recetas'); irTab('p-social'); setTimeout(() => { const el = $('#sRec'); if (el && el.offsetParent) scroller.scrollTo({ top: scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6, behavior: quieto ? 'auto' : 'smooth' }); }, 300); }), RC_C)}<button class="fd-rcb" data-fa="${a}">${rcTarjeta(x.r, x.P)}</button>` };
+    return { html: `${cab('Para cocinar hoy', btnVer('Todas las recetas', () => { metrica('feed_ir:recetas'); abrirTema('recetas'); }), RC_C)}<button class="fd-rcb" data-fa="${a}">${rcTarjeta(x.r, x.P)}</button>` };
+  }
+  function bCines() {   // v146: la cartelera de cines en Colombia
+    const a = act(b => { const n = pelis && pelis.pool[b.dataset.k]; if (n) abrirPeli(n, 'inicio'); });
+    const h = htmlCines('data-fa', k => `${a}" data-k="${esc(k)}`); if (!h) return null;
+    return { html: `${cab('En cines esta semana', btnVer('Cartelera', () => { metrica('feed_ir:cines'); abrirTema('peliculas'); }), '#e50914')}${h}` };
   }
   function bVersiculo() { const h = htmlVersiculo(); return h ? { unico: 1, html: `<div data-vers>${h}</div>` } : null; }
 
@@ -301,7 +306,7 @@ const feedPortada = (() => {
   }
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast], libro: [1.5, 7, bLibro], guardados: [1.5, 99, bGuardados, 1],
+    tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], cines: [1.8, 99, bCines, 1], podcast: [1.5, 6, bPodcast], libro: [1.5, 7, bLibro], guardados: [1.5, 99, bGuardados, 1],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
     x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 6, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1], receta: [1.5, 6, bReceta],
   };

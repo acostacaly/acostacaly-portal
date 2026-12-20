@@ -160,3 +160,13 @@ Al abrir una noticia, la app muestra la entrada del medio (su resumen, si no se 
 - Social ya no es una lista fija: arriba quedan Guardados y Virales, y debajo va un scroll (`feedSocial` en `src/app/10c-social-scroll-y-recetas.js`) que mezcla las secciones completas (Netflix, Libros, Podcasts, Recetas, búsquedas de Google, Por qué es tendencia, X, playlists, versículo, foto del día) con bloques que se repiten con contenido nuevo (más virales, música, YouTube, una película, un libro, un podcast, una receta, un dato curioso, un día como hoy). Cada visita tiene otra mezcla y otro orden; las secciones grandes salen entre los primeros bloques en un puesto al azar. Si llegan datos nuevos mientras lees más abajo, no se rearma: solo se actualizan las secciones ya puestas.
 - Recetas: lista propia en `lib/recetas.json` (47, generada con ingredientes, pasos y consejo). `recetas.php` le pone a cada una la foto del plato del resumen de Wikipedia en español (campo `w`, títulos en orden de preferencia; con `en:` delante se busca en Wikipedia en inglés), la guarda en `cache/recetas-fotos.json` y deja el resultado en `cache/recetas-v1.json` por 24 horas. Sin foto queda el emoji de la receta sobre un degradado. La lista "Navidad" sale solo de noviembre a enero.
 - Inicio: también trae una receta suelta (`bReceta`), y el orden se baraja más: cada visita tiene su propia mezcla de tipos y "Lo que todos están contando" cae en un puesto distinto.
+
+## Secciones por tema de Social (v146)
+Cada tema de Social tiene su sección con dirección propia: `/social/peliculas/`, `/musica/`, `/libros/`, `/recetas/`, `/podcasts/`, `/tendencias/` y `/virales/`
+(`.htaccess` → `seccion.php?s=social&t=…`, que pone título y descripción y le dice a la app qué tema abrir con `HOY_TEMA`). El código está en `src/app/10d-temas.js`.
+`peliculas.php` arma con TMDB (la misma clave de `../hoy-config/tmdb.txt`, fuera del repositorio) la cartelera de cines en Colombia con clasificación por edad,
+duración y tráiler, los próximos estrenos, lo popular en cada plataforma, la tendencia y las mejor calificadas; lo guarda 6 horas en `cache/pelis-v1.json`.
+`peliculas.php?f=movie:123` da la ficha completa (reparto, dirección, tráiler, dónde verla en Colombia), guardada 3 días por título en `cache/pelis-fichas/`,
+con un tope de 400 consultas nuevas por hora. Los horarios por sala no tienen una fuente pública y gratis: el botón los busca con el título y la ciudad.
+Las recetas se pueden guardar (`portal:misRecetas`) y tienen su pestaña en Guardados. Prueba: `node src/pruebas/temas_prueba.js`.
+

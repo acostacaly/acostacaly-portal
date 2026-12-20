@@ -15,6 +15,9 @@ ErrorDocument 404 /404.html
   # Una URL por sección de la app: /finanzas/, /deportes/, /social/, /hoy/, /juegos/ (Noticias es la portada)
   RewriteRule ^(finanzas|deportes|social|hoy|juegos)$ /$1/ [R=301,L]
   RewriteRule ^(finanzas|deportes|social|hoy|juegos)/$ seccion.php?s=$1 [L,QSA]
+  # v146: cada tema de Social tiene su sección: /social/peliculas/, /social/libros/…
+  RewriteRule ^social/(peliculas|musica|libros|recetas|podcasts|tendencias|virales)$ /social/$1/ [R=301,L]
+  RewriteRule ^social/(peliculas|musica|libros|recetas|podcasts|tendencias|virales)/$ seccion.php?s=social&t=$1 [L,QSA]
   RewriteRule ^noticias/?$ / [R=301,L]
 </IfModule>
 AddType application/manifest+json .webmanifest

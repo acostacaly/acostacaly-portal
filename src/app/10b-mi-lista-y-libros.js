@@ -8,10 +8,10 @@
    Todo lo guardado vive solo en este navegador (localStorage), igual que las noticias guardadas.
    ========================================================= */
 const PELI_MAX = 200, LIBRO_MAX = 200, LB_MOS = 12, LB_C = '#f59e0b';
-const resumenGuardados = () => { const p = [guardadas.length ? guardadas.length + (guardadas.length === 1 ? ' noticia' : ' noticias') : '', misPelis.length ? misPelis.length + (misPelis.length === 1 ? ' película o serie' : ' películas y series') : '', misLibros.length ? misLibros.length + (misLibros.length === 1 ? ' libro' : ' libros') : ''].filter(Boolean);
-  return p.length ? p.join(' · ') : 'Noticias, películas y series, y libros para después'; };
+const resumenGuardados = () => { const p = [guardadas.length ? guardadas.length + (guardadas.length === 1 ? ' noticia' : ' noticias') : '', misPelis.length ? misPelis.length + (misPelis.length === 1 ? ' película o serie' : ' películas y series') : '', misLibros.length ? misLibros.length + (misLibros.length === 1 ? ' libro' : ' libros') : '', misRecetas.length ? misRecetas.length + (misRecetas.length === 1 ? ' receta' : ' recetas') : ''].filter(Boolean);
+  return p.length ? p.join(' · ') : 'Noticias, películas y series, libros y recetas para después'; };
 // v134: fila de accesos arriba de Social, una pestaña por lista con su número.
-const filaGuardados = () => `<div class="gu-acc" id="sGuar"><span>${IC.guardado}Guardados</span><div class="cats">${[['noticias', 'Noticias', guardadas.length], ['pelis', 'Películas y series', misPelis.length], ['libros', 'Libros', misLibros.length]].map(([k, t, n]) => `<button data-gua="${k}">${t} <b>${n || ''}</b></button>`).join('')}</div></div>`;
+const filaGuardados = () => `<div class="gu-acc" id="sGuar"><span>${IC.guardado}Guardados</span><div class="cats">${[['noticias', 'Noticias', guardadas.length], ['pelis', 'Películas y series', misPelis.length], ['libros', 'Libros', misLibros.length], ['recetas', 'Recetas', misRecetas.length]].map(([k, t, n]) => `<button data-gua="${k}">${t} <b>${n || ''}</b></button>`).join('')}</div></div>`;
 const btnMiLista = (attr, txt, n) => `<button class="mi-l" ${attr}>${IC.guardado}${txt}${n ? ` <b>${n}</b>` : ''}</button>`;
 
 /* ---------- películas y series ---------- */
@@ -47,12 +47,12 @@ function guPelis(c, repinta) {
   if (pelSel === 'vistas' && !vistas.length) pelSel = 'ver';
   if (pelSel === 'ver' && !porVer.length && vistas.length) pelSel = 'vistas';
   const L = (pelSel === 'vistas' ? vistas.slice().sort((a, b) => b.visto - a.visto) : porVer);
-  if (!misPelis.length) { c.innerHTML = `<div class="tl-vacio">${IC.guardar}<b>Tu lista está vacía</b><span>En Social, toca el marcador de cualquier película o serie de Netflix (o "Ver más tarde" en su ficha) y aparecerá aquí.</span></div>`; return; }
+  if (!misPelis.length) { c.innerHTML = `<div class="tl-vacio">${IC.guardar}<b>Tu lista está vacía</b><span>En Social › Películas y series, toca el marcador de cualquier película o serie (en cines, en Netflix o en otra plataforma) o "Ver más tarde" en su ficha, y aparecerá aquí.</span></div>`; return; }
   const fila = p => `<article class="gu mp" data-k="${esc(p.key)}"><span class="gu-i mp-i"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}></span><div class="gu-t"><span class="cat" style="--c:#e50914">${esc(p.tipo || '')}</span><b>${esc(p.t)}</b><small>${esc([p.y, (p.g || [])[0], p.n ? '★ ' + String(p.n).replace('.', ',') : ''].filter(Boolean).join(' · '))}</small><small>${p.visto ? 'Vista ' + esc(hace(p.visto)) : 'Guardada ' + esc(hace(p.at))}</small></div>
     <div class="mp-acc"><button class="mp-v${p.visto ? ' on' : ''}" aria-label="${p.visto ? 'Volver a por ver' : 'Marcar como vista'}">✓</button><button class="gu-x" aria-label="Quitar de Mi lista">×</button></div></article>`;
   const grupo = (tit, l) => l.length ? `<div class="tl-sec"><h4>${tit} · ${l.length}</h4></div>${l.map(fila).join('')}` : '';
   c.innerHTML = `<div class="cats gu-cats"><button data-c="ver" class="${pelSel === 'ver' ? 'on' : ''}">Por ver <b>${porVer.length}</b></button>${vistas.length ? `<button data-c="vistas" class="${pelSel === 'vistas' ? 'on' : ''}">Ya las vi <b>${vistas.length}</b></button>` : ''}</div>
-    <div class="gu-l">${!L.length ? '<p class="faint" style="padding:18px 0">Ya viste todo lo de tu lista. Busca más en Social › Netflix.</p>' : grupo('Películas', L.filter(p => p.k !== 'tv')) + grupo('Series', L.filter(p => p.k === 'tv'))}</div>
+    <div class="gu-l">${!L.length ? '<p class="faint" style="padding:18px 0">Ya viste todo lo de tu lista. Busca más en Social › Películas y series.</p>' : grupo('Películas', L.filter(p => p.k !== 'tv')) + grupo('Series', L.filter(p => p.k === 'tv'))}</div>
     <p class="leyenda-c">Se guardan en este navegador (hasta ${PELI_MAX}). Toca ✓ cuando la veas, para que pase a "Ya las vi".</p>`;
   c.querySelectorAll('.gu-cats [data-c]').forEach(b => b.onclick = () => { pelSel = b.dataset.c; guPelis(c, repinta); });
   c.querySelectorAll('.mp').forEach(a => a.onclick = e => {
@@ -78,7 +78,7 @@ async function cargarLibros() {
   }
   if (libros && libros.pend && !cargarLibros.otra) cargarLibros.otra = setTimeout(() => { cargarLibros.otra = 0; cargarLibros(); }, 125e3);
   lbPool.d = null;
-  try { pintarLibros(); } catch (e) { fallo(e); }
+  try { pintarLibros(); temaRefresca('libros'); } catch (e) { fallo(e); }
 }
 function lbPool() {   // { pool: {id: libro}, listas }
   if (!libros || !Array.isArray(libros.libros) || !Array.isArray(libros.listas)) return null;
@@ -149,6 +149,7 @@ function pintarLibros() {
     <div class="cats nf-chips lb-chips">${chips.map(c => `<button data-lbl="${esc(c.id)}"${c.id === lbLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>
     <div class="so-car so-lb">${ks.slice(0, LB_MOS).map((k, i) => { const b = P.pool[k]; return `<button class="slb" data-lbk="${esc(k)}" style="--i:${i}">${portadaLibro(b)}${marcaLibro(k)}<b>${esc(b.t)}</b><small>${esc(b.a || '')}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-lbsor>Sorpréndeme</button><button class="btn" data-lbotros>Ver otros ↻</button></div>
+    ${temaIr('libros', `Todos los libros (${Object.keys(P.pool).length}), por tema y con buscador`)}
     <p class="so-atr">Portadas de <a href="https://openlibrary.org" target="_blank" rel="noopener">Open Library</a>. Reseñas cortas del portal Hoy.</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) { car._desl = 0; marcarDesliza(car); }

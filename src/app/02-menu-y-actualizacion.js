@@ -47,6 +47,7 @@ $('#menu').addEventListener('click', e => {
   if (window.visualViewport) visualViewport.addEventListener('resize', luego);
   }
 { const h = location.hash.slice(1), r = location.pathname.split('/')[1] || '';   // /finanzas/ o un enlace viejo (#juegos) abren su sección
+  if (!window.HOY_TEMA) { const t = location.pathname.match(/^\/social\/([a-z]+)\/?$/); if (t) window.HOY_TEMA = t[1]; }   // v146: /social/peliculas/ (también sin señal)
   const id = Object.keys(TAB_HASH).find(k => TAB_HASH[k] === h) || (TAB_HASH[window.HOY_TAB] && window.HOY_TAB) || Object.keys(TAB_HASH).find(k => TAB_HASH[k] === r);
   if (h) try { history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { fallo(e); }
   irTab(id || 'p-noticias'); }

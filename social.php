@@ -3,7 +3,7 @@
  * Tendencias para la sección Social (caché de 20 minutos):
  *  - Google: lo más buscado hoy en Colombia (Google Trends)
  *  - X: tendencias de la última hora en Colombia (trends24.in)
- *  - Música: top diario de Spotify Colombia (kworb.net) con carátulas (oEmbed de Spotify)
+ *  - Música: top 50 diario de Spotify Colombia (kworb.net) con carátulas (oEmbed de Spotify, guardadas por canción)
  *  - YouTube: videos en tendencia en Colombia (kworb.net)
  *  - Netflix: sugerencias de Netflix Colombia en varias listas (TMDB/JustWatch), si existe la clave de TMDB
  *  - Podcasts: lo más escuchado y en tendencia en Colombia, por categoría (Spotify y Apple Podcasts)
@@ -78,7 +78,7 @@ if ($r['sp'] && preg_match_all('/<tr[^>]*>\s*<td[^>]*>\s*(\d+)\s*<\/td>(.*?)<\/t
         $antes = substr($celda, 0, $tr[0][1]);
         preg_match_all('/<a[^>]*>(.*?)<\/a>/s', $antes, $ar);
         $musica[] = ['p' => (int) $f[1], 'id' => $tr[1][0], 't' => $txt($tr[2][0]), 'a' => implode(', ', array_map($txt, $ar[1])), 'img' => ''];
-        if (count($musica) >= 10) break;
+        if (count($musica) >= 50) break;   // v146: el top 50 completo (la sección Música lo muestra entero)
     }
     $CI = "$DIR/caratulas.json"; $car = is_file($CI) ? (json_decode(file_get_contents($CI), true) ?: []) : [];
     $faltan = []; foreach ($musica as $s) if (empty($car[$s['id']])) $faltan[$s['id']] = 'https://open.spotify.com/oembed?url=' . urlencode('https://open.spotify.com/track/' . $s['id']);

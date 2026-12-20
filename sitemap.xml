@@ -21,6 +21,41 @@
     <changefreq>hourly</changefreq>
   </url>
   <url>
+    <loc>https://acostacaly.com/social/peliculas/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/musica/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/libros/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/recetas/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/podcasts/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>daily</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/tendencias/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>hourly</changefreq>
+  </url>
+  <url>
+    <loc>https://acostacaly.com/social/virales/</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>hourly</changefreq>
+  </url>
+  <url>
     <loc>https://acostacaly.com/hoy/</loc>
     <lastmod>2026-12-11</lastmod>
     <changefreq>daily</changefreq>

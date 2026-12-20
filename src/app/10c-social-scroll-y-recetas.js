@@ -17,7 +17,7 @@ async function cargarRecetas() {
     catch { if (c && c.d) recetas = c.d; }
   }
   rcPool.d = null;
-  try { pintarRecetas(); } catch (e) { fallo(e); }
+  try { pintarRecetas(); temaRefresca('recetas'); } catch (e) { fallo(e); }
 }
 function rcPool() {   // { pool: {id: receta}, listas } con Navidad solo en su temporada
   if (!recetas || !Array.isArray(recetas.recetas) || !Array.isArray(recetas.listas)) return null;
@@ -64,8 +64,9 @@ function pintarRecetas() {
   const x0 = (el.querySelector('.nf-chips') || {}).scrollLeft || 0;
   el.innerHTML = `<div class="so-h"><h3>Recetas</h3><span>${plural(Object.keys(P.pool).length, 'receta')}</span></div><p class="so-sub">${rcLista === 'hoy' ? 'una selección distinta cada día' : esc((P.listas.find(l => l.id === rcLista) || {}).n || '')}</p>
     <div class="cats nf-chips rc-chips">${chips.map(c => `<button data-rcl="${esc(c.id)}"${c.id === rcLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>
-    <div class="so-car so-rc">${ks.slice(0, RC_MOS).map((k, i) => { const r = P.pool[k]; return `<button class="src" data-rck="${esc(k)}" style="--i:${i}">${rcFoto(r)}<b>${esc(r.t)}</b><small>${esc([rcTiempo(r.m), r.r].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div>
+    <div class="so-car so-rc">${ks.slice(0, RC_MOS).map((k, i) => { const r = P.pool[k]; return `<button class="src" data-rck="${esc(k)}" style="--i:${i}">${rcFoto(r)}${marcaReceta(k)}<b>${esc(r.t)}</b><small>${esc([rcTiempo(r.m), r.r].filter(Boolean).join(' · '))}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-rcsor>Sorpréndeme</button><button class="btn" data-rcotras>Ver otras ↻</button></div>
+    ${temaIr('recetas', `Todas las recetas (${Object.keys(P.pool).length}), con buscador por ingrediente`)}
     <p class="so-atr">Recetas del portal Hoy. Fotos de los platos: <a href="https://es.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> (Wikimedia Commons).</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) { car._desl = 0; marcarDesliza(car); }
@@ -83,7 +84,9 @@ function rcFicha(c, s, r, otra) {
     <h4 class="rc-h">Preparación</h4>
     <ol class="rc-pas">${r.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
     ${r.tip ? `<div class="rc-tip"><b>Consejo</b><span>${esc(r.tip)}</span></div>` : ''}
+    <div class="mi-g" data-rcgf></div>
     <div class="pie"><button class="btn pri" data-rccomp>Compartir receta</button>${otra ? '<button class="btn" data-rcotra>Otra receta ↻</button>' : ''}${r.wu && /^https:\/\/(es|en)\.(m\.)?wikipedia\.org\//.test(r.wu) ? `<a class="btn" href="${esc(r.wu)}" target="_blank" rel="noopener">El plato en Wikipedia ↗</a>` : ''}</div>`;
+  fichaRecetaGuardar(c.querySelector('[data-rcgf]'), r);   // v146: guardar en Mis recetas
   c.onclick = e => {
     const ing = e.target.closest('[data-rci]'); if (ing) { ing.classList.toggle('on'); return; }
     if (e.target.closest('[data-rccomp]')) { compartirTodo({ titulo: r.t, texto: rcTexto(r), origen: 'receta' }); return; }
@@ -94,6 +97,7 @@ function abrirReceta(r, otra, ev) { metrica(ev || 'rc_ficha'); abrirHoja(r.t, (c
 function clicRecetas(e) {
   if (!e.target.closest('#sRec')) return false;
   const P = rcPool(); if (!P) return true;
+  const g = e.target.closest('[data-rcg]'); if (g) { e.preventDefault(); const r = P.pool[g.dataset.rcg]; if (r) alternarReceta(r); return true; }
   const ch = e.target.closest('[data-rcl]');
   if (ch) { if (ch.dataset.rcl !== rcLista) { rcLista = ch.dataset.rcl; metrica('rc_lista:' + rcLista); pintarRecetas(); const car = $('#sRec .so-car'); if (car) car.scrollLeft = 0; } return true; }
   if (e.target.closest('[data-rcotras]')) { metrica('rc_otras'); rcOtras(P); pintarRecetas(); const car = $('#sRec .so-car'); if (car && car.scrollTo) car.scrollTo({ left: 0, behavior: 'smooth' }); return true; }
@@ -124,6 +128,7 @@ const feedSocial = (() => {
   const S = () => social || {};
   const irA = sel => () => { const e = $(sel); if (e && e.offsetParent) scroller.scrollTo({ top: scroller.scrollTop + e.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6, behavior: quieto ? 'auto' : 'smooth' }); };
   const hoja = (titulo, html) => abrirHoja(titulo, c => { c.innerHTML = html; });
+  const tema = id => () => { metrica('social_ver_tema:' + id); abrirTema(id); };
   const spotifyPl = p => hoja(p.t, `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(p.id)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(p.id)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`);
 
   /* secciones completas (una vez por visita) */
@@ -131,25 +136,27 @@ const feedSocial = (() => {
   const sLibros = () => lbPool() ? { html: '<div id="sLib" class="nf-b"></div>', luego: () => pintarLibros() } : null;
   const sPodcasts = () => podDatos(S()) ? { html: '<div id="sPod" class="nf-b"></div>', luego: () => pintarPodcasts(S()) } : null;
   const sRecetas = () => rcPool() ? { html: '<div id="sRec" class="nf-b"></div>', luego: () => pintarRecetas() } : null;
+  const sCines = () => { const a = act((b) => { const n = pelis && pelis.pool[b.dataset.k]; if (n) abrirPeli(n, 'social'); }); const h = htmlCines('data-sa', k => `${a}" data-k="${esc(k)}`);
+    return h ? { html: `${cab('En cines esta semana', btnVer('Cartelera', tema('peliculas')), '#e50914')}${h}` } : null; };
   const sVers = () => htmlVersiculo() ? { html: `<div id="sVers">${htmlVersiculo()}</div>` } : null;
   function sGoogle() {
     const G = S().google || []; if (G.length < 4) return null;
     const a = act((b, i) => { const l = notasTrend(G[i]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); });
-    return { html: `${cab('Lo más buscado en Google', '<span class="fd-nota">Colombia · hoy</span>', '#4cc3ff')}<div class="so-gg">${G.slice(0, 8).map((g, i) => `<button class="sg" data-sa="${a}" data-i="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` };
+    return { html: `${cab('Lo más buscado en Google', btnVer('Tendencias', tema('tendencias')), '#4cc3ff')}<div class="so-gg">${G.slice(0, 8).map((g, i) => `<button class="sg" data-sa="${a}" data-i="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` };
   }
   function sPorQue() {
     const L = porQueItems().filter(t => !pqMala.has(t.img)).slice(0, 6); if (L.length < 3) return null;
     const G = S().google || [], a = act((b, i) => { const t = L[i]; metrica('social_por_que'); const l = notasTrend(t.g).filter(y => !PROMO.test(y.title)); if (t.propia) l.unshift(t.propia); if (l.length) abrirLector(l[0], l, 0); });
-    return { html: `${cab('Por qué es tendencia', '', '#4cc3ff')}<div class="so-car pq-car">${L.map((t, i) => { const gi = G.indexOf(t.g); return `<button class="pq" data-sa="${a}" data-i="${i}" style="background-image:${cssUrl(t.img)}"><span class="pq-n">${gi + 1}${t.g.tr ? ` · ${esc(fmtTr(t.g.tr))}+ búsquedas` : ''}</span><span class="pq-t"><b>${esc(cap(t.g.q))}</b><small><i>Por qué:</i> ${esc(recorta(t.por, 120))}</small><em>${esc(t.src || '')}</em></span></button>`; }).join('')}</div>` };
+    return { html: `${cab('Por qué es tendencia', btnVer('Ver todo', tema('tendencias')), '#4cc3ff')}<div class="so-car pq-car">${L.map((t, i) => { const gi = G.indexOf(t.g); return `<button class="pq" data-sa="${a}" data-i="${i}" style="background-image:${cssUrl(t.img)}"><span class="pq-n">${gi + 1}${t.g.tr ? ` · ${esc(fmtTr(t.g.tr))}+ búsquedas` : ''}</span><span class="pq-t"><b>${esc(cap(t.g.q))}</b><small><i>Por qué:</i> ${esc(recorta(t.por, 120))}</small><em>${esc(t.src || '')}</em></span></button>`; }).join('')}</div>` };
   }
   function sX() {
     const X = (S().x || []).filter(x => x.t && x.t.length < 50).slice(0, 14); if (X.length < 4) return null;
-    return { html: `${cab('De qué se habla en X', '<span class="fd-nota">Colombia</span>', '#9aa8ff')}<div class="so-x">${X.map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` };
+    return { html: `${cab('De qué se habla en X', btnVer('Tendencias', tema('tendencias')), '#9aa8ff')}<div class="so-x">${X.map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` };
   }
   function sPlaylists() {
     const P = shuffle((S().playlists || []).filter(p => p.id)).slice(0, 8); if (P.length < 3) return null;
     const a = act((b, i) => { metrica('social_playlist'); spotifyPl(P[i]); });
-    return { html: `${cab('Playlists sugeridas', '<span class="fd-nota">para cada momento</span>', '#1db954')}<div class="so-car so-cri">${P.map((p, i) => `<button class="sc" data-sa="${a}" data-i="${i}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g || 'Spotify')}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` };
+    return { html: `${cab('Playlists sugeridas', btnVer('Música', tema('musica')), '#1db954')}<div class="so-car so-cri">${P.map((p, i) => `<button class="sc" data-sa="${a}" data-i="${i}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g || 'Spotify')}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` };
   }
   function sFoto() {
     const i = destacado && destacado.img; if (!i || !i.th) return null;
@@ -161,29 +168,29 @@ const feedSocial = (() => {
     const V = virales().filter(x => !usados.has(x.link)).slice(0, 6); if (V.length < 3) return null;
     V.forEach(x => usados.add(x.link));
     const a = act((b, i) => { metrica('social_viral'); abrirLector(V[i], V, i); });
-    return { html: `${cab('Más virales y redes', '', '#ff7eb6')}<div class="so-car so-vir">${V.map((x, i) => `<button class="sv" data-sa="${a}" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` };
+    return { html: `${cab('Más virales y redes', btnVer('Ver todo', tema('virales')), '#ff7eb6')}<div class="so-car so-vir">${V.map((x, i) => `<button class="sv" data-sa="${a}" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` };
   }
   function bMusica() {
     const i = cur.mus || 0, M = (S().musica || []).slice(i * 8, i * 8 + 8); if (M.length < 4) return null; cur.mus = i + 1;
-    return { html: `${cab(i ? 'Más de lo que suena' : 'Lo que suena en Colombia', '<span class="fd-nota">top de Spotify hoy</span>', '#1db954')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` };
+    return { html: `${cab(i ? 'Más de lo que suena' : 'Lo que suena en Colombia', btnVer('Top ' + (S().musica || []).length, tema('musica')), '#1db954')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` };
   }
   function bYoutube() {
     const i = cur.yt || 0, Y = (S().yt || []).slice(i * 6, i * 6 + 6); if (Y.length < 3) return null; cur.yt = i + 1;
-    return { html: `${cab(i ? 'Más tendencias en YouTube' : 'En YouTube Colombia', '<span class="fd-nota">tendencias</span>', '#ff0033')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
+    return { html: `${cab(i ? 'Más tendencias en YouTube' : 'En YouTube Colombia', btnVer('Música y videos', tema('musica')), '#ff0033')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` };
   }
   function bNetflix() {
     const nf = nfDatos(S()); if (!nf) return null;
     const hoy = nfParaHoy(nf), ks = hoy.concat(shuffle(Object.keys(nf.pool).filter(k => !hoy.includes(k)))).filter(k => nf.pool[k] && nf.pool[k].bg && !usados.has('nf:' + k));
     const k = ks[cur.nf ? 0 : Math.min(ks.length - 1, 3)]; if (!k) return null; usados.add('nf:' + k); cur.nf = 1;   // la primera tarjeta no repite la grande de la sección
     const n = nf.pool[k], a = act(() => { metrica('social_nf_tarjeta'); abrirHoja(n.t, (c, s) => nfFicha(c, s, n, () => nfAlAzar(nf))); });
-    return { html: `${cab('Para ver hoy', btnVer('Más en Netflix', irA('#sNf')), '#e50914')}<button class="fd-nf" data-sa="${a}" style="${fondo(n.bg, '#e50914')}"><span><em>Netflix · ${esc(n.tipo)}</em><b>${esc(n.t)}</b><small>${esc([nfMeta(n), nfNota(n)].filter(Boolean).join(' · '))}</small>${n.sin ? `<i>${esc(recorta(n.sin, 130))}</i>` : ''}</span></button>` };
+    return { html: `${cab('Para ver hoy', btnVer('Películas y series', tema('peliculas')), '#e50914')}<button class="fd-nf" data-sa="${a}" style="${fondo(n.bg, '#e50914')}"><span><em>Netflix · ${esc(n.tipo)}</em><b>${esc(n.t)}</b><small>${esc([nfMeta(n), nfNota(n)].filter(Boolean).join(' · '))}</small>${n.sin ? `<i>${esc(recorta(n.sin, 130))}</i>` : ''}</span></button>` };
   }
   function bLibro() {
     const P = lbPool(); if (!P) return null;
     const hoy = lbParaHoy(P), ks = shuffle(Object.keys(P.pool)).filter(k => !hoy.slice(0, LB_MOS).includes(k) && !usados.has('lb:' + k) && !libroGuardado(k));
     const k = ks[0]; if (!k) return null; usados.add('lb:' + k);
     const b = P.pool[k], a = act(() => { metrica('social_lb_tarjeta'); abrirLibro(b, () => lbAlAzar(P)); });
-    return { html: `${cab('Un libro para ti', btnVer('Más libros', irA('#sLib')), LB_C)}<button class="fd-lb" data-sa="${a}">${portadaLibro(b, 'lb-fd')}<span><em>${esc(lbCat(P, b))}</em><b>${esc(b.t)}</b><small>${esc(lbMeta(b))}</small>${b.s ? `<i>${esc(recorta(b.s, 150))}</i>` : ''}</span></button>` };
+    return { html: `${cab('Un libro para ti', btnVer('Todos los libros', tema('libros')), LB_C)}<button class="fd-lb" data-sa="${a}">${portadaLibro(b, 'lb-fd')}<span><em>${esc(lbCat(P, b))}</em><b>${esc(b.t)}</b><small>${esc(lbMeta(b))}</small>${b.s ? `<i>${esc(recorta(b.s, 150))}</i>` : ''}</span></button>` };
   }
   function bPodcast() {
     const p = podDatos(S()); if (!p) return null;
@@ -195,14 +202,14 @@ const feedSocial = (() => {
       ks.forEach(k => usados.add('pod:' + k));
       const a = act((b, i) => abrirPodcast(p, ks[i], 'social_pod_tarjeta'));
       const tit = id === 'top' ? 'Podcasts más escuchados' : id === 'tend' ? 'Podcasts en tendencia' : 'Podcasts · ' + esc(l.n);
-      return { html: `${cab(tit, btnVer('Más podcasts', irA('#sPod')), POD_C)}<div class="so-car so-pod">${ks.map((k, i) => `<button class="spod" data-sa="${a}" data-i="${i}">${podTarjeta(p, k, l.k.indexOf(k), podRank(id))}</button>`).join('')}</div>` };
+      return { html: `${cab(tit, btnVer('Todos', tema('podcasts')), POD_C)}<div class="so-car so-pod">${ks.map((k, i) => `<button class="spod" data-sa="${a}" data-i="${i}">${podTarjeta(p, k, l.k.indexOf(k), podRank(id))}</button>`).join('')}</div>` };
     }
     return null;
   }
   function bReceta() {
     const x = rcSiguiente(usados); if (!x) return null;
     const P = x.P, a = act(() => abrirReceta(x.r, () => rcAlAzar(P), 'social_rc_tarjeta'));
-    return { html: `${cab('Para cocinar hoy', btnVer('Más recetas', irA('#sRec')), RC_C)}<button class="fd-rcb" data-sa="${a}">${rcTarjeta(x.r, P)}</button>` };
+    return { html: `${cab('Para cocinar hoy', btnVer('Todas las recetas', tema('recetas')), RC_C)}<button class="fd-rcb" data-sa="${a}">${rcTarjeta(x.r, P)}</button>` };
   }
   function bDato() {
     if (!DATOS.length) return null;
@@ -220,13 +227,13 @@ const feedSocial = (() => {
 
   // tipo: [peso, separación mínima entre dos del mismo tipo, generador, solo una vez]
   const TIPOS = {
-    netflix: [3, 99, sNetflix, 1], recetas: [3, 99, sRecetas, 1], libros: [2.5, 99, sLibros, 1], podcasts: [2.5, 99, sPodcasts, 1],
+    netflix: [3, 99, sNetflix, 1], cines: [2.5, 99, sCines, 1], recetas: [3, 99, sRecetas, 1], libros: [2.5, 99, sLibros, 1], podcasts: [2.5, 99, sPodcasts, 1],
     google: [2, 99, sGoogle, 1], porque: [1.5, 99, sPorQue, 1], x: [1, 99, sX, 1], playlists: [1.2, 99, sPlaylists, 1], versiculo: [1, 99, sVers, 1], foto: [1, 99, sFoto, 1],
     virales: [1.5, 4, bVirales], musica: [1.5, 6, bMusica], youtube: [1.5, 5, bYoutube], nf: [1.5, 5, bNetflix], libro: [1.2, 6, bLibro], podcast: [1.2, 6, bPodcast],
     receta: [2, 4, bReceta], dato: [1.5, 4, bDato], efe: [1.2, 5, bEfe],
   };
   // Las secciones grandes salen dentro de los primeros bloques, pero en una posición distinta en cada visita.
-  const PRONTO = ['netflix', 'recetas', 'libros', 'podcasts', 'google'];
+  const PRONTO = ['netflix', 'cines', 'recetas', 'libros', 'podcasts', 'google'];
   const SECC = { nf: 'netflix', libro: 'libros', podcast: 'podcasts', receta: 'recetas' };
   const PAR = { nf: 'netflix', netflix: 'nf', libro: 'libros', libros: 'libro', podcast: 'podcasts', podcasts: 'podcast', receta: 'recetas', recetas: 'receta' };
   function empezar() {

@@ -1,5 +1,5 @@
 <?php
-// URLs propias por sección (/finanzas/, /deportes/, /social/, /hoy/, /juegos/).
+// URLs propias por sección (/finanzas/, /deportes/, /social/, /hoy/, /juegos/) y, desde v146, por tema de Social (/social/peliculas/…).
 // Sirve la misma app (index.html) con título, descripción, canonical y H1 de esa sección,
 // y le dice a la app qué sección abrir. La portada (/) sigue siendo Noticias.
 $S = [
@@ -19,11 +19,25 @@ $S = [
     'Un reto mental cada día, gratis y sin registrarte: Bloques, Sudoku, Acueducto, Frutería, Conecta 4 y Enredo del día.',
     'Juegos: un reto mental cada día'],
 ];
+// v146: los temas de Social abren la sección de Social y, encima, la del tema (la app lee HOY_TEMA).
+$TEMAS = [
+  'peliculas' => ['Cartelera de cine en Colombia, estrenos y qué ver en plataformas · Hoy',
+    'Películas en cartelera en los cines de Colombia con clasificación por edad, duración y tráiler; próximos estrenos y lo más visto en Netflix, Prime Video, Disney+, Max y más.',
+    'Películas y series: cartelera de cines en Colombia, estrenos y plataformas'],
+  'musica' => ['Lo que suena hoy en Colombia: top de Spotify y playlists · Hoy', 'El top diario de Spotify en Colombia, playlists para cada momento y los videos en tendencia en YouTube.', 'Música: lo que suena hoy en Colombia'],
+  'libros' => ['Libros recomendados con reseñas cortas · Hoy', 'Más de cien libros recomendados por tema, con reseñas cortas, para leer o regalar.', 'Libros recomendados'],
+  'recetas' => ['Recetas fáciles paso a paso · Hoy', 'Recetas colombianas y del mundo, con ingredientes, pasos y un consejo. Busca por plato o por ingrediente.', 'Recetas paso a paso'],
+  'podcasts' => ['Podcasts más escuchados en Colombia · Hoy', 'Los podcasts más escuchados y en tendencia en Colombia, por categoría.', 'Podcasts más escuchados en Colombia'],
+  'tendencias' => ['Lo más buscado hoy en Colombia y de qué se habla en X · Hoy', 'Las búsquedas más populares de hoy en Google en Colombia, por qué son tendencia y los temas del momento en X.', 'Tendencias de hoy en Colombia'],
+  'virales' => ['Virales y redes de hoy en Colombia · Hoy', 'Lo más reciente y viral de entretenimiento y redes sociales en Colombia.', 'Virales y redes'],
+];
 $s = $_GET['s'] ?? '';
+$t = ($s === 'social' && isset($TEMAS[$_GET['t'] ?? ''])) ? $_GET['t'] : '';
+if ($t !== '') { [$tt, $td, $th] = $TEMAS[$t]; $S['social'] = ['p-social', $tt, $td, $th]; }
 $html = isset($S[$s]) ? @file_get_contents(__DIR__ . '/index.html') : false;
 if ($html === false) { http_response_code(404); header('Content-Type: text/html; charset=utf-8'); readfile(__DIR__ . '/404.html'); exit; }
 [$tab, $titulo, $desc, $h1] = $S[$s];
-$url = "https://acostacaly.com/$s/";
+$url = "https://acostacaly.com/$s/" . ($t !== '' ? "$t/" : '');
 $e = fn($t) => htmlspecialchars($t, ENT_QUOTES, 'UTF-8');
 $reemplazos = [
   '/<title>.*?<\/title>/s' => '<title>' . $e($titulo) . '</title>',
@@ -36,7 +50,7 @@ $reemplazos = [
   '/<meta name="twitter:description" content="[^"]*">/' => '<meta name="twitter:description" content="' . $e($desc) . '">',
   '/(<h1 class="marca-h">.*?<span class="sr">)[^<]*(<\/span><\/h1>)/s' => '${1} · ' . $e($h1) . '${2}',
   // La sección que la app debe abrir (index.html ya trae <base href="/"> para las rutas relativas).
-  '/<base href="\/">/' => '<base href="/">' . "\n" . '<script>window.HOY_TAB=' . json_encode($tab) . '</script>',
+  '/<base href="\/">/' => '<base href="/">' . "\n" . '<script>window.HOY_TAB=' . json_encode($tab) . ($t !== '' ? ';window.HOY_TEMA=' . json_encode($t) : '') . '</script>',
 ];
 foreach ($reemplazos as $re => $por) $html = preg_replace($re, $por, $html, 1);
 header('Content-Type: text/html; charset=utf-8');

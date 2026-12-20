@@ -10,6 +10,8 @@ async function cargarSocial() {
   pintarSocial(); pintarTendStrip();
   cargarLibros();   // v133: libros sugeridos (tiene su propio tiempo de caché)
   cargarRecetas();   // v137: recetas (lista propia con fotos de Wikipedia, 24 h de caché)
+  cargarPelis();   // v146: cartelera de cines y plataformas (6 h de caché)
+  try { temaRefresca(); } catch (e) { fallo(e); }   // v146: la sección de un tema que esperaba estos datos
 }
 function notasTrend(g) { return (g.n || []).map(n => ({ title: n.t, link: n.u, image: n.img || '', summary: '', date: null, src: n.src, feed: '', cat: '' })); }
 function pintarTendStrip() {
@@ -104,7 +106,7 @@ function pintarPorQue() {
 }
 const PESADO = /muri[óo]|muert|fallec|asesin|homicid|c[aá]ncer|tragedia|accidente|violaci|abus[oa]|robo|herid|crimen|ataque|disparo|balacera|secuestr|suicid|captur|c[aá]rcel|guerra|cad[aá]ver|droga|sexual|v[ií]ctima|polic[ií]a|fiscal[ií]a|denunci|golpi|maltrat|enferm|hospital|urgencia|quir[óo]fano/i;
 const RUIDO_V = /loter[ií]a|chontico|baloto|chance|dorado (ma[ñn]ana|tarde|noche)|cafeterito|paisita|culona|sinuano|super ?astro|astro ?luz|hor[oó]scopo|resultados? del sorteo|sorteo realizado/i;
-function virales() {
+function virales(max = 14) {
   // v99: solo lo reciente (3 días; si hay muy poco, hasta 7) y alternando medios, para que uno solo no llene el carrusel.
   const v = new Set(), ahora = Date.now();
   const ok = itemsCat('social').filter(x => x.image && !PESADO.test(x.title + ' ' + x.summary) && !RUIDO_V.test(x.title) && !v.has(x.title) && v.add(x.title));
@@ -112,7 +114,7 @@ function virales() {
   if (L.length < 6) L = ok.filter(x => x.date && ahora - x.date < 7 * 864e5);
   const porSrc = new Map(); L.forEach(x => { const k = x.feed || x.src; if (!porSrc.has(k)) porSrc.set(k, []); porSrc.get(k).push(x); });
   const colas = [...porSrc.values()], out = [];
-  while (out.length < 14 && colas.some(c => c.length)) colas.forEach(c => { if (c.length && out.length < 14) out.push(c.shift()); });
+  while (out.length < max && colas.some(c => c.length)) colas.forEach(c => { if (c.length && out.length < max) out.push(c.shift()); });
   return out;
 }
 function pintarSocial() {
@@ -127,10 +129,12 @@ function pintarSocial() {
   const V = virales().slice(0, 8);
   el.innerHTML = `
     ${filaGuardados()}
-    ${V.length ? `<div class="so-h"><h3>Virales y redes</h3><span>desliza</span></div><div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
+    ${filaTemas()}
+    ${V.length ? `<div class="so-h"><h3>Virales y redes</h3><button class="fd-ver" data-tema="virales" style="--c:#ff7eb6">Ver todo <span aria-hidden="true">›</span></button></div><div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
     <div class="fd so-fd" id="sFeed"><div class="fd-lista"></div><div class="fd-fin" aria-hidden="true"><span class="skel"></span></div></div>`;
   el.onclick = e => {
     if (feedSocial.clic(e)) return;
+    if (clicTema(e)) return;   // v146: fila de temas y «Ver todo» de cada bloque
     const gua = e.target.closest('[data-gua]'); if (gua) { metrica('guar_social:' + gua.dataset.gua); abrirGuardadas(gua.dataset.gua); return; }
     if (clicNetflix(e, social || {})) return;
     if (clicLibros(e)) return;
@@ -207,18 +211,15 @@ function pintarNetflix(S) {
     ${chips.length > 1 ? `<div class="cats nf-chips">${chips.map(c => `<button data-nfl="${esc(c.id)}"${c.id === nfLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>` : ''}
     ${hero}<div class="so-car so-nf${top ? ' nf-top' : ''}">${resto.slice(0, NF_MOS).map((k, i) => { const n = nf.pool[k]; return `<button class="snf" data-nfk="${esc(k)}" style="--i:${i}"><span class="snf-img"${n.img ? ` style="background-image:${cssUrl(n.img)}"` : ''}>${marcaPeli(k)}${top ? `<span class="nf-r">${i + 1}</span>` : ''}<em>${esc(n.tipo)}</em>${n.n ? `<i>${esc(nfNota(n))}</i>` : ''}</span><b>${esc(n.t)}</b><small>${esc(nfMeta(n))}</small></button>`; }).join('')}</div>
     <div class="nf-acc"><button class="btn pri" data-nfsor>Sorpréndeme</button>${!top && resto.length ? '<button class="btn" data-nfotras>Ver otras ↻</button>' : ''}</div>
+    ${temaIr('peliculas', 'Cartelera de cines, estrenos y todas las plataformas')}
     <p class="so-atr">Datos de <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a> · disponibilidad de JustWatch. Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.</p>`;
   const ch = el.querySelector('.nf-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) marcarDesliza(car);
 }
+// v146: la ficha es la completa de Películas (reparto, tráiler, dónde verla en Colombia); lo de Netflix conserva «Buscar en Netflix».
 function nfFicha(c, s, n, otra) {
-  nfVistos.add(n.k + ':' + n.id);
-  const h2 = s && s.querySelector('.hoja-top h2'); if (h2) h2.textContent = n.t;
-  c.innerHTML = `${n.bg ? `<div class="nf-fbg" style="background-image:${cssUrl(n.bg)}"></div>` : ''}<div class="nf-f">${n.img ? `<img src="${esc(n.img)}" alt="">` : ''}<div><span class="cat" style="--c:#e50914">${esc(n.tipo)}</span><h3>${esc(n.t)}</h3><small>${esc([n.y, (n.g || []).join(', ')].filter(Boolean).join(' · '))}${n.n ? ` · ★ ${esc(String(n.n).replace('.', ','))} en TMDB` : ''}</small></div></div>${n.sin ? `<p>${esc(n.sin)}</p>` : ''}
-    <div class="mi-g" data-nfgf></div>
-    <div class="pie"><a class="btn pri" href="https://www.netflix.com/search?q=${encodeURIComponent(n.t)}" target="_blank" rel="noopener">Buscar en Netflix ↗</a>${otra ? '<button class="btn" data-nfotra>Otra sugerencia ↻</button>' : ''}<a class="btn" href="https://www.themoviedb.org/${encodeURIComponent(n.k)}/${encodeURIComponent(n.id)}" target="_blank" rel="noopener">Ficha en TMDB</a></div>`;
-  const b = c.querySelector('[data-nfotra]'); if (b) b.onclick = () => { metrica('nf_otra'); const m = otra(); if (m) { nfFicha(c, s, m, otra); c.scrollTop = 0; } };
-  fichaPeliGuardar(c.querySelector('[data-nfgf]'), n);
+  const nf = nfDatos(social || {});
+  pelFicha(c, s, n, otra, nf && nf.pool[clavePeli(n)] ? 'netflix' : '');
 }
 function nfAlAzar(nf) {   // de la lista elegida (o de todo en "Para hoy"): primero lo no visto y bien calificado
   const l = nf.listas.find(x => x.id === nfLista), base = nfLista !== 'hoy' && l ? l.k : Object.keys(nf.pool);
@@ -274,6 +275,7 @@ function pintarPodcasts(S) {
     ${p.listas.length > 1 ? `<div class="cats pod-chips">${p.listas.map(c => `<button data-podl="${esc(c.id)}"${c.id === podLista ? ' class="on"' : ''}>${esc(c.n)}</button>`).join('')}</div>` : ''}
     <div class="so-car so-pod">${ks.slice(0, POD_MOS).map((k, i) => `<button class="spod" data-podk="${esc(k)}">${podTarjeta(p, k, i, num)}</button>`).join('')}</div>
     ${!num && act.k.length > POD_MOS ? '<div class="nf-acc"><button class="btn" data-podotros>Ver otros ↻</button></div>' : ''}
+    ${temaIr('podcasts', 'Todos los podcasts, por categoría y con buscador')}
     <p class="so-atr">Según los rankings públicos de Spotify y Apple Podcasts en Colombia. Se actualiza varias veces al día.</p>`;
   const ch = el.querySelector('.pod-chips'); if (ch && x0) ch.scrollLeft = x0;
   const car = el.querySelector('.so-car'); if (car) marcarDesliza(car);
