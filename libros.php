@@ -10,7 +10,7 @@
  * tercer respaldo: la foto de la portada en Wikipedia (español y luego inglés), solo si la página es de un libro.
  * v153: lista "En tendencia" que se renueva sola: los libros con más movimiento en Open Library en las últimas horas
  * (búsqueda con sort=trending, gratis y sin clave), solo los que tienen edición en español y con su título en español.
- * Se pide como mucho cada 12 horas para todos los usuarios (cache/libros-tend2.json); si falla, se usa la anterior.
+ * Se pide como mucho cada 12 horas para todos los usuarios (cache/libros-tend3.json); si falla, se usa la anterior.
  * v154: la sección se renueva cada día. Las listas por tema salen de Google Books (sin clave, solo libros en español con
  * portada y reseña de la editorial): novedades, novelas, suspenso, fantasía, negocios, crecimiento, historia y ciencia,
  * fe y autores colombianos (tres autores distintos cada día). Cada día se pide otra página de resultados, así que no se
@@ -51,7 +51,8 @@ function traerLb(array $urls) {
     }
     do { curl_multi_exec($mh, $run); if ($run) curl_multi_select($mh, 1); } while ($run);
     $o = [];
-    foreach ($hs as $k => $c) { $o[$k] = curl_getinfo($c, CURLINFO_HTTP_CODE) === 200 ? (string) curl_multi_getcontent($c) : ''; curl_multi_remove_handle($mh, $c); curl_close($c); }
+    global $lbCodigos;   // v155: código HTTP de cada pedido (para saber por qué falló una fuente)
+    foreach ($hs as $k => $c) { $cod = curl_getinfo($c, CURLINFO_HTTP_CODE); $lbCodigos[$k] = $cod; $o[$k] = $cod === 200 ? (string) curl_multi_getcontent($c) : ''; curl_multi_remove_handle($mh, $c); curl_close($c); }
     curl_multi_close($mh);
     return $o;
 }
@@ -133,7 +134,7 @@ if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
 }
 
 // v153: libros en tendencia (Open Library), renovados cada 12 horas
-$TF = "$DIR/libros-tend2.json";
+$TF = "$DIR/libros-tend3.json";
 $tend = is_file($TF) ? (json_decode((string) @file_get_contents($TF), true) ?: []) : [];
 if (!$tend || $ahora - ($tend['t'] ?? 0) > 43200 && $ahora - ($tend['f'] ?? 0) > 3600) {
     $campos = 'key,title,author_name,cover_i,first_publish_year,number_of_pages_median,editions,editions.title,editions.language,editions.cover_i';
@@ -152,7 +153,7 @@ if (!$tend || $ahora - ($tend['t'] ?? 0) > 43200 && $ahora - ($tend['f'] ?? 0) >
             if (!$t || !$a || !$cv || !preg_match('#^/works/(OL\w+)$#', $w, $m)) continue;
             // v154: fuera títulos raros de catálogo (bilingües, en mayúsculas, con letras sueltas por un error de la base)
             if (mb_strlen($t) > 70 || preg_match('#[/()\[\]]|\b(sex|sexo|er[oó]tic|porn|xxx|kama|desnud|hentai|thesaurus|edition)\b#iu', $t)
-                || preg_match('/\s\p{L}{1,2}\s(as|es|os)\b/u', $t) || $t === mb_strtoupper($t) || preg_match('/^(Mujeres arriba)$/iu', $t)) continue;
+                || preg_match('/\s\p{L}{1,2}\s(as|es|os)\b/u', $t) || $t === mb_strtoupper($t) || preg_match('/^\p{Lu}{2,}\s/u', $t) || preg_match('/^(Mujeres arriba)$/iu', $t)) continue;
             $t = mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
             $nt = mb_strtolower($t);
             if (isset($vistos[$m[1]]) || isset($vistos[$nt]) || isset($ya[$nt])) continue;
@@ -169,7 +170,7 @@ if (!$tend || $ahora - ($tend['t'] ?? 0) > 43200 && $ahora - ($tend['f'] ?? 0) >
 }
 
 // v154: listas del día (Google Books, sin clave)
-$DF = "$DIR/libros-dia.json";
+$DF = "$DIR/libros-dia2.json"; $lbCodigos = [];
 $dia = is_file($DF) ? (json_decode((string) @file_get_contents($DF), true) ?: []) : [];
 if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
     $n = (int) date('z');   // día del año: cambia la página de resultados y los autores colombianos de cada día
@@ -225,14 +226,48 @@ if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
         }
         return $ks;
     };
+    // v155: si Google Books no responde un tema, ese tema sale de Open Library (libros con edición en español, por
+    // movimiento de los últimos días, otra página cada día). Sin reseña de editorial, pero con portada y autor.
+    $OLT = ['nuevos' => 'subject:fiction', 'novela' => 'subject:fiction', 'suspenso' => 'subject:(thriller OR mystery)', 'fantasia' => 'subject:("science fiction" OR fantasy)',
+        'negocios' => 'subject:(business OR economics)', 'crecer' => 'subject:"self-help"', 'saber' => 'subject:(history OR science)', 'fe' => 'subject:(religion OR christianity)'];
+    $falta = array_filter(array_keys($TEMAS), fn($id) => ($r[$id] ?? '') === '');
+    $rol = [];
+    if ($falta) {
+        $ou = []; foreach ($falta as $id) $ou[$id] = 'https://openlibrary.org/search.json?' . http_build_query(['q' => $OLT[$id] . ' language:spa', 'sort' => $id === 'nuevos' ? 'new' : 'trending',
+            'lang' => 'es', 'limit' => 40, 'page' => $id === 'nuevos' ? 1 : 1 + $n % 4, 'fields' => 'key,title,author_name,cover_i,first_publish_year,number_of_pages_median,editions,editions.title,editions.language,editions.cover_i']);
+        $rol = traerLb($ou);
+    }
+    $tomarOL = function ($json, $lista, $tope) use (&$vistoT, &$libDia) {
+        $ks = [];
+        foreach ((json_decode((string) $json, true)['docs'] ?? []) as $d) {
+            $ed = $d['editions']['docs'][0] ?? null;
+            if (!$ed || (array) ($ed['language'] ?? []) !== ['spa']) continue;
+            $t = trim(preg_replace('/\s+/u', ' ', (string) ($ed['title'] ?? ''))); $a = trim((string) (($d['author_name'] ?? [])[0] ?? ''));
+            $cv = (int) ($ed['cover_i'] ?? 0) ?: (int) ($d['cover_i'] ?? 0); $w = (string) ($d['key'] ?? '');
+            if (!$t || !$a || !$cv || !preg_match('#^/works/(OL\w+)$#', $w, $m)) continue;
+            if (mb_strlen($t) > 70 || preg_match('#[/()\[\]]|\b(sex|sexo|er[oó]tic\w*|porn\w*|xxx|hentai|kama\w*|desnud\w*|thesaurus|edition)\b#iu', $t) || $t === mb_strtoupper($t)) continue;
+            $t = mb_strtoupper(mb_substr($t, 0, 1)) . mb_substr($t, 1);
+            $k = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $t . $a));
+            if (isset($vistoT[$k])) continue;
+            $vistoT[$k] = 1;
+            $b = ['id' => 'ot' . $m[1], 't' => $t, 'a' => $a, 'y' => (int) ($d['first_publish_year'] ?? 0), 'c' => [$lista], 'img' => '/portada.php?id=' . $cv, 'ol' => $w];
+            $libDia[] = $b; $ks[] = $b['id'];
+            if (count($ks) >= $tope) break;
+        }
+        return $ks;
+    };
     $kc = [];
     for ($i = 0; $i < 3; $i++) { $x = $tomar($r["col$i"] ?? '', 'col', false, 7); if ($x) $bien++; $kc = array_merge($kc, $x); }
     $listDia['col'] = ['n' => 'Colombianos', 'k' => $kc];
-    foreach ($TEMAS as $id => [$nom]) { $x = $tomar($r[$id] ?? '', $id, $id === 'nuevos', 20); if ($x) $bien++; $listDia[$id] = ['n' => $nom, 'k' => $x]; }
+    foreach ($TEMAS as $id => [$nom]) {
+        $x = $tomar($r[$id] ?? '', $id, $id === 'nuevos', 20);
+        if (count($x) < 6 && isset($rol[$id])) $x = array_merge($x, $tomarOL($rol[$id], $id, 20 - count($x)));
+        if ($x) $bien++; $listDia[$id] = ['n' => $nom, 'k' => $x];
+    }
     // orden de los temas: novedades primero, luego colombianos y el resto
     $listDia = ['nuevos' => $listDia['nuevos'], 'col' => $listDia['col']] + $listDia;
-    if ($bien >= 4 && count($libDia) >= 40) $dia = ['d' => $HOY, 'listas' => $listDia, 'libros' => $libDia];
-    else $dia = ['f' => $ahora] + $dia;   // Google Books no respondió bien: se reintenta en una hora (mientras, lo de ayer o la lista curada)
+    if ($bien >= 4 && count($libDia) >= 40) $dia = ['d' => $HOY, 'listas' => $listDia, 'libros' => $libDia, 'e' => $lbCodigos];
+    else $dia = ['f' => $ahora, 'e' => $lbCodigos] + $dia;   // Google Books no respondió bien: se reintenta en una hora (mientras, lo de ayer o la lista curada)
     @file_put_contents($DF, json_encode($dia, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
 }
 
@@ -263,7 +298,7 @@ if (!empty($dia['listas'])) {
 }
 if (!empty($tend['l'])) { foreach ($tend['l'] as $b) $agrega($b); array_splice($listas, empty($dia['listas']) ? 0 : 1, 0, [['id' => 'tend', 'n' => 'En tendencia', 'k' => array_column($tend['l'], 'id')]]); }
 $out = array_values($porId);
-$js = json_encode(['v' => 1, 'act' => date('c'), 'dia' => $HOY, 'diario' => !empty($dia['listas']), 'pend' => count($pend), 'listas' => $listas, 'libros' => $out], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$js = json_encode(['v' => 1, 'act' => date('c'), 'dia' => $HOY, 'diario' => !empty($dia['listas']), 'fuentes' => $dia['e'] ?? null, 'pend' => count($pend), 'listas' => $listas, 'libros' => $out], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 @file_put_contents($CF, $js, LOCK_EX);
 // Mientras falten portadas por buscar, el caché vence en un minuto para que la siguiente visita siga completando.
 if ($pend) @touch($CF, time() - 21600 + 60);
