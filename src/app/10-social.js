@@ -9,6 +9,7 @@ async function cargarSocial() {
   cargarSocial.hecho = true;
   pintarSocial(); pintarTendStrip();
   cargarLibros();   // v133: libros sugeridos (tiene su propio tiempo de caché)
+  cargarRecetas();   // v137: recetas (lista propia con fotos de Wikipedia, 24 h de caché)
 }
 function notasTrend(g) { return (g.n || []).map(n => ({ title: n.t, link: n.u, image: n.img || '', summary: '', date: null, src: n.src, feed: '', cat: '' })); }
 function pintarTendStrip() {
@@ -117,34 +118,29 @@ function virales() {
 function pintarSocial() {
   const el = $('#sCont'); if (!el) return;
   if (!social && !noti) { el.innerHTML = cargarSocial.hecho ? '<p class="err">No se pudo cargar lo que se mueve en redes. Se reintenta en unos minutos.</p>' : '<span class="skel" style="height:320px;border-radius:20px"></span>'; return; }
-  const S = social || {}, G = S.google || [], X = (S.x || []).filter(x => x.t && x.t.length < 50), M = S.musica || [], Y = S.yt || [], V = virales();
   $('#sAct').textContent = 'Para despejarse un rato';
-  const sec = (t, s) => `<div class="so-h"><h3>${t}</h3>${s ? `<span>${s}</span>` : ''}</div>`;
+  // v137: si estás leyendo Social más abajo, no se rearma (nada salta); solo se actualizan las secciones ya puestas.
+  if (feedSocial.activo() && tabActual === 'p-social' && scroller.scrollTop > 200) {
+    try { pintarNetflix(social || {}); pintarPodcasts(social || {}); pintarLibros(); pintarRecetas(); pintarVersiculo(); } catch (e) { fallo(e); }
+    return;
+  }
+  const V = virales().slice(0, 8);
   el.innerHTML = `
     ${filaGuardados()}
-    ${V.length ? `${sec('Virales y redes', 'desliza')}<div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
-    ${G.length ? `${sec('Lo más buscado en Google', 'Colombia · hoy')}<div class="so-gg" id="sGoo">${G.slice(0, 8).map((g, i) => `<button class="sg" data-g="${i}"><span class="sg-n">${i + 1}</span>${g.img ? `<img src="${esc(g.img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<span class="sg-t"><b>${esc(cap(g.q))}</b><small>${g.tr ? fmtTr(g.tr) + '+ búsquedas' : ''}</small></span></button>`).join('')}</div>` : ''}
-    ${M.length ? `${sec('Lo que suena en Colombia', 'top de Spotify hoy')}<div class="so-car so-mus">${M.map(m => `<a class="sm" href="https://open.spotify.com/track/${esc(m.id)}" target="_blank" rel="noopener"><span class="sm-img"${m.img ? ` style="background-image:${cssUrl(m.img)}"` : ''}><i>${m.p}</i></span><b>${esc(m.t)}</b><small>${esc(m.a)}</small></a>`).join('')}</div>` : ''}
-    ${(S.playlists || []).length ? `${sec('Playlists sugeridas', 'para cada momento')}<div class="so-car so-cri">${S.playlists.map(p => `<button class="sc" data-pl="${esc(p.id)}"><span class="sc-img"${p.img ? ` style="background-image:${cssUrl(p.img)}"` : ''}><em>${esc(p.g)}</em><i>▶</i></span><b>${esc(p.t)}</b><small>Escuchar aquí</small></button>`).join('')}</div>` : ''}
-    <div id="sVers">${htmlVersiculo()}</div>
-    <div id="sNf" class="nf-b"></div>
-    <div id="sLib" class="nf-b"></div>
-    <div id="sPod" class="nf-b"></div>
-    ${Y.length ? `${sec('En YouTube Colombia', 'tendencias')}<div class="so-car so-yt">${Y.map(v => `<a class="sy" href="https://www.youtube.com/watch?v=${esc(v.id)}" target="_blank" rel="noopener"><span class="sy-img" style="background-image:url('https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg')"><i>▶</i></span><b>${esc(recorta(v.t, 80))}</b></a>`).join('')}</div>` : ''}
-    ${X.length ? `${sec('De qué se habla en X', 'Colombia')}<div class="so-x">${X.slice(0, 14).map(x => `<a href="https://x.com/search?q=${encodeURIComponent(x.t)}" target="_blank" rel="noopener"><b>${esc(x.t)}</b>${x.n ? `<small>${esc(fmtN(x.n))}</small>` : ''}</a>`).join('')}</div>` : ''}`;
+    ${V.length ? `<div class="so-h"><h3>Virales y redes</h3><span>desliza</span></div><div class="so-car so-vir" id="sVir">${V.map((x, i) => `<button class="sv" data-i="${i}" style="background-image:${cssUrl(x.image)}"><span class="sv-t"><small>${esc(x.src)}${x.date ? ' · ' + hace(x.date) : ''}</small><b>${esc(recorta(x.title, 110))}</b></span></button>`).join('')}</div>` : ''}
+    <div class="fd so-fd" id="sFeed"><div class="fd-lista"></div><div class="fd-fin" aria-hidden="true"><span class="skel"></span></div></div>`;
   el.onclick = e => {
-    const v = e.target.closest('.sv'); if (v) { metrica('social_viral'); abrirLector(V[+v.dataset.i], V, +v.dataset.i); return; }
-    const g = e.target.closest('.sg'); if (g) { const l = notasTrend(G[+g.dataset.g]); metrica('social_google'); if (l.length) abrirLector(l[0], l, 0); return; }
-    const pl = e.target.closest('[data-pl]'); if (pl) { metrica('social_playlist'); const p = (S.playlists || []).find(x => x.id === pl.dataset.pl);
-      abrirHoja(p ? p.t : 'Playlist', c => { c.innerHTML = `<iframe class="sp-emb" src="https://open.spotify.com/embed/playlist/${encodeURIComponent(pl.dataset.pl)}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe><p class="faint" style="font-size:13px;margin-top:10px">Sin sesión en Spotify se escuchan avances de 30 segundos. <a href="https://open.spotify.com/playlist/${encodeURIComponent(pl.dataset.pl)}" target="_blank" rel="noopener" style="color:var(--a3)">Abrir en Spotify ↗</a></p>`; }); return; }
+    if (feedSocial.clic(e)) return;
     const gua = e.target.closest('[data-gua]'); if (gua) { metrica('guar_social:' + gua.dataset.gua); abrirGuardadas(gua.dataset.gua); return; }
-    if (clicNetflix(e, S)) return;
+    if (clicNetflix(e, social || {})) return;
     if (clicLibros(e)) return;
-    if (clicPodcast(e, S)) return;
-    const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : 'social_x');
+    if (clicPodcast(e, social || {})) return;
+    if (clicRecetas(e)) return;
+    const v = e.target.closest('#sVir .sv'); if (v) { metrica('social_viral'); abrirLector(V[+v.dataset.i], V, +v.dataset.i); return; }
+    const a = e.target.closest('a'); if (a) metrica(a.classList.contains('sm') ? 'social_musica' : a.classList.contains('sy') ? 'social_yt' : a.closest('.so-x') ? 'social_x' : 'social_enlace');
   };
-  pintarNetflix(S); pintarPodcasts(S); pintarLibros();
   $$('.so-car', el).forEach(c => { c._desl = 0; marcarDesliza(c); });
+  feedSocial.armar(V);
 }
 setInterval(cargarSocial, 20 * 60e3);
 

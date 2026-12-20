@@ -9,10 +9,13 @@ const feedPortada = (() => {
   const raiz = $('#nFeed'); if (!raiz) return { datos() {}, reiniciar() {}, refrescarDep() {} };
   const lista = raiz.querySelector('.fd-lista'), cola = raiz.querySelector('.fd-fin');
   const MAX = 80, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let hist, usados, cur, acc, unicos, terminado, ocio, baseT = 0, pend = false;
+  let hist, usados, cur, acc, unicos, terminado, ocio, baseT = 0, pend = false, animo = {}, contadoEn = 2;
   // Viernes, sábado, domingo y festivos (hora de Colombia): el scroll trae más series, música, podcasts y videos.
   function modoOcio() { const d = hoyCO(), w = d.getDay(); let f = ''; try { f = festivoDe(d) || ''; } catch (e) { fallo(e); } if (f) return { k: 'festivo', n: f }; if (w === 5 || w === 6 || w === 0) return { k: 'finde', n: ['domingo', '', '', '', '', 'viernes', 'sábado'][w] }; return null; }
   function empezar() { baseT = RED.notiT; pend = false; hist = []; usados = new Set(); cur = { nf: 0, pod: 0, podL: null, efe: 0, vir: 0, dato: rnd(0, DATOS.length - 1), jg: 0, mus: 0, yt: 0 }; acc = []; unicos = new Set(); terminado = false; ocio = modoOcio();
+    // v137: cada visita tiene su propia mezcla (más de un tipo de bloque y menos de otro) y lo que antes salía en un
+    // puesto fijo ahora cae en uno distinto, para que el orden del scroll no sea predecible.
+    animo = {}; contadoEn = rnd(1, 4);
     const sm = raiz.querySelector('.fd-sep small'); if (sm) sm.textContent = !ocio ? 'se mezcla distinto cada vez que entras' : ocio.k === 'festivo' ? 'hoy es festivo: más series, música, podcasts y videos' : `es ${ocio.n}: más series, música, podcasts y videos`;
     raiz.classList.toggle('fd-ocio', !!ocio); }
   empezar();
@@ -244,6 +247,11 @@ const feedPortada = (() => {
     const i = destacado && destacado.img; if (!i) return null;
     return { unico: 1, html: `${cab('Foto del día', '', '#5cc8ff')}<a class="fd-foto" href="${esc(i.url || '#')}" target="_blank" rel="noopener" style="${fondo(i.th, '#5cc8ff')}"><span><b>${esc(recorta(i.desc || 'Foto del día en Wikimedia Commons', 160))}</b><small>${esc(i.autor)}${i.lic ? ' · ' + esc(i.lic) : ''}</small></span></a>` };
   }
+  function bReceta() {   // v137: una receta del portal (primero la selección del día)
+    const x = rcSiguiente(usados); if (!x) return null;
+    const a = act(() => abrirReceta(x.r, () => rcAlAzar(x.P), 'feed_receta'));
+    return { html: `${cab('Para cocinar hoy', btnVer('Más recetas', () => { metrica('feed_ir:recetas'); irTab('p-social'); setTimeout(() => { const el = $('#sRec'); if (el && el.offsetParent) scroller.scrollTo({ top: scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 6, behavior: quieto ? 'auto' : 'smooth' }); }, 300); }), RC_C)}<button class="fd-rcb" data-fa="${a}">${rcTarjeta(x.r, x.P)}</button>` };
+  }
   function bVersiculo() { const h = htmlVersiculo(); return h ? { unico: 1, html: `<div data-vers>${h}</div>` } : null; }
 
   // v54: los otros deportes también salen en el inicio (tenis, NBA/Fórmula 1 y ciclismo)
@@ -295,7 +303,7 @@ const feedPortada = (() => {
   const TIPOS = {
     tema: [6, 1, bTema], contado: [3, 99, bContado, 1], dolar: [2, 99, bDolar, 1], oro: [1.5, 99, bOro, 1], calc: [1, 99, bCalc, 1], dinero: [1, 99, bDinero, 1], futbol: [2, 99, bFutbol, 1], tenis: [2, 99, bTenis, 1], masdep: [2, 99, bMasDep, 1], ciclismo: [1, 99, bCiclismo, 1], netflix: [2, 7, bNetflix], podcast: [1.5, 6, bPodcast], libro: [1.5, 7, bLibro], guardados: [1.5, 99, bGuardados, 1],
     juego: [2, 6, bJuego], efe: [2, 6, bEfe], virales: [2, 6, bVirales], musica: [1, 99, bMusica, 1], youtube: [1, 99, bYoutube, 1],
-    x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 8, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1],
+    x: [1, 99, bX, 1], playlist: [0, 5, bPlaylist], tudia: [2, 99, bTuDia, 1], dato: [1, 6, bDato], foto: [1, 99, bFoto, 1], versiculo: [1, 99, bVersiculo, 1], receta: [1.5, 6, bReceta],
   };
   // modo ocio: [multiplicador o peso nuevo, separación mínima, ¿puede repetirse?]
   const OCIO = { libro: [2, 4, 1], netflix: [3, 3, 1], podcast: [2.5, 4, 1], musica: [4, 4, 1], youtube: [4, 4, 1], playlist: [0, 5, 1], virales: [1.5, 5, 1] };
@@ -310,10 +318,11 @@ const feedPortada = (() => {
         if (!(peso > 0)) continue;
         if (fuera.has(t) || t === prev || (uno && unicos.has(t))) continue;
         const ultVez = hist.map(h => h.t).lastIndexOf(t); if (ultVez >= 0 && n - ultVez <= sep) continue;
-        let w = peso;
-        if (t === 'tema') w = ocio ? (prev2 === 'tema' ? peso : peso * 2.5) : prev2 === 'tema' ? peso * 2 : peso * 4;       // entre semana, más o menos un bloque de noticias de cada dos
+        if (animo[t] == null) animo[t] = 0.55 + Math.random() * 1.1;
+        let w = peso * animo[t];
+        if (t === 'tema') w = (ocio ? (prev2 === 'tema' ? peso : peso * 2.5) : prev2 === 'tema' ? peso * 2 : peso * 4) * (0.6 + Math.random() * 0.8);   // entre semana, cerca de un bloque de noticias de cada dos, sin un patrón fijo
         if (ocio && t === 'netflix' && n >= 1 && n <= 4 && !hist.some(h => h.t === 'netflix')) w = 60;   // el fin de semana, una serie o película sale entre los primeros
-        if (t === 'contado' && n < 3) w = n === 2 ? 999 : 4;                // "lo que todos están contando" sale entre los primeros
+        if (t === 'contado' && n < contadoEn + 1) w = n === contadoEn ? 999 : 4;   // "lo que todos están contando" sale entre los primeros, en un puesto distinto cada visita
         if (t === 'juego' && n >= 3 && !hist.some(h => h.t === 'juego') && JG().some(x => x.nuevo && !usados.has('jg:' + x.a))) w = n >= 5 ? 999 : peso * 4;   // un juego nuevo sale pronto, hacia el bloque 5
         cand.push([t, w]);
       }

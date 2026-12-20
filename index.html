@@ -1709,6 +1709,34 @@ footer.pie a{color:var(--muted);text-decoration:underline;text-underline-offset:
 .fd-h .fd-k{font-family:var(--serif);font-size:22px;font-weight:400;letter-spacing:-.012em;line-height:1.15}
 .fd-h .fd-k i{width:8px;height:8px;flex:none}
 .fd-k i{width:9px;height:9px;border-radius:50%;background:var(--c,var(--a3));box-shadow:0 0 12px var(--c,var(--a3))}
+/* v137 · recetas y scroll de Social */
+.so-fd{margin-top:2px}
+.fd-nota{font-size:12px;color:var(--muted);white-space:nowrap}
+.rc-img{position:relative;display:grid;place-items:center;width:150px;aspect-ratio:4/3;border-radius:14px;overflow:hidden;background:linear-gradient(150deg,hsl(var(--h,30) 55% 42%),hsl(calc(var(--h,30) + 35) 60% 20%))}
+.rc-img em{font-style:normal;font-size:40px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.35))}
+.rc-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
+.rc-img img.ok{opacity:1}
+.so-rc .src{flex:none;width:150px;text-align:left;display:flex;flex-direction:column;gap:4px;scroll-snap-align:start;animation:nfIn .4s ease both;animation-delay:calc(var(--i,0)*40ms)}
+.src b{font-size:13.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.src small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc-img.rc-big{width:100%;aspect-ratio:16/9;border-radius:18px;margin-bottom:14px}.rc-img.rc-big em{font-size:64px}
+.rc-f{display:flex;flex-direction:column;gap:5px}.rc-f h3{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.15}.rc-f small{color:var(--muted);font-size:13px}.rc-f p{font-size:15px;line-height:1.5;margin-top:6px}
+.rc-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:20px 0 8px;font-size:16px;font-weight:650}.rc-h small{font-size:12px;font-weight:400;color:var(--faint)}
+.rc-ing{list-style:none;display:flex;flex-direction:column;gap:2px}
+.rc-ing button{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;padding:8px 6px;border-radius:10px;font-size:15px;line-height:1.4}
+.rc-ing button i{flex:none;width:18px;height:18px;margin-top:1px;border-radius:6px;border:1.5px solid var(--muted)}
+.rc-ing button.on span{text-decoration:line-through;color:var(--faint)}.rc-ing button.on i{background:#ff8a3d;border-color:#ff8a3d}
+.rc-pas{display:flex;flex-direction:column;gap:12px;padding-left:22px}.rc-pas li{font-size:15px;line-height:1.55}.rc-pas li::marker{color:#ff8a3d;font-weight:700}
+.rc-tip{display:flex;flex-direction:column;gap:4px;margin:18px 0 16px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,#ff8a3d 12%,var(--card));border:1px solid color-mix(in srgb,#ff8a3d 30%,var(--line));font-size:14px;line-height:1.45}.rc-tip b{color:#ff8a3d;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em}
+.fd-rcb{display:block;width:100%;text-align:left}
+.fd-rc{position:relative;display:flex;align-items:flex-end;min-height:240px;border-radius:22px;overflow:hidden;color:#fff;box-shadow:0 16px 34px -16px rgba(0,0,0,.65)}
+.fd-rc .rc-img.rc-fd{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0}.fd-rc .rc-img.rc-fd em{font-size:72px;transform:translateY(-30px)}
+.fd-rc::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.86) 92%)}
+.fd-rc>span:last-child{position:relative;z-index:2;display:flex;flex-direction:column;gap:6px;padding:16px 18px 18px}
+.fd-rc em{font-style:normal;align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 9px;border-radius:6px;background:#ff8a3d;color:#1a0d02}
+.fd-rc b{font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.12}
+.fd-rc i{font-style:normal;font-size:13px;line-height:1.4;opacity:.88;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.fd-rc small{font-size:12px;opacity:.8}
+.fd-rcb:active{transform:scale(.985)}
+@media (prefers-reduced-motion:reduce){.so-rc .src{animation:none}}
 .fd-ver{font-size:12.5px;font-weight:600;color:var(--muted);padding:5px 2px;white-space:nowrap}
 .fd-ver span{color:var(--c,var(--a3))}
 .fd-gran,.fd-nf,.fd-foto{position:relative;display:flex;align-items:flex-end;width:100%;min-height:230px;border-radius:22px;overflow:hidden;background-size:cover;background-position:center;text-align:left;color:#fff;box-shadow:0 16px 34px -16px rgba(0,0,0,.65)}
