@@ -10,10 +10,10 @@
 let recetas = null, rcLista = 'hoy';
 const rcOrden = {}, rcVistas = new Set(), RC_MOS = 12, RC_C = '#ff8a3d';
 async function cargarRecetas() {
-  const c = store.get('c:recetas', null);
+  const c = store.get('c:recetas2', null);
   if (c && c.d && Date.now() - c.t < (c.d.sinFoto ? 2 : 24 * 60) * 60e3) recetas = c.d;
   else {
-    try { const d = await getJSON('recetas.php', 30000); if (d && Array.isArray(d.recetas) && d.recetas.length) { d.sinFoto = d.recetas.filter(r => !r.img).length > d.recetas.length / 2; recetas = d; store.set('c:recetas', { t: Date.now(), d }); } else if (c) recetas = c.d; }
+    try { const d = await getJSON('recetas.php?v=2', 40000); if (d && Array.isArray(d.recetas) && d.recetas.length) { d.sinFoto = d.recetas.filter(r => !r.img).length > d.recetas.length / 3; recetas = d; store.set('c:recetas2', { t: Date.now(), d }); } else if (c) recetas = c.d; }
     catch { if (c && c.d) recetas = c.d; }
   }
   rcPool.d = null;
@@ -83,7 +83,7 @@ function rcFicha(c, s, r, otra) {
     <h4 class="rc-h">Preparación</h4>
     <ol class="rc-pas">${r.s.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
     ${r.tip ? `<div class="rc-tip"><b>Consejo</b><span>${esc(r.tip)}</span></div>` : ''}
-    <div class="pie"><button class="btn pri" data-rccomp>Compartir receta</button>${otra ? '<button class="btn" data-rcotra>Otra receta ↻</button>' : ''}${r.wu && /^https:\/\/es\.m\.wikipedia\.org\//.test(r.wu) ? `<a class="btn" href="${esc(r.wu)}" target="_blank" rel="noopener">El plato en Wikipedia ↗</a>` : ''}</div>`;
+    <div class="pie"><button class="btn pri" data-rccomp>Compartir receta</button>${otra ? '<button class="btn" data-rcotra>Otra receta ↻</button>' : ''}${r.wu && /^https:\/\/es\.(m\.)?wikipedia\.org\//.test(r.wu) ? `<a class="btn" href="${esc(r.wu)}" target="_blank" rel="noopener">El plato en Wikipedia ↗</a>` : ''}</div>`;
   c.onclick = e => {
     const ing = e.target.closest('[data-rci]'); if (ing) { ing.classList.toggle('on'); return; }
     if (e.target.closest('[data-rccomp]')) { compartirTodo({ titulo: r.t, texto: rcTexto(r), origen: 'receta' }); return; }

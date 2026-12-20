@@ -14,7 +14,7 @@ date_default_timezone_set('America/Bogota');
 $DIR = __DIR__ . '/cache';
 if (!is_dir($DIR)) @mkdir($DIR, 0755, true);
 $BASE = __DIR__ . '/lib/recetas.json';
-$CF = "$DIR/recetas-v1.json"; $FF = "$DIR/recetas-fotos.json"; $LK = "$DIR/recetas.lock";
+$CF = "$DIR/recetas-v2.json"; $FF = "$DIR/recetas-fotos2.json"; $LK = "$DIR/recetas.lock";
 $fresco = is_file($CF) && filemtime($CF) >= filemtime($BASE) && time() - filemtime($CF) < 86400;
 if ($fresco) { header('Cache-Control: public, max-age=3600'); readfile($CF); exit; }
 
@@ -33,7 +33,8 @@ function traerRc(array $urls) {
     }
     do { curl_multi_exec($mh, $run); if ($run) curl_multi_select($mh, 1); } while ($run);
     $o = [];
-    foreach ($hs as $k => $c) { $o[$k] = curl_getinfo($c, CURLINFO_HTTP_CODE) === 200 ? (string) curl_multi_getcontent($c) : ''; curl_multi_remove_handle($mh, $c); curl_close($c); }
+    // [código HTTP, cuerpo]: 404 = no existe ese artículo; 0, 429 o 5xx = falló la consulta (se reintenta pronto)
+    foreach ($hs as $k => $c) { $co = (int) curl_getinfo($c, CURLINFO_HTTP_CODE); $o[$k] = [$co, $co === 200 ? (string) curl_multi_getcontent($c) : '']; curl_multi_remove_handle($mh, $c); curl_close($c); }
     curl_multi_close($mh);
     return $o;
 }
@@ -49,28 +50,34 @@ function fotoRc($json) {
     return ['img' => $u, 'u' => (string) ($j['content_urls']['mobile']['page'] ?? '')];
 }
 
-// Recetas sin foto buscada (o no encontrada hace más de dos semanas): se prueba el siguiente título de su lista.
+// Recetas sin foto buscada, no encontrada hace más de dos semanas o con la consulta fallida hace más de 20 minutos.
 $pend = [];
 foreach ($base['recetas'] as $r) {
     $f = $fotos[$r['id']] ?? null;
-    if (!$f || (empty($f['img']) && $ahora - ($f['x'] ?? 0) > 14 * 86400)) $pend[] = $r;
+    if (!$f || (empty($f['img']) && (!empty($f['f']) ? $ahora - $f['f'] > 1200 : $ahora - ($f['x'] ?? 0) > 14 * 86400))) $pend[] = $r;
 }
 $t0 = microtime(true);
+$sinMirar = $pend ? count($pend) : 0;
 if ($pend && !(is_file($LK) && $ahora - filemtime($LK) < 60)) {
     @touch($LK);
-    $nivel = 0;
-    while ($pend && $nivel < 3 && microtime(true) - $t0 < 30) {
-        $urls = [];
-        foreach ($pend as $r) { $w = (array) ($r['w'] ?? []); if (isset($w[$nivel])) $urls[$r['id']] = wikiRc($w[$nivel]); }
-        if (!$urls) break;
-        $res = traerRc($urls); $sigue = [];
-        foreach ($pend as $r) {
-            if (!isset($urls[$r['id']])) { $fotos[$r['id']] = ['x' => $ahora]; continue; }
-            $f = $res[$r['id']] ? fotoRc($res[$r['id']]) : null;
-            if ($f) $fotos[$r['id']] = $f; else { $fotos[$r['id']] = ['x' => $ahora]; $sigue[] = $r; }
+    // En tandas de 8 (Wikipedia responde 429 si llegan demasiadas a la vez desde la misma IP); cada receta prueba
+    // sus títulos en orden hasta encontrar foto.
+    $cola = []; foreach ($pend as $r) $cola[] = [$r, 0];
+    while ($cola && microtime(true) - $t0 < 35) {
+        $lote = array_splice($cola, 0, 8); $urls = [];
+        foreach ($lote as $i => [$r, $n]) { $w = (array) ($r['w'] ?? []); if (isset($w[$n])) $urls[$i] = wikiRc($w[$n]); else $fotos[$r['id']] = ['x' => $ahora]; }
+        if (!$urls) continue;
+        $res = traerRc($urls);
+        foreach ($urls as $i => $u) {
+            [$r, $n] = $lote[$i]; [$co, $txt] = $res[$i];
+            $f = $txt ? fotoRc($txt) : null;
+            if ($f) { $fotos[$r['id']] = $f; continue; }
+            if ($co === 200 || $co === 404) $cola[] = [$r, $n + 1];          // ese título no sirve: el siguiente
+            else $fotos[$r['id']] = ['f' => $ahora];                         // falló la consulta: otra vez en 20 min
         }
-        $pend = $sigue; $nivel++;
+        usleep(250000);
     }
+    $sinMirar = count($cola);
     @file_put_contents($FF, json_encode($fotos, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX);
     @unlink($LK);
 }
@@ -82,7 +89,10 @@ foreach ($base['recetas'] as $r) {
     if (!empty($f['img'])) { $r['img'] = $f['img']; if (!empty($f['u'])) $r['wu'] = $f['u']; }
     $out['recetas'][] = $r;
 }
+$conFoto = count(array_filter($out['recetas'], fn($r) => !empty($r['img'])));
 $txt = json_encode($out, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-@file_put_contents($CF, $txt, LOCK_EX);
-header('Cache-Control: public, max-age=3600');
+// Mientras falten fotos por consultas fallidas no se guarda la copia de 24 h y la respuesta dura poco en la CDN.
+$faltan = count(array_filter($fotos, fn($f) => !empty($f['f']))) + $sinMirar;
+if (!$faltan) @file_put_contents($CF, $txt, LOCK_EX);
+header('Cache-Control: public, max-age=' . ($faltan ? 120 : 3600));
 echo $txt;
