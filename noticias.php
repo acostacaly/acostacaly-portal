@@ -81,6 +81,9 @@ $FEEDS = [
     'infovir'       => 'https://www.infobae.com/arc/outboundfeeds/rss/category/virales/?outputType=xml',
     'colombtend'    => 'https://www.elcolombiano.com/rss/tendencias.xml',
     // v153: más fuentes para Virales y redes (las de antes publicaban muy poco y el carrusel parecía quieto)
+    // v157: recetas del día (las lee recetas.php; la app no las muestra como noticias)
+    'inforecetas'   => 'https://www.infobae.com/arc/outboundfeeds/rss/category/recetas/?outputType=xml',
+    'dapaladar'     => 'https://www.directoalpaladar.com/index.xml',
     'infotend'      => 'https://www.infobae.com/arc/outboundfeeds/rss/category/tendencias/?outputType=xml',
     // v104: más medios (Colombia, Latinoamérica, deporte y tenis) para que el inicio no repita siempre los mismos
     'vanguardia'    => 'https://www.vanguardia.com/arc/outboundfeeds/rss/?outputType=xml',

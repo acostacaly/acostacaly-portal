@@ -171,7 +171,7 @@ if (!$tend || $ahora - ($tend['t'] ?? 0) > 43200 && $ahora - ($tend['f'] ?? 0) >
 }
 
 // v154: listas del día (Google Books, sin clave)
-$DF = "$DIR/libros-dia3.json"; $lbCodigos = [];
+$DF = "$DIR/libros-dia4.json"; $lbCodigos = [];
 $dia = is_file($DF) ? (json_decode((string) @file_get_contents($DF), true) ?: []) : [];
 if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
     $n = (int) date('z');   // día del año: cambia la página de resultados y los autores colombianos de cada día
@@ -231,7 +231,7 @@ if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
     // v155: si Google Books no responde un tema, ese tema sale de Open Library (libros con edición en español, por
     // movimiento de los últimos días, otra página cada día). Sin reseña de editorial, pero con portada y autor.
     $OLT = ['nuevos' => 'subject:fiction', 'novela' => 'subject:fiction', 'suspenso' => 'subject:(thriller OR mystery)', 'fantasia' => 'subject:("science fiction" OR fantasy)',
-        'negocios' => 'subject:(business OR economics)', 'crecer' => 'subject:"self-help"', 'saber' => 'subject:(history OR science)', 'fe' => 'subject:(religion OR christianity)'];
+        'negocios' => 'subject:(business OR economics)', 'crecer' => 'subject:"self-help"', 'saber' => 'subject:(history OR biography OR "popular science") -subject:fiction', 'fe' => 'subject:(religion OR christianity)'];
     $falta = array_filter(array_keys($TEMAS), fn($id) => ($r[$id] ?? '') === '');
     $rol = [];
     if ($falta) {
@@ -239,7 +239,7 @@ if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
             'lang' => 'es', 'limit' => 60, 'page' => $id === 'nuevos' ? 1 : 1 + $n % 3, 'fields' => 'key,title,author_name,cover_i,first_publish_year,number_of_pages_median,readinglog_count,editions,editions.title,editions.language,editions.cover_i']);
         $rol = traerLb($ou);
     }
-    $tomarOL = function ($json, $lista, $tope) use (&$vistoT, &$libDia) {
+    $tomarOL = function ($json, $lista, $tope, $nom) use (&$vistoT, &$libDia) {
         $ks = [];
         foreach ((json_decode((string) $json, true)['docs'] ?? []) as $d) {
             $ed = $d['editions']['docs'][0] ?? null;
@@ -253,7 +253,7 @@ if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
             $k = mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $t . $a));
             if (isset($vistoT[$k])) continue;
             $vistoT[$k] = 1;
-            $b = ['id' => 'ot' . $m[1], 't' => $t, 'a' => $a, 'y' => (int) ($d['first_publish_year'] ?? 0), 'c' => [$lista], 'img' => '/portada.php?id=' . $cv, 'ol' => $w];
+            $b = ['id' => 'ot' . $m[1], 't' => $t, 'a' => $a, 'y' => (int) ($d['first_publish_year'] ?? 0), 'c' => [$lista], 's' => 'Entre los más leídos de ' . mb_strtolower($nom) . ' estos días en Open Library.', 'img' => '/portada.php?id=' . $cv, 'ol' => $w];
             $libDia[] = $b; $ks[] = $b['id'];
             if (count($ks) >= $tope) break;
         }
@@ -264,7 +264,7 @@ if (($dia['d'] ?? '') !== $HOY && $ahora - ($dia['f'] ?? 0) > 3600) {
     $listDia['col'] = ['n' => 'Colombianos', 'k' => $kc];
     foreach ($TEMAS as $id => [$nom]) {
         $x = $tomar($r[$id] ?? '', $id, $id === 'nuevos', 20);
-        if (count($x) < 6 && isset($rol[$id])) $x = array_merge($x, $tomarOL($rol[$id], $id, 20 - count($x)));
+        if (count($x) < 6 && isset($rol[$id])) $x = array_merge($x, $tomarOL($rol[$id], $id, 20 - count($x), $nom));
         if ($x) $bien++; $listDia[$id] = ['n' => $nom, 'k' => $x];
     }
     // orden de los temas: novedades primero, luego colombianos y el resto
