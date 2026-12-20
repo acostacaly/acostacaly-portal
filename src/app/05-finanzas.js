@@ -191,21 +191,81 @@ function convDesde(m, v, init) {
   $$('#conv .fm').forEach(f => { const k = f.dataset.m, inp = f.querySelector('input'); if (k === m && !init && document.activeElement === inp) return; inp.value = fx[k] ? fmtConv(k, usd * fx[k]) : '—'; });
   store.set('convM', m); store.set('convV', v);
 }
-$$('#conv .fm-x').forEach(b => b.addEventListener('click', e => {
-  e.preventDefault(); e.stopPropagation();
-  $$('#conv .fm input').forEach(i => { i.value = ''; }); store.set('convV', null);
-  b.closest('.fm').querySelector('input').focus();
-}));
+// v144: «Limpiar» solo aparece cuando hay una cifra escrita (no con el 1 dólar de entrada ni con todo en cero).
+function convLimpiarVer() {
+  const b = $('#convLimpiar'); if (!b) return;
+  const v = store.get('convV', 1), m = store.get('convM', 'usd');
+  b.hidden = v === null || !v || (m === 'usd' && v === 1);
+}
 $$('#conv .fm input').forEach(inp => {
   inp.addEventListener('focus', () => setTimeout(() => { try { inp.select(); } catch (e) { fallo(e); } }, 0));
-  inp.addEventListener('input', () => convDesde(inp.closest('.fm').dataset.m, parseMonto(inp.value)));
-  inp.addEventListener('focus', () => setTimeout(() => inp.select(), 0));
-  inp.addEventListener('blur', () => { if (!inp.value.trim()) return; const m = inp.closest('.fm').dataset.m; inp.value = fmtConv(m, parseMonto(inp.value)); });
+  inp.addEventListener('input', () => { convDesde(inp.closest('.fm').dataset.m, parseMonto(inp.value)); convLimpiarVer(); });
+  inp.addEventListener('blur', () => {
+    const v = inp._v; inp._v = undefined;
+    if (!inp.value.trim()) return; const m = inp.closest('.fm').dataset.m; inp.value = fmtConv(m, v !== undefined ? v : parseMonto(inp.value));
+  });
 });
 $('#convLimpiar').onclick = () => {
-  $$('#conv .fm input').forEach(i => { i.value = ''; }); store.set('convV', null);
+  $$('#conv .fm input').forEach(i => { i.value = ''; }); store.set('convV', null); convLimpiarVer();
   const u = $('#conv .fm[data-m="usd"] input'); if (u) u.focus();
 };
+convLimpiarVer();
+// v144: en celular el conversor trae su propio teclado numérico (dígitos, coma, borrar) debajo de las cifras,
+// así no se abre el teclado del teléfono, que tapa media pantalla. Con ratón o teclado físico se escribe como siempre.
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
+  const conv = $('#conv'), kp = document.createElement('div');
+  kp.className = 'conv-tec'; kp.hidden = true; kp.setAttribute('role', 'group'); kp.setAttribute('aria-label', 'Teclado numérico');
+  const BOR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>';
+  kp.innerHTML = ['7', '8', '9', 'b', '4', '5', '6', '000', '1', '2', '3', 'ok', '0', ','].map(k =>
+    k === 'b' ? `<button type="button" data-t="b" class="ct-fn" aria-label="Borrar (mantén para borrar todo)">${BOR}</button>`
+    : k === 'ok' ? '<button type="button" data-t="ok" class="ct-ok">Listo</button>'
+    : `<button type="button" data-t="${k}" class="${k === '0' ? 'ct-cero' : k === '000' ? 'ct-fn' : ''}">${k}</button>`).join('');
+  conv.after(kp);
+  let act = null, ent = '', dec = null, nuevo = true;
+  const muestra = () => {
+    if (!act) return;
+    const vacio = !ent && dec === null, v = +((ent || '0') + '.' + (dec || '0'));
+    act.value = vacio ? '' : (ent || '0').replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (dec !== null ? ',' + dec : '');
+    act._v = vacio ? undefined : v;
+    convDesde(act.closest('.fm').dataset.m, v); convLimpiarVer();
+  };
+  const tecla = k => {
+    if (!act) return;
+    if (k === 'ok') { act.blur(); return; }
+    if (nuevo) { ent = ''; dec = null; nuevo = false; if (k === 'b') return muestra(); }   // la cifra de antes se reemplaza, como al tenerla seleccionada
+    if (k === 'b') { if (dec !== null) dec = dec ? dec.slice(0, -1) : null; else ent = ent.slice(0, -1); }
+    else if (k === ',') { if (dec === null) dec = ''; }
+    else if (dec !== null) dec = (dec + k).slice(0, 2);
+    else { if (k === '000' && !ent) return; const e2 = (ent + k).replace(/^0+(?=\d)/, ''); if (e2.length > 12) return; ent = e2; }
+    muestra();
+  };
+  let hold = 0, holdHizo = false;
+  const soltar = () => { clearTimeout(hold); hold = 0; };
+  kp.addEventListener('pointerdown', e => {
+    e.preventDefault();   // el campo no pierde el foco
+    const b = e.target.closest('[data-t]'); if (!b || b.dataset.t !== 'b') return;
+    holdHizo = false; soltar();
+    hold = setTimeout(() => { holdHizo = true; if (act) { ent = ''; dec = null; nuevo = false; muestra(); try { navigator.vibrate && navigator.vibrate(15); } catch { } } }, 550);
+  });
+  kp.addEventListener('mousedown', e => e.preventDefault());
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => kp.addEventListener(t, soltar));
+  kp.addEventListener('click', e => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    if (b.dataset.t === 'b' && holdHizo) { holdHizo = false; return; }
+    tecla(b.dataset.t);
+  });
+  $$('#conv .fm input').forEach(inp => {
+    inp.setAttribute('inputmode', 'none');
+    inp.addEventListener('focus', () => {
+      act = inp; nuevo = true; ent = ''; dec = null;
+      if (kp.hidden) { kp.hidden = false; requestAnimationFrame(() => { try { kp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { fallo(e); } }); }
+    });
+    inp.addEventListener('blur', () => setTimeout(() => {
+      if (conv.contains(document.activeElement)) return;
+      act = null; kp.hidden = true; soltar();
+    }, 0));
+  });
+}
 // --- Gráfico ---
 let gPar = 'usd', gRango = 30;
 function serieGraf() {
