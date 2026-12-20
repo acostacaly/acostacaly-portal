@@ -1275,6 +1275,11 @@ function jAcueductoMenu() {
   J.querySelector('[data-d]').onclick = () => jAcueducto(true);
   J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jAcueducto(false, b.dataset.n); };
 }
+function acValido(S) {
+  try { const n = S.n, m = n * n, L = a => Array.isArray(a) && a.length === m;
+    return Number.isInteger(n) && n >= 3 && n <= 12 && L(S.base) && L(S.sol) && L(S.giros) && Array.isArray(S.fijas) && Number.isInteger(S.src) && S.src >= 0 && S.src < m && Number.isInteger(S.par)
+      && S.base.every((x, i) => Number.isInteger(x) && x > 0 && x < 16 && [0, 1, 2, 3].some(k => acRotN(x, k) === S.sol[i])) && S.giros.every(Number.isFinite); } catch (e) { return false; }
+}
 function jAcueducto(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
   const f = ymd(hoy0()), hist = store.get('acuHist', {}), op = tomarOp(), semD = semillaJ() * 13 + 5;
@@ -1282,6 +1287,7 @@ function jAcueducto(diaria, nivel = 'medio') {
   let S = diaria ? store.get('acuDia', null) : op ? null : store.get('acuLibre', null);
   if (diaria && (!S || S.f !== f)) S = null;
   if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
+  if (S && !acValido(S)) S = null;   // v140: una partida guardada dañada no debe trabar el juego
   if (!S) {
     const sem = diaria ? semD : op ? op.semilla : semAzar(), n = diaria ? 7 : AC_NIV[nivel][1], g = acGenerar(n, mulberry32(sem));
     S = { f, niv: diaria ? 'medio' : nivel, ...g, giros: Array(n * n).fill(0), fijas: [], mov: 0, pistas: 0, t: 0, ok: false, lg: ligaNueva('acueducto', diaria ? 'dia' : 'libre', sem, diaria ? 'medio' : nivel, op) };
@@ -1371,7 +1377,8 @@ function jAcueducto(diaria, nivel = 'medio') {
   $('#acR').onclick = () => {
     if (unico && !S.ok) { S.giros = S.giros.map(() => 0); S.fijas = []; S.mov = 0; S.pistas = 0; celdas.forEach(b => { b.firstChild.style.transform = 'rotate(0deg)'; }); pinta(); guardar(); toast('Volviste al tablero inicial'); return; }
     if (unico) { jAcueductoMenu(); return; }
-    store.set('acuLibre', null); jAcueducto(false, S.niv);
+    // v140: sin esto, al salir se volvía a guardar el tablero viejo y «Otro tablero» cargaba el mismo.
+    clearInterval(iv); limpiar = () => {}; store.set('acuLibre', null); jAcueducto(false, S.niv);
   };
   $('#acR').textContent = unico ? (S.ok ? 'Jugar uno libre' : '↺ Empezar de nuevo') : '↺ Otro tablero';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#acT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
@@ -1440,6 +1447,15 @@ function jFruteriaMenu() {
   J.querySelector('[data-d]').onclick = () => jFruteria(true);
   J.querySelector('.sd-niv').onclick = e => { const b = e.target.closest('[data-n]'); if (b) jFruteria(false, b.dataset.n); };
 }
+// v140: revisa una tanda guardada antes de usarla: vasos de máximo 4, cada fruta exactamente 4 veces (contando la canasta)
+// y el tablero inicial completo, para que «Empezar de nuevo» siempre tenga a dónde volver.
+function frValido(S) {
+  try { const k = S.fr.length, ok = V => Array.isArray(V) && V.every(v => Array.isArray(v) && v.length <= FR_CAP && v.every(x => Number.isInteger(x) && x >= 0 && x < k));
+    if (!k || !S.fr.every(i => FR_FRUTAS[i]) || !ok(S.V) || !ok(S.ini) || S.V.length !== S.ini.length || !Array.isArray(S.can) || S.can.length > 1 || !ok([S.can]) || !Array.isArray(S.hist)) return false;
+    const cuenta = Array(k).fill(0); [...S.V.flat(), ...S.can].forEach(x => cuenta[x]++);
+    const c0 = Array(k).fill(0); S.ini.flat().forEach(x => c0[x]++);
+    return cuenta.every(n => n === FR_CAP) && c0.every(n => n === FR_CAP); } catch (e) { return false; }
+}
 function jFruteria(diaria, nivel = 'medio') {
   limpiar(); limpiar = () => {};
   const f = ymd(hoy0()), hist = store.get('frHist', {}), op = tomarOp(), semD = semillaJ() * 7 + 3;
@@ -1447,6 +1463,7 @@ function jFruteria(diaria, nivel = 'medio') {
   let S = diaria ? store.get('frDia', null) : op ? null : store.get('frLibre', null);
   if (diaria && (!S || S.f !== f)) S = null;
   if (!diaria && S && (S.ok || S.niv !== nivel)) S = null;
+  if (S && !frValido(S)) S = null;   // v140: una tanda guardada dañada no debe trabar el juego
   if (!S) {
     const sem = diaria ? semD : op ? op.semilla : semAzar(), k = diaria ? 7 : FR_NIV[nivel][1], rng = mulberry32(sem);
     const V = frGenerar(k, rng), orden = shuffle(FR_FRUTAS.map((_, i) => i), rng).slice(0, k);   // qué frutas salen hoy
@@ -1545,7 +1562,7 @@ function jFruteria(diaria, nivel = 'medio') {
       } else if (llegan[0]) brinco(vaso(d), 1.05, 260);
     }, cae(Math.max(0, llegan.length - 1)) + (ahora > antes ? 90 : 0));
     if (S.V.every(v => !v.length || frLleno(v)) && !S.can.length) { final(); return; }
-    if (!hayJugada()) toast('No quedan movidas: deshaz o empieza de nuevo');
+    if (!hayJugada()) toast(unico ? 'No quedan movidas: toca Deshacer o Empezar de nuevo' : 'No quedan movidas: toca Deshacer u Otra tanda');
   };
   mesa.onclick = e => { const b = e.target.closest('[data-v]'); if (b) tocar(+b.dataset.v); };
   $('#frCan').onclick = () => tocar('c');
@@ -1553,12 +1570,16 @@ function jFruteria(diaria, nivel = 'medio') {
   $('#frR').onclick = () => {
     if (unico && !S.ok) { S.V = S.ini.map(v => v.slice()); S.can = []; S.hist = []; S.mov = 0; S.desh = 0; S.usoCan = false; sel = null; guardar(); pinta(); toast('Volviste al tablero inicial'); return; }
     if (unico) { jFruteriaMenu(); return; }
-    store.set('frLibre', null); jFruteria(false, S.niv);
+    // v140: sin esto, al salir se volvía a guardar la tanda vieja y «Otra tanda» cargaba la misma. Si esa tanda se había
+    // quedado sin movidas, el juego quedaba pegado para siempre en ese teléfono (reiniciar la app o borrar la caché no la quitaba).
+    clearInterval(iv); limpiar = () => {}; store.set('frLibre', null); jFruteria(false, S.niv);
   };
   $('#frR').textContent = unico ? (S.ok ? 'Jugar una libre' : '↺ Empezar de nuevo') : '↺ Otra tanda';
   const arrancar = () => { clearInterval(iv); iv = setInterval(() => { if (document.hidden || S.ok) return; S.t++; $('#frT').textContent = fmtT(S.t); if (S.t % 5 === 0) guardar(); }, 1000); };
   if (!S.ok && S.mov) arrancar();
   guardar(); pinta(); entrada(mesa); [...mesa.children].forEach((g, i) => aparece(g, 60 + i * 50));
+  // v140: si la tanda guardada ya no tenía movidas, se avisa al abrirla (antes parecía pegada).
+  if (!S.ok && S.mov && !hayJugada()) setTimeout(() => toast(unico ? 'Esta tanda se quedó sin movidas: toca Deshacer o Empezar de nuevo' : 'Esta tanda se quedó sin movidas: toca Deshacer u Otra tanda'), 700);
   limpiar = () => { clearInterval(iv); guardar(); };
 }
 
